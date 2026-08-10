@@ -1,0 +1,34 @@
+[Unit]
+Description=Stink-quoter LIVE multipair (vol5_lb48_lvn, $100 USDC risk)
+After=network-online.target stink-quoter-gateway.service
+Wants=network-online.target
+Requires=stink-quoter-gateway.service
+PartOf=stink-quoter-gateway.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/stink-quoter
+EnvironmentFile=-/home/dev/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/stink-quoter
+Environment=PYTHONUNBUFFERED=1
+Environment=STINK_LIVE=1
+Environment=STINK_LIVE_ORDERS=1
+Environment=STINK_EQUITY_USD=100
+Environment=STINK_MAX_DAILY_LOSS_USD=15
+Environment=STINK_MAX_OPEN_ORDERS=10
+Environment=STINK_GATEWAY_URL=unix:///run/user/1000/stink-quoter-gateway.sock
+ExecStart=/home/dev/.venvs/dev/bin/python -m stink_quoter.live.runner \
+  --live \
+  --quote USDC \
+  --profile vol5_lb48_lvn \
+  --equity 100 \
+  --poll 15 \
+  --log-file /home/dev/dev/lab/stink-quoter/logs/stink-live.log
+ExecStop=/home/dev/dev/lab/stink-quoter/deploy/cancel_all_on_stop.sh
+Restart=always
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

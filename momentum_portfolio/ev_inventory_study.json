@@ -1,0 +1,403 @@
+{
+  "data": {
+    "assets": [
+      "BTC",
+      "ETH",
+      "SOL",
+      "HYPE"
+    ],
+    "bars": 17036,
+    "start": "2026-01-28T15:05:00Z",
+    "end": "2026-03-31T23:55:00Z"
+  },
+  "protocol": {
+    "starting_equity_usd": 100.0,
+    "signal": "Fixed multi-timeframe cross-sectional trend: longs require 8h+24h positive momentum, shorts require persistent 24h+72h negative momentum, price must be within 50 bps of a completed-profile POC, and at most the strongest long and strongest short are retained; targets refresh every eight hours.",
+    "profile": {
+      "ticks_per_bar": 300,
+      "lookback_completed_bars": 48,
+      "bin_bps": 8.0,
+      "maximum_poc_distance_bps": 50.0
+    },
+    "timing": "A decision after five-minute bar t executes at bar t+1 VWAP and earns returns only from that execution onward; there is no same-bar fill. Targets trade only every eight hours. Dollar holdings then compound with each asset return and weights drift naturally until the next scheduled trade. Equity and exposure are recorded bar by bar and immediately after every cost deduction. Each fold starts from cash and ends with a charged liquidation to cash.",
+    "cost": {
+      "bps_per_unit_one_way_turnover": 10.0
+    },
+    "exposure_caps": {
+      "gross": 0.8,
+      "net_absolute": 0.6,
+      "per_asset_absolute": 0.35,
+      "hidden_leverage": false
+    },
+    "inventory": "Risk-reducing and direction-flip orders are not suppressed. Same-direction risk-increasing orders are linearly tapered inside the final 10% per-asset cap buffer.",
+    "ev": {
+      "source": "prior signal outcomes, whether traded or not",
+      "decay": 0.94,
+      "prior_observations": 20.0,
+      "clip_per_rebalance": 0.01,
+      "formula": "EV_hat=clip(EWMA(s*r), +/-0.010)*n_eff/(n_eff+20); size=max(EV_hat,0)*strength/sigma^2"
+    },
+    "sizing_formulae": {
+      "equal_weight": "raw magnitude=1 for every nonzero fixed direction",
+      "inverse_volatility": "raw magnitude=1/sigma_i",
+      "volatility_targeted": "inverse-volatility mix scaled so diagonal five-minute portfolio volatility <=0.0012 and gross <=0.80",
+      "shrinkage_ev_risk": "raw magnitude=max(EV_hat_i,0)*trend_strength_i/sigma_i^2; confidence scales gross but never changes signal sign"
+    },
+    "folds": "Three chronological contiguous folds after warmup; portfolio equity and inventory reset to $100 cash in each fold. EV seeding uses only signal outcomes strictly before that fold. Terminal holdings are liquidated at the fold-end VWAP and the liquidation turnover and cost are included.",
+    "acceptance": "All three net returns >0, worst fold maximum drawdown >=-20%, and zero exposure-limit violations."
+  },
+  "folds": [
+    {
+      "fold": 1,
+      "start_index": 865,
+      "end_index": 6255,
+      "start": "2026-01-31T19:30:00Z",
+      "end": "2026-02-20T15:00:00Z"
+    },
+    {
+      "fold": 2,
+      "start_index": 6255,
+      "end_index": 11645,
+      "start": "2026-02-20T15:00:00Z",
+      "end": "2026-03-12T21:30:00Z"
+    },
+    {
+      "fold": 3,
+      "start_index": 11645,
+      "end_index": 17035,
+      "start": "2026-03-12T21:30:00Z",
+      "end": "2026-03-31T23:55:00Z"
+    }
+  ],
+  "results": [
+    {
+      "method": "equal_weight",
+      "folds": [
+        {
+          "return": -0.05271992052057384,
+          "ending_equity_usd": 94.72800794794261,
+          "max_drawdown": -0.07261590535733453,
+          "total_turnover": 23.147568777079783,
+          "cost_usd": 2.258757431660281,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 2,
+          "peak_gross_exposure": 0.7287246197342255,
+          "peak_net_exposure": 0.3706088277960012,
+          "peak_asset_exposure": 0.37110029780757203,
+          "exposure_limit_violations": 1488,
+          "calibration": {
+            "observations": 36,
+            "mean_forecast_ev": 0.00016924068837285904,
+            "mean_realized_signal_return": -0.0024470576807135653,
+            "forecast_realized_correlation": 0.01265635174764565
+          }
+        },
+        {
+          "return": -0.07687817783796236,
+          "ending_equity_usd": 92.31218221620377,
+          "max_drawdown": -0.0867826805343409,
+          "total_turnover": 13.366291727363416,
+          "cost_usd": 1.2777448529806301,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 3,
+          "peak_gross_exposure": 0.3878701875622324,
+          "peak_net_exposure": 0.3878701875622324,
+          "peak_asset_exposure": 0.3878701875622324,
+          "exposure_limit_violations": 915,
+          "calibration": {
+            "observations": 22,
+            "mean_forecast_ev": -0.0008044656772291804,
+            "mean_realized_signal_return": -0.008528570664683882,
+            "forecast_realized_correlation": 0.19111028804062055
+          }
+        },
+        {
+          "return": -0.039903851420262315,
+          "ending_equity_usd": 96.00961485797377,
+          "max_drawdown": -0.054652342942398735,
+          "total_turnover": 20.345544054500614,
+          "cost_usd": 1.9870068723423215,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 3,
+          "peak_gross_exposure": 0.7224324863258165,
+          "peak_net_exposure": 0.3822433405899786,
+          "peak_asset_exposure": 0.3822433405899786,
+          "exposure_limit_violations": 1751,
+          "calibration": {
+            "observations": 36,
+            "mean_forecast_ev": -0.00030894808279001033,
+            "mean_realized_signal_return": -0.0015778400946548582,
+            "forecast_realized_correlation": 0.11043925351412032
+          }
+        }
+      ],
+      "mean_return": -0.05650064992626617,
+      "fold_return_std": 0.015329614903620548,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.0867826805343409,
+      "total_turnover": 56.859404558943815,
+      "peak_gross_exposure": 0.7287246197342255,
+      "inventory_suppressed_orders": 8,
+      "exposure_limit_violations": 4154,
+      "calibration": {
+        "observations": 94,
+        "mean_fold_forecast_ev": -0.00031472435721544386,
+        "mean_fold_realized_signal_return": -0.004184489480017435,
+        "mean_fold_forecast_realized_correlation": 0.10473529776746217
+      },
+      "accept": false,
+      "stability_vs_equal_weight": {
+        "fold_return_std_change": 0.0,
+        "worst_drawdown_change": 0.0,
+        "improves_stability": false
+      }
+    },
+    {
+      "method": "inverse_volatility",
+      "folds": [
+        {
+          "return": -0.04731918883773478,
+          "ending_equity_usd": 95.26808111622653,
+          "max_drawdown": -0.06732860673193741,
+          "total_turnover": 22.86175642572063,
+          "cost_usd": 2.2376949738766974,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 2,
+          "peak_gross_exposure": 0.7056117214301749,
+          "peak_net_exposure": 0.3706088277960012,
+          "peak_asset_exposure": 0.3706088277960012,
+          "exposure_limit_violations": 1444,
+          "calibration": {
+            "observations": 36,
+            "mean_forecast_ev": 0.00016924068837285904,
+            "mean_realized_signal_return": -0.0024470576807135653,
+            "forecast_realized_correlation": 0.01265635174764565
+          }
+        },
+        {
+          "return": -0.07687817783796236,
+          "ending_equity_usd": 92.31218221620377,
+          "max_drawdown": -0.0867826805343409,
+          "total_turnover": 13.366291727363416,
+          "cost_usd": 1.2777448529806301,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 3,
+          "peak_gross_exposure": 0.3878701875622324,
+          "peak_net_exposure": 0.3878701875622324,
+          "peak_asset_exposure": 0.3878701875622324,
+          "exposure_limit_violations": 915,
+          "calibration": {
+            "observations": 22,
+            "mean_forecast_ev": -0.0008044656772291804,
+            "mean_realized_signal_return": -0.008528570664683882,
+            "forecast_realized_correlation": 0.19111028804062055
+          }
+        },
+        {
+          "return": -0.03759439792908448,
+          "ending_equity_usd": 96.24056020709155,
+          "max_drawdown": -0.05237836605977253,
+          "total_turnover": 20.34122752272761,
+          "cost_usd": 1.9907005592543157,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 2,
+          "peak_gross_exposure": 0.6458878416234637,
+          "peak_net_exposure": 0.38224334058997866,
+          "peak_asset_exposure": 0.38224334058997866,
+          "exposure_limit_violations": 1751,
+          "calibration": {
+            "observations": 36,
+            "mean_forecast_ev": -0.00030894808279001033,
+            "mean_realized_signal_return": -0.0015778400946548582,
+            "forecast_realized_correlation": 0.11043925351412032
+          }
+        }
+      ],
+      "mean_return": -0.053930588201593875,
+      "fold_return_std": 0.016705025035272405,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.0867826805343409,
+      "total_turnover": 56.56927567581165,
+      "peak_gross_exposure": 0.7056117214301749,
+      "inventory_suppressed_orders": 7,
+      "exposure_limit_violations": 4110,
+      "calibration": {
+        "observations": 94,
+        "mean_fold_forecast_ev": -0.00031472435721544386,
+        "mean_fold_realized_signal_return": -0.004184489480017435,
+        "mean_fold_forecast_realized_correlation": 0.10473529776746217
+      },
+      "accept": false,
+      "stability_vs_equal_weight": {
+        "fold_return_std_change": 0.0013754101316518566,
+        "worst_drawdown_change": 0.0,
+        "improves_stability": false
+      }
+    },
+    {
+      "method": "volatility_targeted",
+      "folds": [
+        {
+          "return": -0.04171997268664429,
+          "ending_equity_usd": 95.82800273133557,
+          "max_drawdown": -0.06703655648463436,
+          "total_turnover": 21.96045027049802,
+          "cost_usd": 2.1587784035985895,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 2,
+          "peak_gross_exposure": 0.7056117214301745,
+          "peak_net_exposure": 0.3616479644424693,
+          "peak_asset_exposure": 0.3616479644424693,
+          "exposure_limit_violations": 1134,
+          "calibration": {
+            "observations": 36,
+            "mean_forecast_ev": 0.00016924068837285904,
+            "mean_realized_signal_return": -0.0024470576807135653,
+            "forecast_realized_correlation": 0.01265635174764565
+          }
+        },
+        {
+          "return": -0.07687817783796236,
+          "ending_equity_usd": 92.31218221620377,
+          "max_drawdown": -0.0867826805343409,
+          "total_turnover": 13.366291727363416,
+          "cost_usd": 1.2777448529806301,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 3,
+          "peak_gross_exposure": 0.3878701875622324,
+          "peak_net_exposure": 0.3878701875622324,
+          "peak_asset_exposure": 0.3878701875622324,
+          "exposure_limit_violations": 915,
+          "calibration": {
+            "observations": 22,
+            "mean_forecast_ev": -0.0008044656772291804,
+            "mean_realized_signal_return": -0.008528570664683882,
+            "forecast_realized_correlation": 0.19111028804062055
+          }
+        },
+        {
+          "return": -0.03759439792908448,
+          "ending_equity_usd": 96.24056020709155,
+          "max_drawdown": -0.05237836605977253,
+          "total_turnover": 20.34122752272761,
+          "cost_usd": 1.9907005592543157,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 2,
+          "peak_gross_exposure": 0.6458878416234637,
+          "peak_net_exposure": 0.38224334058997866,
+          "peak_asset_exposure": 0.38224334058997866,
+          "exposure_limit_violations": 1751,
+          "calibration": {
+            "observations": 36,
+            "mean_forecast_ev": -0.00030894808279001033,
+            "mean_realized_signal_return": -0.0015778400946548582,
+            "forecast_realized_correlation": 0.11043925351412032
+          }
+        }
+      ],
+      "mean_return": -0.05206418281789704,
+      "fold_return_std": 0.017626795008583256,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.0867826805343409,
+      "total_turnover": 55.66796952058905,
+      "peak_gross_exposure": 0.7056117214301745,
+      "inventory_suppressed_orders": 7,
+      "exposure_limit_violations": 3800,
+      "calibration": {
+        "observations": 94,
+        "mean_fold_forecast_ev": -0.00031472435721544386,
+        "mean_fold_realized_signal_return": -0.004184489480017435,
+        "mean_fold_forecast_realized_correlation": 0.10473529776746217
+      },
+      "accept": false,
+      "stability_vs_equal_weight": {
+        "fold_return_std_change": 0.002297180104962708,
+        "worst_drawdown_change": 0.0,
+        "improves_stability": false
+      }
+    },
+    {
+      "method": "shrinkage_ev_risk",
+      "folds": [
+        {
+          "return": -0.008067921697678448,
+          "ending_equity_usd": 99.19320783023215,
+          "max_drawdown": -0.04016944533177802,
+          "total_turnover": 10.045022491271844,
+          "cost_usd": 1.0091258169257444,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 0,
+          "peak_gross_exposure": 0.36164796444246955,
+          "peak_net_exposure": 0.36164796444246955,
+          "peak_asset_exposure": 0.36164796444246955,
+          "exposure_limit_violations": 336,
+          "calibration": {
+            "observations": 36,
+            "mean_forecast_ev": 0.00016924068837285904,
+            "mean_realized_signal_return": -0.0024470576807135653,
+            "forecast_realized_correlation": 0.01265635174764565
+          }
+        },
+        {
+          "return": -0.007879296908404165,
+          "ending_equity_usd": 99.21207030915959,
+          "max_drawdown": -0.015100158542891484,
+          "total_turnover": 2.2855498387815896,
+          "cost_usd": 0.22834344686281602,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 0,
+          "peak_gross_exposure": 0.22213659539243494,
+          "peak_net_exposure": 0.22213659539243494,
+          "peak_asset_exposure": 0.22213659539243494,
+          "exposure_limit_violations": 0,
+          "calibration": {
+            "observations": 22,
+            "mean_forecast_ev": -0.0008044656772291804,
+            "mean_realized_signal_return": -0.008528570664683882,
+            "forecast_realized_correlation": 0.19111028804062055
+          }
+        },
+        {
+          "return": -0.020421817716404722,
+          "ending_equity_usd": 97.95781822835953,
+          "max_drawdown": -0.024309315083461236,
+          "total_turnover": 10.127833812941933,
+          "cost_usd": 1.003318891942688,
+          "rebalances": 57,
+          "inventory_suppressed_orders": 0,
+          "peak_gross_exposure": 0.3574857188350426,
+          "peak_net_exposure": 0.3574857188350426,
+          "peak_asset_exposure": 0.3574857188350426,
+          "exposure_limit_violations": 299,
+          "calibration": {
+            "observations": 36,
+            "mean_forecast_ev": -0.00030894808279001033,
+            "mean_realized_signal_return": -0.0015778400946548582,
+            "forecast_realized_correlation": 0.11043925351412032
+          }
+        }
+      ],
+      "mean_return": -0.012123012107495779,
+      "fold_return_std": 0.005868646960962756,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.04016944533177802,
+      "total_turnover": 22.458406142995365,
+      "peak_gross_exposure": 0.36164796444246955,
+      "inventory_suppressed_orders": 0,
+      "exposure_limit_violations": 635,
+      "calibration": {
+        "observations": 94,
+        "mean_fold_forecast_ev": -0.00031472435721544386,
+        "mean_fold_realized_signal_return": -0.004184489480017435,
+        "mean_fold_forecast_realized_correlation": 0.10473529776746217
+      },
+      "accept": false,
+      "stability_vs_equal_weight": {
+        "fold_return_std_change": -0.009460967942657793,
+        "worst_drawdown_change": 0.046613235202562886,
+        "improves_stability": true
+      }
+    }
+  ],
+  "conclusion": "REJECT: no sizing method passed every net chronological fold, drawdown, and exposure rail."
+}

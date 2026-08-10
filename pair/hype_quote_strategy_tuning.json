@@ -1,0 +1,635 @@
+{
+  "protocol": {
+    "raw_print_fills": true,
+    "split_ts": 1772611350.76455,
+    "candidates": 24,
+    "selection": "best training cumulative, >=5 trades"
+  },
+  "selected": {
+    "config": {
+      "mode": "lvn",
+      "max_distance_atr": 2.0,
+      "vwap_regime": "any",
+      "target": "hvn",
+      "stop_atr": 2.0,
+      "hold_bars": 300,
+      "fee_bps": 10.0
+    },
+    "train": {
+      "trades": 21,
+      "cumulative": 0.057078011407440954,
+      "mean": 0.0032210743408449803,
+      "win_rate": 0.6666666666666666,
+      "max_drawdown": -0.06855736688505043
+    },
+    "holdout": {
+      "trades": 1,
+      "cumulative": 0.028769230769230658,
+      "mean": 0.028769230769230658,
+      "win_rate": 1.0,
+      "max_drawdown": 0.0
+    }
+  },
+  "rows": [
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 0.5,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 10,
+        "cumulative": -0.0002492552530457548,
+        "mean": 0.00028798440426716106,
+        "win_rate": 0.5,
+        "max_drawdown": -0.02800409836065576
+      },
+      "holdout": {
+        "trades": 1,
+        "cumulative": 0.06579661016949157,
+        "mean": 0.06579661016949157,
+        "win_rate": 1.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 0.5,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 8,
+        "cumulative": -0.004170130359780866,
+        "mean": 2.527598422084887e-05,
+        "win_rate": 0.625,
+        "max_drawdown": -0.041516908212560266
+      },
+      "holdout": {
+        "trades": 1,
+        "cumulative": 0.06579661016949157,
+        "mean": 0.06579661016949157,
+        "win_rate": 1.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 0.5,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 6,
+        "cumulative": -0.03201214944672215,
+        "mean": -0.005077911749953794,
+        "win_rate": 0.3333333333333333,
+        "max_drawdown": -0.035916228610649026
+      },
+      "holdout": {
+        "trades": 0,
+        "cumulative": 0.0,
+        "mean": 0.0,
+        "win_rate": 0.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 0.5,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 5,
+        "cumulative": -0.06255277408132076,
+        "mean": -0.012179337926665057,
+        "win_rate": 0.4,
+        "max_drawdown": -0.06734357556558679
+      },
+      "holdout": {
+        "trades": 0,
+        "cumulative": 0.0,
+        "mean": 0.0,
+        "win_rate": 0.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 1.0,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 23,
+        "cumulative": -0.06113929252026773,
+        "mean": -0.0023667532489514043,
+        "win_rate": 0.391304347826087,
+        "max_drawdown": -0.1302454540337611
+      },
+      "holdout": {
+        "trades": 0,
+        "cumulative": 0.0,
+        "mean": 0.0,
+        "win_rate": 0.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 1.0,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 19,
+        "cumulative": 0.0036885809884192877,
+        "mean": 0.0008606707409227754,
+        "win_rate": 0.631578947368421,
+        "max_drawdown": -0.09083217735938598
+      },
+      "holdout": {
+        "trades": 0,
+        "cumulative": 0.0,
+        "mean": 0.0,
+        "win_rate": 0.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 1.0,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 8,
+        "cumulative": -0.0736681871963506,
+        "mean": -0.00924501311431103,
+        "win_rate": 0.25,
+        "max_drawdown": -0.0775987220343285
+      },
+      "holdout": {
+        "trades": 0,
+        "cumulative": 0.0,
+        "mean": 0.0,
+        "win_rate": 0.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 1.0,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 7,
+        "cumulative": -0.08291001802185327,
+        "mean": -0.011600353040481333,
+        "win_rate": 0.42857142857142855,
+        "max_drawdown": -0.08799189746283775
+      },
+      "holdout": {
+        "trades": 0,
+        "cumulative": 0.0,
+        "mean": 0.0,
+        "win_rate": 0.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 2.0,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 23,
+        "cumulative": -0.01941981326686182,
+        "mean": -0.000492353385708483,
+        "win_rate": 0.43478260869565216,
+        "max_drawdown": -0.09141805304561479
+      },
+      "holdout": {
+        "trades": 1,
+        "cumulative": 0.028769230769230658,
+        "mean": 0.028769230769230658,
+        "win_rate": 1.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 2.0,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 21,
+        "cumulative": 0.057078011407440954,
+        "mean": 0.0032210743408449803,
+        "win_rate": 0.6666666666666666,
+        "max_drawdown": -0.06855736688505043
+      },
+      "holdout": {
+        "trades": 1,
+        "cumulative": 0.028769230769230658,
+        "mean": 0.028769230769230658,
+        "win_rate": 1.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 2.0,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 9,
+        "cumulative": -0.09226866149547319,
+        "mean": -0.010448868339935092,
+        "win_rate": 0.2222222222222222,
+        "max_drawdown": -0.09612027233318987
+      },
+      "holdout": {
+        "trades": 0,
+        "cumulative": 0.0,
+        "mean": 0.0,
+        "win_rate": 0.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "lvn",
+        "max_distance_atr": 2.0,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 8,
+        "cumulative": -0.11790564008777304,
+        "mean": -0.014920236446653065,
+        "win_rate": 0.375,
+        "max_drawdown": -0.12279359795530664
+      },
+      "holdout": {
+        "trades": 0,
+        "cumulative": 0.0,
+        "mean": 0.0,
+        "win_rate": 0.0,
+        "max_drawdown": 0.0
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 0.5,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 69,
+        "cumulative": -0.17549525766389018,
+        "mean": -0.002781859443182378,
+        "win_rate": 0.0,
+        "max_drawdown": -0.17425684947716313
+      },
+      "holdout": {
+        "trades": 12,
+        "cumulative": -0.036722245564371536,
+        "mean": -0.0030986773580028147,
+        "win_rate": 0.0,
+        "max_drawdown": -0.0352753999661215
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 0.5,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 67,
+        "cumulative": -0.16573060151881736,
+        "mean": -0.002677586881359355,
+        "win_rate": 0.0,
+        "max_drawdown": -0.16447752679411942
+      },
+      "holdout": {
+        "trades": 12,
+        "cumulative": -0.017849287650243073,
+        "mean": -0.0014997498749376153,
+        "win_rate": 0.0,
+        "max_drawdown": -0.016374094821966945
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 0.5,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 48,
+        "cumulative": -0.16964363473557242,
+        "mean": -0.0038452708484165445,
+        "win_rate": 0.0,
+        "max_drawdown": -0.1683964373965604
+      },
+      "holdout": {
+        "trades": 2,
+        "cumulative": -0.0029972505001878424,
+        "mean": -0.0014997498749376153,
+        "win_rate": 0.0,
+        "max_drawdown": -0.001499749874937617
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 0.5,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 46,
+        "cumulative": -0.10505240966140428,
+        "mean": -0.002391500097875072,
+        "win_rate": 0.0,
+        "max_drawdown": -0.10370819614065885
+      },
+      "holdout": {
+        "trades": 2,
+        "cumulative": -0.0029972505001878424,
+        "mean": -0.0014997498749376153,
+        "win_rate": 0.0,
+        "max_drawdown": -0.001499749874937617
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 1.0,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 61,
+        "cumulative": -0.13889194873341792,
+        "mean": -0.0024396616986046217,
+        "win_rate": 0.0,
+        "max_drawdown": -0.13759856228505907
+      },
+      "holdout": {
+        "trades": 17,
+        "cumulative": -0.04392398997122038,
+        "mean": -0.002628404568865991,
+        "win_rate": 0.0,
+        "max_drawdown": -0.042487961411095454
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 1.0,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 59,
+        "cumulative": -0.15670652824133513,
+        "mean": -0.002857605859331108,
+        "win_rate": 0.0,
+        "max_drawdown": -0.15543989933598712
+      },
+      "holdout": {
+        "trades": 17,
+        "cumulative": -0.025192131774668725,
+        "mean": -0.0014997498749376153,
+        "win_rate": 0.0,
+        "max_drawdown": -0.023727967916646664
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 1.0,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 61,
+        "cumulative": -0.20560251131689078,
+        "mean": -0.0037462512747533515,
+        "win_rate": 0.0,
+        "max_drawdown": -0.20440932430050907
+      },
+      "holdout": {
+        "trades": 5,
+        "cumulative": -0.007476290585645584,
+        "mean": -0.0014997498749376153,
+        "win_rate": 0.0,
+        "max_drawdown": -0.005985517489814796
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 1.0,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 59,
+        "cumulative": -0.15670652824133657,
+        "mean": -0.0028576058593311306,
+        "win_rate": 0.0,
+        "max_drawdown": -0.15543989933598856
+      },
+      "holdout": {
+        "trades": 5,
+        "cumulative": -0.007476290585645584,
+        "mean": -0.0014997498749376153,
+        "win_rate": 0.0,
+        "max_drawdown": -0.005985517489814796
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 2.0,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 68,
+        "cumulative": -0.14789150330663692,
+        "mean": -0.0023429060696977043,
+        "win_rate": 0.0,
+        "max_drawdown": -0.14661163421177303
+      },
+      "holdout": {
+        "trades": 17,
+        "cumulative": -0.04392398997122038,
+        "mean": -0.002628404568865991,
+        "win_rate": 0.0,
+        "max_drawdown": -0.042487961411095454
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 2.0,
+        "vwap_regime": "any",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 66,
+        "cumulative": -0.16551990027887264,
+        "mean": -0.002713590830683293,
+        "win_rate": 0.0,
+        "max_drawdown": -0.16426650908038498
+      },
+      "holdout": {
+        "trades": 17,
+        "cumulative": -0.025192131774668725,
+        "mean": -0.0014997498749376153,
+        "win_rate": 0.0,
+        "max_drawdown": -0.023727967916646664
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 2.0,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 1.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 64,
+        "cumulative": -0.17371387305391717,
+        "mean": -0.0029641206440089046,
+        "win_rate": 0.0,
+        "max_drawdown": -0.1724727892230471
+      },
+      "holdout": {
+        "trades": 5,
+        "cumulative": -0.007476290585645584,
+        "mean": -0.0014997498749376153,
+        "win_rate": 0.0,
+        "max_drawdown": -0.005985517489814796
+      }
+    },
+    {
+      "config": {
+        "mode": "below_hvn",
+        "max_distance_atr": 2.0,
+        "vwap_regime": "near",
+        "target": "hvn",
+        "stop_atr": 2.0,
+        "hold_bars": 300,
+        "fee_bps": 10.0
+      },
+      "train": {
+        "trades": 62,
+        "cumulative": -0.16049502858971243,
+        "mean": -0.0027919031504088634,
+        "win_rate": 0.0,
+        "max_drawdown": -0.15923409002137034
+      },
+      "holdout": {
+        "trades": 5,
+        "cumulative": -0.007476290585645584,
+        "mean": -0.0014997498749376153,
+        "win_rate": 0.0,
+        "max_drawdown": -0.005985517489814796
+      }
+    }
+  ]
+}

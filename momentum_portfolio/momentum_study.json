@@ -1,0 +1,159 @@
+{
+  "split_index": 998,
+  "rows": [
+    {
+      "config": {
+        "fast_ewma": 12,
+        "slow_ewma": 48,
+        "hma_period": 24,
+        "top_n": 1,
+        "rebalance_bars": 24,
+        "fee_bps": 20.0
+      },
+      "train": {
+        "return": -0.20616494520751238,
+        "max_drawdown": -0.342076637098889,
+        "mean_turnover": 0.8166666666666667,
+        "rebalances": 60
+      },
+      "holdout": {
+        "return": -0.13857008367642265,
+        "max_drawdown": -0.25258148496136945,
+        "mean_turnover": 0.8571428571428571,
+        "rebalances": 21
+      }
+    },
+    {
+      "config": {
+        "fast_ewma": 12,
+        "slow_ewma": 96,
+        "hma_period": 48,
+        "top_n": 1,
+        "rebalance_bars": 24,
+        "fee_bps": 20.0
+      },
+      "train": {
+        "return": -0.17478073212623224,
+        "max_drawdown": -0.3160656832013712,
+        "mean_turnover": 0.8103448275862069,
+        "rebalances": 58
+      },
+      "holdout": {
+        "return": -0.17289158077830646,
+        "max_drawdown": -0.2823604860288884,
+        "mean_turnover": 1.0476190476190477,
+        "rebalances": 21
+      }
+    },
+    {
+      "config": {
+        "fast_ewma": 24,
+        "slow_ewma": 96,
+        "hma_period": 48,
+        "top_n": 1,
+        "rebalance_bars": 24,
+        "fee_bps": 20.0
+      },
+      "train": {
+        "return": -0.17478073212623224,
+        "max_drawdown": -0.3160656832013712,
+        "mean_turnover": 0.8103448275862069,
+        "rebalances": 58
+      },
+      "holdout": {
+        "return": -0.17289158077830646,
+        "max_drawdown": -0.2823604860288884,
+        "mean_turnover": 1.0476190476190477,
+        "rebalances": 21
+      }
+    },
+    {
+      "config": {
+        "fast_ewma": 24,
+        "slow_ewma": 96,
+        "hma_period": 48,
+        "top_n": 2,
+        "rebalance_bars": 24,
+        "fee_bps": 20.0
+      },
+      "train": {
+        "return": -0.20912831015950517,
+        "max_drawdown": -0.34453264735309475,
+        "mean_turnover": 0.864072008058714,
+        "rebalances": 58
+      },
+      "holdout": {
+        "return": -0.17109530175608112,
+        "max_drawdown": -0.2612574235340863,
+        "mean_turnover": 1.083503951101872,
+        "rebalances": 21
+      }
+    },
+    {
+      "config": {
+        "fast_ewma": 24,
+        "slow_ewma": 168,
+        "hma_period": 72,
+        "top_n": 1,
+        "rebalance_bars": 24,
+        "fee_bps": 20.0
+      },
+      "train": {
+        "return": 0.04946248362720129,
+        "max_drawdown": -0.20947962127260633,
+        "mean_turnover": 0.5454545454545454,
+        "rebalances": 55
+      },
+      "holdout": {
+        "return": -0.07205596896295074,
+        "max_drawdown": -0.209479621272606,
+        "mean_turnover": 0.7142857142857143,
+        "rebalances": 21
+      }
+    },
+    {
+      "config": {
+        "fast_ewma": 24,
+        "slow_ewma": 168,
+        "hma_period": 72,
+        "top_n": 2,
+        "rebalance_bars": 24,
+        "fee_bps": 20.0
+      },
+      "train": {
+        "return": -0.02496070952898044,
+        "max_drawdown": -0.20410490782793278,
+        "mean_turnover": 0.6511579676467424,
+        "rebalances": 55
+      },
+      "holdout": {
+        "return": -0.0852448277854988,
+        "max_drawdown": -0.20410490782793267,
+        "mean_turnover": 0.7283301689570061,
+        "rebalances": 21
+      }
+    }
+  ],
+  "selected": {
+    "config": {
+      "fast_ewma": 24,
+      "slow_ewma": 168,
+      "hma_period": 72,
+      "top_n": 1,
+      "rebalance_bars": 24,
+      "fee_bps": 20.0
+    },
+    "train": {
+      "return": 0.04946248362720129,
+      "max_drawdown": -0.20947962127260633,
+      "mean_turnover": 0.5454545454545454,
+      "rebalances": 55
+    },
+    "holdout": {
+      "return": -0.07205596896295074,
+      "max_drawdown": -0.209479621272606,
+      "mean_turnover": 0.7142857142857143,
+      "rebalances": 21
+    }
+  }
+}

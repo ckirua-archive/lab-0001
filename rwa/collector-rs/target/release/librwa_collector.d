@@ -1,0 +1,1 @@
+/home/dev/dev/lab/rwa/collector-rs/target/release/librwa_collector.rlib: /home/dev/dev/lab/rwa/collector-rs/src/event.rs /home/dev/dev/lab/rwa/collector-rs/src/hyperliquid.rs /home/dev/dev/lab/rwa/collector-rs/src/kraken.rs /home/dev/dev/lab/rwa/collector-rs/src/lib.rs /home/dev/dev/lab/rwa/collector-rs/src/manifest.rs /home/dev/dev/lab/rwa/collector-rs/src/wal.rs

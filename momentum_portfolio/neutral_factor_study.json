@@ -1,0 +1,204 @@
+{
+  "study": "five-minute raw-VWAP market-neutral cross-sectional factor experiment",
+  "assets": [
+    "BTC",
+    "ETH",
+    "SOL",
+    "HYPE"
+  ],
+  "data": {
+    "bar_count": 17036,
+    "start_utc": "2026-01-28T15:05:00+00:00",
+    "end_utc": "2026-03-31T23:55:00+00:00",
+    "source": "local Kraken raw trades via raw_vwap_model.load"
+  },
+  "protocol": {
+    "bar_seconds": 300,
+    "history_before_first_fold_bars": 288,
+    "portfolio": "dollar neutral; cross-sectional score is demeaned and L1/gross normalized to 1.0",
+    "execution": "signal through completed bar t; execute target at t+1 raw VWAP; receive t+1 to t+2 raw-VWAP return",
+    "fee_bps_per_leg": 5.0,
+    "cost_model": "fee applied to the absolute target-weight change of each leg, including opening and forced liquidation",
+    "folds": "three chronological, disjoint folds; each is simulated independently from flat",
+    "selection": "fixed family; no parameter fitting or fold-outcome model selection",
+    "acceptance_rule": "all three folds must have positive net return"
+  },
+  "features": {
+    "return_12": "one-hour raw-VWAP log return, cross-sectionally standardized",
+    "return_48": "four-hour raw-VWAP log return, cross-sectionally standardized",
+    "vwap_12": "one-hour trailing raw-VWAP displacement, cross-sectionally standardized",
+    "vwap_48": "four-hour trailing raw-VWAP displacement, cross-sectionally standardized",
+    "flow_12": "one-hour mean signed raw-trade volume imbalance, cross-sectionally standardized"
+  },
+  "models": [
+    {
+      "name": "short_horizon_reversal",
+      "signal_coefficients": {
+        "return_12": -1.0,
+        "return_48": 0.0,
+        "vwap_12": -1.0,
+        "vwap_48": 0.0,
+        "flow_12": -0.5
+      },
+      "folds": [
+        {
+          "return": -0.6845655297692124,
+          "max_drawdown": -0.6892814479399048,
+          "turnover_gross_notional": 2615.212723569103,
+          "rebalance_count": 5583,
+          "leg_trade_count": 20765,
+          "cost_paid_fraction_of_initial_equity": 0.7806891472138779,
+          "cost_bps_of_initial_equity": 7806.891472138779,
+          "start_bar_index": 289,
+          "end_bar_index_exclusive": 5871,
+          "start_utc": "2026-01-29T17:35:00+00:00",
+          "end_utc": "2026-02-19T03:50:00+00:00"
+        },
+        {
+          "return": -0.7116239884212932,
+          "max_drawdown": -0.7118188726761778,
+          "turnover_gross_notional": 2716.520549439406,
+          "rebalance_count": 5583,
+          "leg_trade_count": 20897,
+          "cost_paid_fraction_of_initial_equity": 0.795139597682776,
+          "cost_bps_of_initial_equity": 7951.39597682776,
+          "start_bar_index": 5871,
+          "end_bar_index_exclusive": 11453,
+          "start_utc": "2026-02-19T03:50:00+00:00",
+          "end_utc": "2026-03-12T05:30:00+00:00"
+        },
+        {
+          "return": -0.7063410849198836,
+          "max_drawdown": -0.7063582533510229,
+          "turnover_gross_notional": 2647.7599559378887,
+          "rebalance_count": 5583,
+          "leg_trade_count": 20779,
+          "cost_paid_fraction_of_initial_equity": 0.7398351802137778,
+          "cost_bps_of_initial_equity": 7398.351802137778,
+          "start_bar_index": 11453,
+          "end_bar_index_exclusive": 17035,
+          "start_utc": "2026-03-12T05:30:00+00:00",
+          "end_utc": "2026-03-31T23:55:00+00:00"
+        }
+      ],
+      "mean_return": -0.7008435343701297,
+      "median_return": -0.7063410849198836,
+      "worst_drawdown": -0.7118188726761778,
+      "positive_folds": 0,
+      "conclusion": "REJECT: fails the all-fold stability rule"
+    },
+    {
+      "name": "trend_and_flow",
+      "signal_coefficients": {
+        "return_12": 0.0,
+        "return_48": 1.0,
+        "vwap_12": 0.0,
+        "vwap_48": 1.0,
+        "flow_12": 0.5
+      },
+      "folds": [
+        {
+          "return": -0.48023930859379604,
+          "max_drawdown": -0.49341943617402617,
+          "turnover_gross_notional": 1441.5291363147467,
+          "rebalance_count": 5583,
+          "leg_trade_count": 20217,
+          "cost_paid_fraction_of_initial_equity": 0.551534264648314,
+          "cost_bps_of_initial_equity": 5515.34264648314,
+          "start_bar_index": 289,
+          "end_bar_index_exclusive": 5871,
+          "start_utc": "2026-01-29T17:35:00+00:00",
+          "end_utc": "2026-02-19T03:50:00+00:00"
+        },
+        {
+          "return": -0.6128815908424899,
+          "max_drawdown": -0.6133978857726963,
+          "turnover_gross_notional": 1655.533560741167,
+          "rebalance_count": 5583,
+          "leg_trade_count": 20555,
+          "cost_paid_fraction_of_initial_equity": 0.5229708143337504,
+          "cost_bps_of_initial_equity": 5229.708143337503,
+          "start_bar_index": 5871,
+          "end_bar_index_exclusive": 11453,
+          "start_utc": "2026-02-19T03:50:00+00:00",
+          "end_utc": "2026-03-12T05:30:00+00:00"
+        },
+        {
+          "return": -0.5857366668271514,
+          "max_drawdown": -0.5892173661756512,
+          "turnover_gross_notional": 1510.1562100667732,
+          "rebalance_count": 5583,
+          "leg_trade_count": 20469,
+          "cost_paid_fraction_of_initial_equity": 0.49888791689346323,
+          "cost_bps_of_initial_equity": 4988.879168934633,
+          "start_bar_index": 11453,
+          "end_bar_index_exclusive": 17035,
+          "start_utc": "2026-03-12T05:30:00+00:00",
+          "end_utc": "2026-03-31T23:55:00+00:00"
+        }
+      ],
+      "mean_return": -0.5596191887544791,
+      "median_return": -0.5857366668271514,
+      "worst_drawdown": -0.6133978857726963,
+      "positive_folds": 0,
+      "conclusion": "REJECT: fails the all-fold stability rule"
+    },
+    {
+      "name": "multi_timeframe_momentum",
+      "signal_coefficients": {
+        "return_12": 0.75,
+        "return_48": 0.75,
+        "vwap_12": 0.5,
+        "vwap_48": 0.5,
+        "flow_12": 0.25
+      },
+      "folds": [
+        {
+          "return": -0.6582288075006503,
+          "max_drawdown": -0.6630599990818327,
+          "turnover_gross_notional": 2121.22994621665,
+          "rebalance_count": 5583,
+          "leg_trade_count": 20631,
+          "cost_paid_fraction_of_initial_equity": 0.6725750823653046,
+          "cost_bps_of_initial_equity": 6725.750823653046,
+          "start_bar_index": 289,
+          "end_bar_index_exclusive": 5871,
+          "start_utc": "2026-01-29T17:35:00+00:00",
+          "end_utc": "2026-02-19T03:50:00+00:00"
+        },
+        {
+          "return": -0.7248527909923728,
+          "max_drawdown": -0.7263155019457601,
+          "turnover_gross_notional": 2320.6333790289405,
+          "rebalance_count": 5583,
+          "leg_trade_count": 20812,
+          "cost_paid_fraction_of_initial_equity": 0.6405809282446211,
+          "cost_bps_of_initial_equity": 6405.809282446211,
+          "start_bar_index": 5871,
+          "end_bar_index_exclusive": 11453,
+          "start_utc": "2026-02-19T03:50:00+00:00",
+          "end_utc": "2026-03-12T05:30:00+00:00"
+        },
+        {
+          "return": -0.7160193171549403,
+          "max_drawdown": -0.7183840315396763,
+          "turnover_gross_notional": 2205.173613488572,
+          "rebalance_count": 5583,
+          "leg_trade_count": 20682,
+          "cost_paid_fraction_of_initial_equity": 0.6319354878770708,
+          "cost_bps_of_initial_equity": 6319.354878770708,
+          "start_bar_index": 11453,
+          "end_bar_index_exclusive": 17035,
+          "start_utc": "2026-03-12T05:30:00+00:00",
+          "end_utc": "2026-03-31T23:55:00+00:00"
+        }
+      ],
+      "mean_return": -0.6997003052159877,
+      "median_return": -0.7160193171549403,
+      "worst_drawdown": -0.7263155019457601,
+      "positive_folds": 0,
+      "conclusion": "REJECT: fails the all-fold stability rule"
+    }
+  ],
+  "overall_conclusion": "REJECT: no fixed model achieved positive net PnL in every chronological fold after stated costs."
+}

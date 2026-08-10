@@ -1,0 +1,172 @@
+[
+  {
+    "entry_ts": 1770706800,
+    "exit_ts": 1770861600,
+    "direction": 1,
+    "entry_z": -2.169674501576418,
+    "exit_z": -0.45753796618943093,
+    "gross_return": 0.025129997289269006,
+    "net_return": 0.021129997289269006,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1771466400,
+    "exit_ts": 1771534800,
+    "direction": 1,
+    "entry_z": -2.0256671426900232,
+    "exit_z": -0.4016969014138848,
+    "gross_return": 0.009362870319384235,
+    "net_return": 0.005362870319384235,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1771812000,
+    "exit_ts": 1771822800,
+    "direction": -1,
+    "entry_z": 2.258478462392206,
+    "exit_z": 0.23986177540721304,
+    "gross_return": 0.002161821692068711,
+    "net_return": -0.0018381783079312892,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1771844400,
+    "exit_ts": 1771855200,
+    "direction": 1,
+    "entry_z": -2.2170916566079613,
+    "exit_z": -4.081329654510181,
+    "gross_return": -0.009620629422352284,
+    "net_return": -0.013620629422352284,
+    "exit_reason": "z_stop"
+  },
+  {
+    "entry_ts": 1771862400,
+    "exit_ts": 1771873200,
+    "direction": 1,
+    "entry_z": -3.1101937784402214,
+    "exit_z": -0.13221835976745802,
+    "gross_return": 0.009273450032946811,
+    "net_return": 0.005273450032946811,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1771912800,
+    "exit_ts": 1771952400,
+    "direction": -1,
+    "entry_z": 2.7454080626077975,
+    "exit_z": 0.40715277739324995,
+    "gross_return": 0.005157539796035693,
+    "net_return": 0.001157539796035693,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1772013600,
+    "exit_ts": 1772110800,
+    "direction": 1,
+    "entry_z": -2.096447021422149,
+    "exit_z": -0.4174316477260273,
+    "gross_return": 0.001734384604618091,
+    "net_return": -0.002265615395381909,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1772298000,
+    "exit_ts": 1772319600,
+    "direction": -1,
+    "entry_z": 2.383892704655792,
+    "exit_z": 4.18533382556915,
+    "gross_return": -0.012522309929271077,
+    "net_return": -0.016522309929271076,
+    "exit_reason": "z_stop"
+  },
+  {
+    "entry_ts": 1772326800,
+    "exit_ts": 1772568000,
+    "direction": -1,
+    "entry_z": 3.3198679389216927,
+    "exit_z": 0.4578143788548966,
+    "gross_return": 0.00034387619804620076,
+    "net_return": -0.003656123801953799,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1773068400,
+    "exit_ts": 1773090000,
+    "direction": -1,
+    "entry_z": 2.0748969774065316,
+    "exit_z": 4.0641016822273865,
+    "gross_return": -0.06263455358232684,
+    "net_return": -0.06663455358232684,
+    "exit_reason": "z_stop"
+  },
+  {
+    "entry_ts": 1773097200,
+    "exit_ts": 1773378000,
+    "direction": -1,
+    "entry_z": 3.7814768313405054,
+    "exit_z": 0.262331322259283,
+    "gross_return": -0.047213597868772474,
+    "net_return": -0.05121359786877247,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1773410400,
+    "exit_ts": 1773421200,
+    "direction": 1,
+    "entry_z": -2.3079689040096834,
+    "exit_z": 0.08781831256348596,
+    "gross_return": 0.016602170983307827,
+    "net_return": 0.012602170983307827,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1773799200,
+    "exit_ts": 1773849600,
+    "direction": -1,
+    "entry_z": 2.0935211819289354,
+    "exit_z": 4.652466547839491,
+    "gross_return": -0.033541212432112236,
+    "net_return": -0.03754121243211224,
+    "exit_reason": "z_stop"
+  },
+  {
+    "entry_ts": 1773856800,
+    "exit_ts": 1774011600,
+    "direction": -1,
+    "entry_z": 4.719101771941789,
+    "exit_z": 0.41648855040620064,
+    "gross_return": 0.01983814108026608,
+    "net_return": 0.01583814108026608,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1774263600,
+    "exit_ts": 1774364400,
+    "direction": 1,
+    "entry_z": -2.0491415912866993,
+    "exit_z": 0.3203570444037708,
+    "gross_return": 0.028103439413240658,
+    "net_return": 0.024103439413240658,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1774702800,
+    "exit_ts": 1774785600,
+    "direction": -1,
+    "entry_z": 2.218628298635432,
+    "exit_z": 0.44433010750831353,
+    "gross_return": 0.011294872199196221,
+    "net_return": 0.007294872199196221,
+    "exit_reason": "mean_reversion"
+  },
+  {
+    "entry_ts": 1774900800,
+    "exit_ts": 1774998000,
+    "direction": 1,
+    "entry_z": -2.1237322800319993,
+    "exit_z": -2.1976351525853044,
+    "gross_return": -0.011955477546992136,
+    "net_return": -0.015955477546992135,
+    "exit_reason": "end_of_data"
+  }
+]

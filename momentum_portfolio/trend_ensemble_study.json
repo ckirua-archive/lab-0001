@@ -1,0 +1,266 @@
+{
+  "data": {
+    "assets": [
+      "BTC",
+      "ETH",
+      "SOL",
+      "HYPE"
+    ],
+    "bars": 17036,
+    "start_ts": 1769612700,
+    "end_ts": 1775001300,
+    "start": "2026-01-28T15:05:00Z",
+    "end": "2026-03-31T23:55:00Z"
+  },
+  "protocol": {
+    "source": "Local Kraken raw trades loaded by raw_vwap_model.load() and aggregated to five-minute price-VWAP bars.",
+    "decision_timing": "At each two-hour rebalance, state is computed through the just-closed five-minute bar; the selected weight pays 10 bps per unit turnover then earns only the following bar's price-VWAP return.",
+    "trend_permission": "Four trend votes are HMA fast/slow slopes and EWMA fast/slow slopes over log price. A candidate must meet its fixed minimum positive vote count before entry.",
+    "entry_trigger": "A permitted trend also needs positive current 24-bar VWAP displacement and 12-bar signed aggressor-flow ratio. Neither raw flow nor an EMA crossover ranks assets alone.",
+    "score": "Continuous score is 75% HMA/EWMA directional slope signals, 15% VWAP displacement, and 10% flow; signals are volatility-normalized and bounded with tanh.",
+    "turnover_constraint": "One asset or cash only. Rebalance no faster than every 24 five-minute bars; retain an eligible asset unless a challenger exceeds its score by the configuration's fixed switch buffer.",
+    "folds": "Three chronological, contiguous, disjoint return intervals after indicator warmup. Each fold starts from cash, so boundary trades do not leak prior-fold performance.",
+    "cost_model": {
+      "cost_bps_per_unit_turnover": 10.0,
+      "assumption": "10 bps per unit of one-way portfolio turnover as an all-in fee/spread/slippage proxy; market impact is not modeled."
+    },
+    "model_selection": "All four configurations and thresholds were fixed before evaluation. There is no fitted model and no configuration was selected using a holdout fold.",
+    "acceptance_rule": "Accept a fixed configuration only when all three net-of-cost chronological folds have positive return and none has maximum drawdown below -20%."
+  },
+  "folds": [
+    {
+      "fold": 1,
+      "start_index": 384,
+      "end_index": 5934,
+      "start_ts": 1769736900,
+      "end_ts": 1771495800,
+      "start": "2026-01-30T01:35:00Z",
+      "end": "2026-02-19T10:10:00Z"
+    },
+    {
+      "fold": 2,
+      "start_index": 5934,
+      "end_index": 11484,
+      "start_ts": 1771495800,
+      "end_ts": 1773302700,
+      "start": "2026-02-19T10:10:00Z",
+      "end": "2026-03-12T08:05:00Z"
+    },
+    {
+      "fold": 3,
+      "start_index": 11484,
+      "end_index": 17035,
+      "start_ts": 1773302700,
+      "end_ts": 1775001300,
+      "start": "2026-03-12T08:05:00Z",
+      "end": "2026-03-31T23:55:00Z"
+    }
+  ],
+  "results": [
+    {
+      "configuration": {
+        "name": "balanced_3_of_4",
+        "hma_windows": [
+          24,
+          144
+        ],
+        "ewma_spans": [
+          48,
+          288
+        ],
+        "minimum_trend_votes": 3,
+        "minimum_displacement": 0.0005,
+        "minimum_flow": 0.01,
+        "minimum_score": 0.12,
+        "switch_buffer": 0.1
+      },
+      "folds": [
+        {
+          "return": -0.029780953789114495,
+          "max_drawdown": -0.20606661556660755,
+          "trade_count": 123,
+          "asset_switches": 29,
+          "rebalance_count": 232,
+          "total_turnover": 152.0,
+          "estimated_cost_paid": 0.1520000000000001
+        },
+        {
+          "return": -0.13049176744147517,
+          "max_drawdown": -0.1864352740019003,
+          "trade_count": 129,
+          "asset_switches": 24,
+          "rebalance_count": 232,
+          "total_turnover": 153.0,
+          "estimated_cost_paid": 0.1530000000000001
+        },
+        {
+          "return": -0.2322711272568191,
+          "max_drawdown": -0.253951677388611,
+          "trade_count": 130,
+          "asset_switches": 29,
+          "rebalance_count": 232,
+          "total_turnover": 159.0,
+          "estimated_cost_paid": 0.1590000000000001
+        }
+      ],
+      "mean_return": -0.13084794949580292,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.253951677388611,
+      "accept": false
+    },
+    {
+      "configuration": {
+        "name": "slow_trend_3_of_4",
+        "hma_windows": [
+          48,
+          288
+        ],
+        "ewma_spans": [
+          96,
+          384
+        ],
+        "minimum_trend_votes": 3,
+        "minimum_displacement": 0.0005,
+        "minimum_flow": 0.01,
+        "minimum_score": 0.1,
+        "switch_buffer": 0.12
+      },
+      "folds": [
+        {
+          "return": 0.016405068644754328,
+          "max_drawdown": -0.17120977467351273,
+          "trade_count": 106,
+          "asset_switches": 22,
+          "rebalance_count": 232,
+          "total_turnover": 128.0,
+          "estimated_cost_paid": 0.12800000000000009
+        },
+        {
+          "return": -0.16842756937441594,
+          "max_drawdown": -0.2077915687649352,
+          "trade_count": 120,
+          "asset_switches": 18,
+          "rebalance_count": 232,
+          "total_turnover": 138.0,
+          "estimated_cost_paid": 0.1380000000000001
+        },
+        {
+          "return": -0.23559950067196989,
+          "max_drawdown": -0.2535609016592886,
+          "trade_count": 121,
+          "asset_switches": 22,
+          "rebalance_count": 232,
+          "total_turnover": 143.0,
+          "estimated_cost_paid": 0.1430000000000001
+        }
+      ],
+      "mean_return": -0.12920733380054383,
+      "positive_folds": 1,
+      "worst_fold_drawdown": -0.2535609016592886,
+      "accept": false
+    },
+    {
+      "configuration": {
+        "name": "strict_4_of_4",
+        "hma_windows": [
+          24,
+          144
+        ],
+        "ewma_spans": [
+          48,
+          288
+        ],
+        "minimum_trend_votes": 4,
+        "minimum_displacement": 0.001,
+        "minimum_flow": 0.02,
+        "minimum_score": 0.18,
+        "switch_buffer": 0.08
+      },
+      "folds": [
+        {
+          "return": 0.039127820645774136,
+          "max_drawdown": -0.1339227837697602,
+          "trade_count": 75,
+          "asset_switches": 13,
+          "rebalance_count": 232,
+          "total_turnover": 88.0,
+          "estimated_cost_paid": 0.08800000000000006
+        },
+        {
+          "return": -0.055542128491584575,
+          "max_drawdown": -0.09208433464320065,
+          "trade_count": 86,
+          "asset_switches": 10,
+          "rebalance_count": 232,
+          "total_turnover": 96.0,
+          "estimated_cost_paid": 0.09600000000000007
+        },
+        {
+          "return": -0.14868840969638342,
+          "max_drawdown": -0.16872086333622205,
+          "trade_count": 96,
+          "asset_switches": 11,
+          "rebalance_count": 232,
+          "total_turnover": 107.0,
+          "estimated_cost_paid": 0.10700000000000008
+        }
+      ],
+      "mean_return": -0.05503423918073128,
+      "positive_folds": 1,
+      "worst_fold_drawdown": -0.16872086333622205,
+      "accept": false
+    },
+    {
+      "configuration": {
+        "name": "fast_slow_consensus",
+        "hma_windows": [
+          12,
+          96
+        ],
+        "ewma_spans": [
+          24,
+          192
+        ],
+        "minimum_trend_votes": 3,
+        "minimum_displacement": 0.0003,
+        "minimum_flow": 0.015,
+        "minimum_score": 0.14,
+        "switch_buffer": 0.15
+      },
+      "folds": [
+        {
+          "return": -0.027800587612023864,
+          "max_drawdown": -0.21089838466326016,
+          "trade_count": 118,
+          "asset_switches": 24,
+          "rebalance_count": 232,
+          "total_turnover": 142.0,
+          "estimated_cost_paid": 0.1420000000000001
+        },
+        {
+          "return": -0.1747475335958718,
+          "max_drawdown": -0.21411293699770784,
+          "trade_count": 132,
+          "asset_switches": 19,
+          "rebalance_count": 232,
+          "total_turnover": 151.0,
+          "estimated_cost_paid": 0.1510000000000001
+        },
+        {
+          "return": -0.20473944834194724,
+          "max_drawdown": -0.2777132999019004,
+          "trade_count": 145,
+          "asset_switches": 30,
+          "rebalance_count": 232,
+          "total_turnover": 175.0,
+          "estimated_cost_paid": 0.17500000000000013
+        }
+      ],
+      "mean_return": -0.13576252318328097,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.2777132999019004,
+      "accept": false
+    }
+  ],
+  "conclusion": "REJECT: no fixed ensemble configuration was positive in every chronological fold with worst-fold drawdown no deeper than 20%."
+}

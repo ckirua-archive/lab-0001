@@ -1,0 +1,172 @@
+{
+  "data": {
+    "assets": [
+      "BTC",
+      "ETH",
+      "SOL",
+      "HYPE"
+    ],
+    "bars": 17036,
+    "start_ts": 1769612700,
+    "end_ts": 1775001300
+  },
+  "protocol": {
+    "bar_minutes": 5,
+    "rebalance_minutes": 120,
+    "fee_bps_per_turnover": 10,
+    "folds": 3,
+    "models": "fixed rules; no model selected on test folds"
+  },
+  "rows": [
+    {
+      "model": "flow_momentum",
+      "folds": [
+        {
+          "return": -0.4052215277305855,
+          "max_drawdown": -0.41837841138783605,
+          "turnover": 1.1991525423728813,
+          "rebalances": 236
+        },
+        {
+          "return": -0.20020172957631266,
+          "max_drawdown": -0.27812414146305353,
+          "turnover": 1.3148936170212766,
+          "rebalances": 235
+        },
+        {
+          "return": -0.31079226223284695,
+          "max_drawdown": -0.3358247756601016,
+          "turnover": 1.3404255319148937,
+          "rebalances": 235
+        }
+      ],
+      "mean_return": -0.30540517317991506,
+      "positive_folds": 0
+    },
+    {
+      "model": "flow_reversion",
+      "folds": [
+        {
+          "return": -0.5423255408556433,
+          "max_drawdown": -0.5449294424280717,
+          "turnover": 1.3008474576271187,
+          "rebalances": 236
+        },
+        {
+          "return": -0.2379072584481502,
+          "max_drawdown": -0.2877971142397244,
+          "turnover": 1.2553191489361701,
+          "rebalances": 235
+        },
+        {
+          "return": -0.1265527142317595,
+          "max_drawdown": -0.19393679297166222,
+          "turnover": 1.1361702127659574,
+          "rebalances": 235
+        }
+      ],
+      "mean_return": -0.30226183784518434,
+      "positive_folds": 0
+    },
+    {
+      "model": "vwap_reversion",
+      "folds": [
+        {
+          "return": -0.5289755802099453,
+          "max_drawdown": -0.5602570174179202,
+          "turnover": 1.1059322033898304,
+          "rebalances": 236
+        },
+        {
+          "return": -0.21813514420078006,
+          "max_drawdown": -0.2855276489888001,
+          "turnover": 1.0595744680851065,
+          "rebalances": 235
+        },
+        {
+          "return": -0.04751030977330839,
+          "max_drawdown": -0.18849207835877535,
+          "turnover": 1.0936170212765957,
+          "rebalances": 235
+        }
+      ],
+      "mean_return": -0.2648736780613446,
+      "positive_folds": 0
+    },
+    {
+      "model": "vwap_momentum",
+      "folds": [
+        {
+          "return": -0.4752293836963658,
+          "max_drawdown": -0.48230238180019647,
+          "turnover": 1.152542372881356,
+          "rebalances": 236
+        },
+        {
+          "return": -0.1686120388397716,
+          "max_drawdown": -0.19887294142462442,
+          "turnover": 1.0468085106382978,
+          "rebalances": 235
+        },
+        {
+          "return": -0.3609922043446643,
+          "max_drawdown": -0.3843663747932001,
+          "turnover": 1.0680851063829788,
+          "rebalances": 235
+        }
+      ],
+      "mean_return": -0.33494454229360054,
+      "positive_folds": 0
+    },
+    {
+      "model": "one_hour_momentum",
+      "folds": [
+        {
+          "return": -0.265217200845131,
+          "max_drawdown": -0.2841207996571825,
+          "turnover": 1.1483050847457628,
+          "rebalances": 236
+        },
+        {
+          "return": -0.11370249802236132,
+          "max_drawdown": -0.2276830160190061,
+          "turnover": 0.9872340425531915,
+          "rebalances": 235
+        },
+        {
+          "return": -0.33309481161584875,
+          "max_drawdown": -0.3534482466475164,
+          "turnover": 1.0851063829787233,
+          "rebalances": 235
+        }
+      ],
+      "mean_return": -0.2373381701611137,
+      "positive_folds": 0
+    },
+    {
+      "model": "one_hour_reversion",
+      "folds": [
+        {
+          "return": -0.507290807390278,
+          "max_drawdown": -0.5118499185994152,
+          "turnover": 1.13135593220339,
+          "rebalances": 236
+        },
+        {
+          "return": -0.23543757281308475,
+          "max_drawdown": -0.31105492887610964,
+          "turnover": 1.127659574468085,
+          "rebalances": 235
+        },
+        {
+          "return": -0.08067346723628444,
+          "max_drawdown": -0.18878393192564558,
+          "turnover": 1.127659574468085,
+          "rebalances": 235
+        }
+      ],
+      "mean_return": -0.2744672824798824,
+      "positive_folds": 0
+    }
+  ]
+}

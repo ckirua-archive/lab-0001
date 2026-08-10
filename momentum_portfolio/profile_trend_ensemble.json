@@ -1,0 +1,641 @@
+{
+  "study": "causal_300_tick_profile_trend_ensemble",
+  "data": {
+    "assets": [
+      "BTC",
+      "ETH",
+      "SOL",
+      "HYPE"
+    ],
+    "common_five_minute_bars": 17036,
+    "start": "2026-01-28T15:05:00Z",
+    "end": "2026-03-31T23:55:00Z"
+  },
+  "protocol": {
+    "source": "Local Kraken raw trades; five-minute raw VWAP, volume, and signed aggressor volume are aggregated directly from prints.",
+    "profile_construction": {
+      "information_bar_builder": "stink_quoter.strategy.bars.build_tick_bars",
+      "profile_builder": "stink_quoter.strategy.profile.profile_from_info_bars",
+      "trades_per_tick_bar": 300,
+      "profile_lookback_completed_tick_bars": 96,
+      "profile_atr_lookback_completed_tick_bars": 48,
+      "bin_width": "max(0.35 * mean high-low of the latest 48 completed 300-tick bars, decision raw-VWAP * 0.0005)",
+      "top_hvn": 5,
+      "mapping": "For five-minute bar t, include only 300-tick bars with end_ts strictly before t+300 seconds. The incomplete trailing tick bar is dropped. The resulting profile maps only to that later completed five-minute decision bar."
+    },
+    "profile_features": {
+      "hvn_distance_bins": "signed (decision raw-VWAP - nearest HVN) / causal bin width",
+      "lvn_distance_bins": "signed (decision raw-VWAP - nearest LVN) / causal bin width",
+      "hvn_prominence": "nearest-HVN bin volume divided by mean nonempty-bin volume",
+      "hvn_acceptance": "exp(-abs(HVN distance)) times positive bounded log prominence",
+      "profile_location": "decision raw-VWAP mapped to [-1, 1] between the causal profile low and high"
+    },
+    "ensemble": "Four HMA/EWMA slope signals contribute 60%, VWAP displacement 12%, signed trade flow 8%, and profile state 20%. Every entry needs 3/4 or 4/4 positive slope votes; no moving-average crossover is used and profile state never replaces momentum permission.",
+    "execution": "A signal using completed five-minute bar t executes no earlier than raw VWAP t+1 and earns only the t+1 to t+2 return. One asset or cash; decisions every 24 bars, with fixed switching buffers.",
+    "costs": "10 bps per unit of one-way turnover, including fold-opening changes, switches/cash changes, and final liquidation.",
+    "folds": "Three chronological contiguous signal intervals after common warmup; every fold starts from cash and ends liquidated.",
+    "fixed_configurations": "All configurations were defined before fold evaluation; folds are evaluation only, not tuning or selection.",
+    "acceptance_rule": "A configuration passes only if all three folds have positive net return and worst-fold maximum drawdown is at least -20%."
+  },
+  "profile_feature_coverage": {
+    "eligible_five_minute_rows": 16650,
+    "assets": {
+      "BTC": {
+        "finite_rows": 16650,
+        "coverage_fraction": 1.0,
+        "median_bin_width": 59.47156249999982,
+        "median_profile_atr": 169.9187499999995,
+        "median_hvn_distance_bins": 0.007863043010412267,
+        "median_lvn_distance_bins": -0.004064603178371729,
+        "median_hvn_prominence": 2.013977438656978
+      },
+      "ETH": {
+        "finite_rows": 16650,
+        "coverage_fraction": 1.0,
+        "median_bin_width": 4.234307291666671,
+        "median_profile_atr": 12.098020833333347,
+        "median_hvn_distance_bins": 0.04103818337424221,
+        "median_lvn_distance_bins": -0.017740167700862952,
+        "median_hvn_prominence": 1.9101596258811224
+      },
+      "SOL": {
+        "finite_rows": 16650,
+        "coverage_fraction": 1.0,
+        "median_bin_width": 0.19913541666666673,
+        "median_profile_atr": 0.5689583333333336,
+        "median_hvn_distance_bins": -0.12338271604975268,
+        "median_lvn_distance_bins": -0.021670758282386984,
+        "median_hvn_prominence": 1.9645135058466663
+      },
+      "HYPE": {
+        "finite_rows": 16136,
+        "coverage_fraction": 0.9691291291291291,
+        "median_bin_width": 0.21853124999999993,
+        "median_profile_atr": 0.6243749999999998,
+        "median_hvn_distance_bins": -0.028136547433303943,
+        "median_lvn_distance_bins": -0.051739406365893845,
+        "median_hvn_prominence": 1.666221334113109
+      }
+    }
+  },
+  "matched_controls": [
+    {
+      "configuration": {
+        "name": "balanced_profile_vote_no_profile_control",
+        "hma_windows": [
+          24,
+          144
+        ],
+        "ewma_spans": [
+          48,
+          288
+        ],
+        "minimum_trend_votes": 3,
+        "minimum_displacement": 0.0003,
+        "minimum_flow": 0.005,
+        "minimum_score": 0.1,
+        "profile_weights": {
+          "hvn_state": 0.0,
+          "lvn_state": 0.0,
+          "location": 0.0
+        },
+        "switch_buffer": 0.1
+      },
+      "role": "fixed matched momentum/VWAP/flow benchmark without profile features",
+      "folds": [
+        {
+          "return": -0.05978149039254321,
+          "max_drawdown": -0.22594524205195032,
+          "trade_count": 119,
+          "asset_switches": 25,
+          "rebalance_count": 232,
+          "invested_fraction": 0.43675675675675674,
+          "total_one_way_turnover": 144.0,
+          "estimated_cost_paid": 0.1440000000000001
+        },
+        {
+          "return": -0.12507659827312667,
+          "max_drawdown": -0.17452795002853172,
+          "trade_count": 131,
+          "asset_switches": 23,
+          "rebalance_count": 232,
+          "invested_fraction": 0.43783783783783786,
+          "total_one_way_turnover": 154.0,
+          "estimated_cost_paid": 0.1540000000000001
+        },
+        {
+          "return": -0.2266562477628915,
+          "max_drawdown": -0.2603676539696279,
+          "trade_count": 135,
+          "asset_switches": 33,
+          "rebalance_count": 232,
+          "invested_fraction": 0.44216216216216214,
+          "total_one_way_turnover": 168.0,
+          "estimated_cost_paid": 0.16800000000000012
+        }
+      ],
+      "mean_return": -0.13717144547618712,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.2603676539696279
+    },
+    {
+      "configuration": {
+        "name": "hvn_acceptance_tilt_no_profile_control",
+        "hma_windows": [
+          24,
+          144
+        ],
+        "ewma_spans": [
+          48,
+          288
+        ],
+        "minimum_trend_votes": 3,
+        "minimum_displacement": 0.0003,
+        "minimum_flow": 0.005,
+        "minimum_score": 0.11,
+        "profile_weights": {
+          "hvn_state": 0.0,
+          "lvn_state": 0.0,
+          "location": 0.0
+        },
+        "switch_buffer": 0.12
+      },
+      "role": "fixed matched momentum/VWAP/flow benchmark without profile features",
+      "folds": [
+        {
+          "return": -0.05186760156189363,
+          "max_drawdown": -0.22594524205194766,
+          "trade_count": 118,
+          "asset_switches": 24,
+          "rebalance_count": 232,
+          "invested_fraction": 0.43675675675675674,
+          "total_one_way_turnover": 142.0,
+          "estimated_cost_paid": 0.1420000000000001
+        },
+        {
+          "return": -0.12741888044352068,
+          "max_drawdown": -0.1745279500285314,
+          "trade_count": 130,
+          "asset_switches": 22,
+          "rebalance_count": 232,
+          "invested_fraction": 0.4335135135135135,
+          "total_one_way_turnover": 152.0,
+          "estimated_cost_paid": 0.1520000000000001
+        },
+        {
+          "return": -0.2266562477628915,
+          "max_drawdown": -0.2603676539696279,
+          "trade_count": 135,
+          "asset_switches": 33,
+          "rebalance_count": 232,
+          "invested_fraction": 0.44216216216216214,
+          "total_one_way_turnover": 168.0,
+          "estimated_cost_paid": 0.16800000000000012
+        }
+      ],
+      "mean_return": -0.13531424325610195,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.2603676539696279
+    },
+    {
+      "configuration": {
+        "name": "lvn_fill_support_no_profile_control",
+        "hma_windows": [
+          24,
+          144
+        ],
+        "ewma_spans": [
+          48,
+          288
+        ],
+        "minimum_trend_votes": 3,
+        "minimum_displacement": 0.0005,
+        "minimum_flow": 0.01,
+        "minimum_score": 0.12,
+        "profile_weights": {
+          "hvn_state": 0.0,
+          "lvn_state": 0.0,
+          "location": 0.0
+        },
+        "switch_buffer": 0.12
+      },
+      "role": "fixed matched momentum/VWAP/flow benchmark without profile features",
+      "folds": [
+        {
+          "return": -0.06493853390056092,
+          "max_drawdown": -0.2507922372712028,
+          "trade_count": 118,
+          "asset_switches": 22,
+          "rebalance_count": 232,
+          "invested_fraction": 0.41945945945945945,
+          "total_one_way_turnover": 140.0,
+          "estimated_cost_paid": 0.1400000000000001
+        },
+        {
+          "return": -0.12267440378226979,
+          "max_drawdown": -0.17461295178758618,
+          "trade_count": 129,
+          "asset_switches": 23,
+          "rebalance_count": 232,
+          "invested_fraction": 0.4205405405405405,
+          "total_one_way_turnover": 152.0,
+          "estimated_cost_paid": 0.1520000000000001
+        },
+        {
+          "return": -0.2620936845413909,
+          "max_drawdown": -0.2791739828507753,
+          "trade_count": 129,
+          "asset_switches": 27,
+          "rebalance_count": 232,
+          "invested_fraction": 0.4118918918918919,
+          "total_one_way_turnover": 156.0,
+          "estimated_cost_paid": 0.1560000000000001
+        }
+      ],
+      "mean_return": -0.1499022074080739,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.2791739828507753
+    },
+    {
+      "configuration": {
+        "name": "strict_profile_consensus_no_profile_control",
+        "hma_windows": [
+          48,
+          288
+        ],
+        "ewma_spans": [
+          96,
+          384
+        ],
+        "minimum_trend_votes": 4,
+        "minimum_displacement": 0.0005,
+        "minimum_flow": 0.01,
+        "minimum_score": 0.14,
+        "profile_weights": {
+          "hvn_state": 0.0,
+          "lvn_state": 0.0,
+          "location": 0.0
+        },
+        "switch_buffer": 0.15
+      },
+      "role": "fixed matched momentum/VWAP/flow benchmark without profile features",
+      "folds": [
+        {
+          "return": 0.0517084297290884,
+          "max_drawdown": -0.13844614149230017,
+          "trade_count": 71,
+          "asset_switches": 7,
+          "rebalance_count": 232,
+          "invested_fraction": 0.22486486486486487,
+          "total_one_way_turnover": 78.0,
+          "estimated_cost_paid": 0.07800000000000006
+        },
+        {
+          "return": -0.04035342829358668,
+          "max_drawdown": -0.11705202720151364,
+          "trade_count": 86,
+          "asset_switches": 10,
+          "rebalance_count": 232,
+          "invested_fraction": 0.24216216216216216,
+          "total_one_way_turnover": 96.0,
+          "estimated_cost_paid": 0.09600000000000007
+        },
+        {
+          "return": -0.13878512724882075,
+          "max_drawdown": -0.14641329076054488,
+          "trade_count": 85,
+          "asset_switches": 9,
+          "rebalance_count": 232,
+          "invested_fraction": 0.24756756756756756,
+          "total_one_way_turnover": 94.0,
+          "estimated_cost_paid": 0.09400000000000007
+        }
+      ],
+      "mean_return": -0.042476708604439674,
+      "positive_folds": 1,
+      "worst_fold_drawdown": -0.14641329076054488
+    }
+  ],
+  "improvement_conclusion": "PROFILE IMPROVEMENT: the following variants beat their individually matched no-profile controls in every fold: lvn_fill_support.",
+  "folds": [
+    {
+      "fold": 1,
+      "start_index": 384,
+      "end_index_exclusive": 5934,
+      "signal_start": "2026-01-30T01:35:00Z",
+      "signal_end": "2026-02-19T10:05:00Z",
+      "last_return_end": "2026-02-19T10:15:00Z"
+    },
+    {
+      "fold": 2,
+      "start_index": 5934,
+      "end_index_exclusive": 11484,
+      "signal_start": "2026-02-19T10:10:00Z",
+      "signal_end": "2026-03-12T08:00:00Z",
+      "last_return_end": "2026-03-12T08:10:00Z"
+    },
+    {
+      "fold": 3,
+      "start_index": 11484,
+      "end_index_exclusive": 17034,
+      "signal_start": "2026-03-12T08:05:00Z",
+      "signal_end": "2026-03-31T23:40:00Z",
+      "last_return_end": "2026-03-31T23:55:00Z"
+    }
+  ],
+  "results": [
+    {
+      "configuration": {
+        "name": "balanced_profile_vote",
+        "hma_windows": [
+          24,
+          144
+        ],
+        "ewma_spans": [
+          48,
+          288
+        ],
+        "minimum_trend_votes": 3,
+        "minimum_displacement": 0.0003,
+        "minimum_flow": 0.005,
+        "minimum_score": 0.1,
+        "minimum_profile_composite": -0.3,
+        "minimum_hvn_acceptance": 0.0,
+        "minimum_lvn_distance_bins": -3.0,
+        "profile_weights": {
+          "hvn_state": 0.08,
+          "lvn_state": 0.06,
+          "location": 0.06
+        },
+        "switch_buffer": 0.1
+      },
+      "folds": [
+        {
+          "return": -0.10338480054244259,
+          "max_drawdown": -0.20323215969774744,
+          "trade_count": 122,
+          "asset_switches": 30,
+          "rebalance_count": 232,
+          "invested_fraction": 0.43243243243243246,
+          "total_one_way_turnover": 152.0,
+          "estimated_cost_paid": 0.1520000000000001
+        },
+        {
+          "return": -0.14009353259503732,
+          "max_drawdown": -0.18662674542117885,
+          "trade_count": 127,
+          "asset_switches": 21,
+          "rebalance_count": 232,
+          "invested_fraction": 0.4291891891891892,
+          "total_one_way_turnover": 148.0,
+          "estimated_cost_paid": 0.1480000000000001
+        },
+        {
+          "return": -0.1981352921302273,
+          "max_drawdown": -0.25800656794863885,
+          "trade_count": 131,
+          "asset_switches": 35,
+          "rebalance_count": 232,
+          "invested_fraction": 0.43783783783783786,
+          "total_one_way_turnover": 166.0,
+          "estimated_cost_paid": 0.16600000000000012
+        }
+      ],
+      "mean_return": -0.1472045417559024,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.25800656794863885,
+      "accept": false,
+      "comparison_to_matched_control": {
+        "control_name": "balanced_profile_vote_no_profile_control",
+        "fold_return_deltas": [
+          -0.04360331014989938,
+          -0.015016934321910647,
+          0.028520955632664213
+        ],
+        "mean_return_delta": -0.01003309627971527,
+        "improved_folds": 1,
+        "improved_all_folds": false
+      }
+    },
+    {
+      "configuration": {
+        "name": "hvn_acceptance_tilt",
+        "hma_windows": [
+          24,
+          144
+        ],
+        "ewma_spans": [
+          48,
+          288
+        ],
+        "minimum_trend_votes": 3,
+        "minimum_displacement": 0.0003,
+        "minimum_flow": 0.005,
+        "minimum_score": 0.11,
+        "minimum_profile_composite": -0.15,
+        "minimum_hvn_acceptance": 0.12,
+        "minimum_lvn_distance_bins": -3.0,
+        "profile_weights": {
+          "hvn_state": 0.14,
+          "lvn_state": 0.03,
+          "location": 0.03
+        },
+        "switch_buffer": 0.12
+      },
+      "folds": [
+        {
+          "return": -0.08255139273726864,
+          "max_drawdown": -0.1383212525528814,
+          "trade_count": 97,
+          "asset_switches": 9,
+          "rebalance_count": 232,
+          "invested_fraction": 0.2637837837837838,
+          "total_one_way_turnover": 106.0,
+          "estimated_cost_paid": 0.10600000000000008
+        },
+        {
+          "return": -0.05800246823704924,
+          "max_drawdown": -0.09723264336502047,
+          "trade_count": 92,
+          "asset_switches": 12,
+          "rebalance_count": 232,
+          "invested_fraction": 0.26054054054054054,
+          "total_one_way_turnover": 104.0,
+          "estimated_cost_paid": 0.10400000000000008
+        },
+        {
+          "return": -0.10713854110792365,
+          "max_drawdown": -0.1380886803473842,
+          "trade_count": 120,
+          "asset_switches": 18,
+          "rebalance_count": 232,
+          "invested_fraction": 0.32972972972972975,
+          "total_one_way_turnover": 138.0,
+          "estimated_cost_paid": 0.1380000000000001
+        }
+      ],
+      "mean_return": -0.08256413402741385,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.1383212525528814,
+      "accept": false,
+      "comparison_to_matched_control": {
+        "control_name": "hvn_acceptance_tilt_no_profile_control",
+        "fold_return_deltas": [
+          -0.030683791175375008,
+          0.06941641220647143,
+          0.11951770665496786
+        ],
+        "mean_return_delta": 0.0527501092286881,
+        "improved_folds": 2,
+        "improved_all_folds": false
+      }
+    },
+    {
+      "configuration": {
+        "name": "lvn_fill_support",
+        "hma_windows": [
+          24,
+          144
+        ],
+        "ewma_spans": [
+          48,
+          288
+        ],
+        "minimum_trend_votes": 3,
+        "minimum_displacement": 0.0005,
+        "minimum_flow": 0.01,
+        "minimum_score": 0.12,
+        "minimum_profile_composite": -0.1,
+        "minimum_hvn_acceptance": 0.0,
+        "minimum_lvn_distance_bins": -0.25,
+        "profile_weights": {
+          "hvn_state": 0.05,
+          "lvn_state": 0.1,
+          "location": 0.05
+        },
+        "switch_buffer": 0.12
+      },
+      "folds": [
+        {
+          "return": 0.018946612684468622,
+          "max_drawdown": -0.13082531968526756,
+          "trade_count": 102,
+          "asset_switches": 18,
+          "rebalance_count": 232,
+          "invested_fraction": 0.3027027027027027,
+          "total_one_way_turnover": 120.0,
+          "estimated_cost_paid": 0.12000000000000009
+        },
+        {
+          "return": -0.03907372165089762,
+          "max_drawdown": -0.10803154789311731,
+          "trade_count": 114,
+          "asset_switches": 20,
+          "rebalance_count": 232,
+          "invested_fraction": 0.32972972972972975,
+          "total_one_way_turnover": 134.0,
+          "estimated_cost_paid": 0.1340000000000001
+        },
+        {
+          "return": -0.18830146658892022,
+          "max_drawdown": -0.21137118491231932,
+          "trade_count": 95,
+          "asset_switches": 15,
+          "rebalance_count": 232,
+          "invested_fraction": 0.2691891891891892,
+          "total_one_way_turnover": 110.0,
+          "estimated_cost_paid": 0.11000000000000008
+        }
+      ],
+      "mean_return": -0.06947619185178307,
+      "positive_folds": 1,
+      "worst_fold_drawdown": -0.21137118491231932,
+      "accept": false,
+      "comparison_to_matched_control": {
+        "control_name": "lvn_fill_support_no_profile_control",
+        "fold_return_deltas": [
+          0.08388514658502955,
+          0.08360068213137217,
+          0.0737922179524707
+        ],
+        "mean_return_delta": 0.08042601555629082,
+        "improved_folds": 3,
+        "improved_all_folds": true
+      }
+    },
+    {
+      "configuration": {
+        "name": "strict_profile_consensus",
+        "hma_windows": [
+          48,
+          288
+        ],
+        "ewma_spans": [
+          96,
+          384
+        ],
+        "minimum_trend_votes": 4,
+        "minimum_displacement": 0.0005,
+        "minimum_flow": 0.01,
+        "minimum_score": 0.14,
+        "minimum_profile_composite": -0.05,
+        "minimum_hvn_acceptance": 0.05,
+        "minimum_lvn_distance_bins": -1.0,
+        "profile_weights": {
+          "hvn_state": 0.08,
+          "lvn_state": 0.06,
+          "location": 0.06
+        },
+        "switch_buffer": 0.15
+      },
+      "folds": [
+        {
+          "return": -0.049182323087667346,
+          "max_drawdown": -0.08266710438491587,
+          "trade_count": 41,
+          "asset_switches": 3,
+          "rebalance_count": 232,
+          "invested_fraction": 0.12108108108108108,
+          "total_one_way_turnover": 44.0,
+          "estimated_cost_paid": 0.04400000000000003
+        },
+        {
+          "return": -0.01833128088948688,
+          "max_drawdown": -0.05249198698534441,
+          "trade_count": 57,
+          "asset_switches": 5,
+          "rebalance_count": 232,
+          "invested_fraction": 0.14270270270270272,
+          "total_one_way_turnover": 62.0,
+          "estimated_cost_paid": 0.06200000000000005
+        },
+        {
+          "return": -0.03533833087652316,
+          "max_drawdown": -0.06576946315719567,
+          "trade_count": 57,
+          "asset_switches": 5,
+          "rebalance_count": 232,
+          "invested_fraction": 0.14270270270270272,
+          "total_one_way_turnover": 62.0,
+          "estimated_cost_paid": 0.06200000000000005
+        }
+      ],
+      "mean_return": -0.034283978284559126,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.08266710438491587,
+      "accept": false,
+      "comparison_to_matched_control": {
+        "control_name": "strict_profile_consensus_no_profile_control",
+        "fold_return_deltas": [
+          -0.10089075281675575,
+          0.0220221474040998,
+          0.10344679637229759
+        ],
+        "mean_return_delta": 0.008192730319880548,
+        "improved_folds": 2,
+        "improved_all_folds": false
+      }
+    }
+  ],
+  "conclusion": "REJECT: no fixed profile-trend ensemble was positive in all three net-of-cost folds with worst-fold drawdown no deeper than -20%."
+}

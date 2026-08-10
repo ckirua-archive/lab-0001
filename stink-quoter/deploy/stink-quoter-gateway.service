@@ -1,0 +1,23 @@
+[Unit]
+Description=Stink-quoter shared exchange gateway (spot+futures Kraken I/O)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/stink-quoter
+EnvironmentFile=-/home/dev/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/stink-quoter
+Environment=PYTHONUNBUFFERED=1
+Environment=STINK_GATEWAY_URL=unix:///run/user/1000/stink-quoter-gateway.sock
+Environment=STINK_GATEWAY_OWN_DEADMAN=1
+ExecStart=/home/dev/.venvs/dev/bin/python -m stink_quoter.gateway \
+  --url unix:///run/user/1000/stink-quoter-gateway.sock \
+  --log-file /home/dev/dev/lab/stink-quoter/logs/stink-gateway.log
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=45
+
+[Install]
+WantedBy=default.target

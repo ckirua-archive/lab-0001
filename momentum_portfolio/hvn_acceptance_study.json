@@ -1,0 +1,600 @@
+{
+  "data": {
+    "assets": [
+      "BTC",
+      "ETH",
+      "SOL",
+      "HYPE"
+    ],
+    "common_five_minute_bars": 17036,
+    "start_ts": 1769612700,
+    "end_ts": 1775001300,
+    "start": "2026-01-28T15:05:00Z",
+    "end": "2026-03-31T23:55:00Z",
+    "raw_five_minute_bars_by_asset": {
+      "BTC": 25915,
+      "ETH": 25915,
+      "SOL": 25914,
+      "HYPE": 17036
+    }
+  },
+  "protocol": {
+    "source": "Local Kraken raw trades for BTC, ETH, SOL, and HYPE.",
+    "five_minute_bars": "Raw prints are grouped into Unix-aligned five-minute intervals. Price is raw-trade VWAP, volume is summed base volume, and flow is buyer-minus-seller initiated volume divided by total volume.",
+    "profile_construction": "For each asset, build_tick_bars(raw_trades, 300) drops the incomplete trailing tick bar. Each profile uses typical-price volume from the preceding 48 completed 300-tick bars, profile_from_info_bars, three strongest local-max HVNs, and a causal bin width max(1 quote unit, 0.25 times the mean high-low range of those same 48 bars).",
+    "profile_mapping": "A profile ending at time u maps only to five-minute decision rows whose interval start is strictly later than u. searchsorted(..., side='left') excludes tick bars ending on the decision boundary. No in-progress tick bar, later tick bar, or future-derived bin width is used.",
+    "hvn_area": "Each HVN is an area extending 10 bps on either side. A breakout closes above the upper edge after the prior close was not above it; acceptance requires the next completed five-minute close to remain above the lower edge of that same HVN. A held position goes risk-off when a later completed close rejects below that lower edge.",
+    "trend_state": "HMA and EWMA slopes over their fixed lags must both be positive; 1-hour log momentum must be positive and price must exceed each average. HMA and EWMA are never compared with each other: no moving-average crossover condition exists.",
+    "optional_confirmation": "Confirmed variants require the completed decision price to be at or above the preceding 60-minute raw VWAP and the trailing 15-minute signed-flow mean to be at least 0.05.",
+    "decision_timing": "Signals from completed five-minute decision bar t execute at raw VWAP of t+1. Existing weights alone earn the t-to-t+1 raw-VWAP return, so neither entries nor exits receive same-bar execution.",
+    "portfolio": "Long-only equal weight among active assets, otherwise cash. Trend controls enter on trend permission; matched HVN variants additionally require breakout acceptance and retain the accepted HVN as their rejection/risk-off level.",
+    "cost_bps_per_unit_one_way_turnover": 10.0,
+    "folds": "Three contiguous chronological folds; each independently starts from cash and force-closes at its last raw-VWAP observation.",
+    "selection": "All eight fixed configurations (four controls and four matched HVN variants) are evaluated unchanged in every fold; no fold selects or tunes a rule.",
+    "acceptance_rule": "Accept a fixed HVN configuration only when all three fold returns are positive after 10 bps per unit one-way turnover and its worst fold maximum drawdown is no deeper than -20%."
+  },
+  "profile_parameters": {
+    "tick_bar_trades": 300,
+    "lookback_completed_tick_bars": 48,
+    "top_hvn": 3,
+    "atr_bin_multiplier": 0.25,
+    "minimum_bin_size_quote_units": 1.0,
+    "area_half_width_bps": 10.0
+  },
+  "profile_sources": {
+    "BTC": {
+      "raw_trades": 5756665,
+      "completed_300_tick_bars": 19188,
+      "mapped_decision_rows": 17036,
+      "mapped_decision_coverage": 1.0,
+      "first_mapped_decision_ts": 1769612700,
+      "first_mapped_decision": "2026-01-28T15:05:00Z"
+    },
+    "ETH": {
+      "raw_trades": 2401627,
+      "completed_300_tick_bars": 8005,
+      "mapped_decision_rows": 17036,
+      "mapped_decision_coverage": 1.0,
+      "first_mapped_decision_ts": 1769612700,
+      "first_mapped_decision": "2026-01-28T15:05:00Z"
+    },
+    "SOL": {
+      "raw_trades": 2122616,
+      "completed_300_tick_bars": 7075,
+      "mapped_decision_rows": 17036,
+      "mapped_decision_coverage": 1.0,
+      "first_mapped_decision_ts": 1769612700,
+      "first_mapped_decision": "2026-01-28T15:05:00Z"
+    },
+    "HYPE": {
+      "raw_trades": 374392,
+      "completed_300_tick_bars": 1247,
+      "mapped_decision_rows": 16480,
+      "mapped_decision_coverage": 0.9673632308053534,
+      "first_mapped_decision_ts": 1769791800,
+      "first_mapped_decision": "2026-01-30T16:50:00Z"
+    }
+  },
+  "profile_feature_coverage": {
+    "evaluation_start_index": 558,
+    "evaluation_start_ts": 1769792400,
+    "evaluation_start": "2026-01-30T17:00:00Z",
+    "by_asset": {
+      "BTC": {
+        "evaluation_rows": 16478,
+        "valid_profile_rows": 16478,
+        "valid_profile_coverage": 1.0,
+        "near_hvn_area_rows": 6366,
+        "near_hvn_area_coverage": 0.38633329287534895,
+        "breakout_events": 1710,
+        "accepted_hold_events": 1648
+      },
+      "ETH": {
+        "evaluation_rows": 16478,
+        "valid_profile_rows": 16478,
+        "valid_profile_coverage": 1.0,
+        "near_hvn_area_rows": 4006,
+        "near_hvn_area_coverage": 0.24311202815875713,
+        "breakout_events": 1239,
+        "accepted_hold_events": 1171
+      },
+      "SOL": {
+        "evaluation_rows": 16478,
+        "valid_profile_rows": 16478,
+        "valid_profile_coverage": 1.0,
+        "near_hvn_area_rows": 1096,
+        "near_hvn_area_coverage": 0.06651292632601044,
+        "breakout_events": 435,
+        "accepted_hold_events": 418
+      },
+      "HYPE": {
+        "evaluation_rows": 16478,
+        "valid_profile_rows": 16478,
+        "valid_profile_coverage": 1.0,
+        "near_hvn_area_rows": 532,
+        "near_hvn_area_coverage": 0.03228547153780799,
+        "breakout_events": 275,
+        "accepted_hold_events": 250
+      }
+    }
+  },
+  "folds": [
+    {
+      "fold": 1,
+      "start_index": 558,
+      "end_index": 6050,
+      "start_ts": 1769792400,
+      "end_ts": 1771532100,
+      "start": "2026-01-30T17:00:00Z",
+      "end": "2026-02-19T20:15:00Z"
+    },
+    {
+      "fold": 2,
+      "start_index": 6050,
+      "end_index": 11543,
+      "start_ts": 1771532400,
+      "end_ts": 1773320100,
+      "start": "2026-02-19T20:20:00Z",
+      "end": "2026-03-12T12:55:00Z"
+    },
+    {
+      "fold": 3,
+      "start_index": 11543,
+      "end_index": 17036,
+      "start_ts": 1773320400,
+      "end_ts": 1775001300,
+      "start": "2026-03-12T13:00:00Z",
+      "end": "2026-03-31T23:55:00Z"
+    }
+  ],
+  "rows": [
+    {
+      "configuration": {
+        "name": "trend_control_hma2h_ewma8h",
+        "kind": "trend_control",
+        "hma_bars": 24,
+        "ewma_span": 96,
+        "slope_lag_bars": 6,
+        "require_flow_vwap": false,
+        "matched_control": null
+      },
+      "folds": [
+        {
+          "return": -0.7680285188890317,
+          "max_drawdown": -0.7701925674829789,
+          "turnover": 1235.9999999999998,
+          "turnover_cost": 1.2359999999999998,
+          "trades": 839,
+          "rejection_exits": 0,
+          "trend_state_exits": 839,
+          "weight_change_events": 1263
+        },
+        {
+          "return": -0.6993601654860933,
+          "max_drawdown": -0.7005043584357366,
+          "turnover": 1164.3333333333323,
+          "turnover_cost": 1.1643333333333323,
+          "trades": 829,
+          "rejection_exits": 0,
+          "trend_state_exits": 827,
+          "weight_change_events": 1190
+        },
+        {
+          "return": -0.6918950972851441,
+          "max_drawdown": -0.6921677681610706,
+          "turnover": 1203.6666666666663,
+          "turnover_cost": 1.2036666666666662,
+          "trades": 820,
+          "rejection_exits": 0,
+          "trend_state_exits": 817,
+          "weight_change_events": 1218
+        }
+      ],
+      "mean_return": -0.719761260553423,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.7701925674829789,
+      "total_turnover": 3603.999999999998,
+      "total_trades": 2488,
+      "accept": false,
+      "comparison_to_control": null
+    },
+    {
+      "configuration": {
+        "name": "hvn_accept_hma2h_ewma8h",
+        "kind": "hvn_acceptance",
+        "hma_bars": 24,
+        "ewma_span": 96,
+        "slope_lag_bars": 6,
+        "require_flow_vwap": false,
+        "matched_control": "trend_control_hma2h_ewma8h"
+      },
+      "folds": [
+        {
+          "return": -0.43039921425879746,
+          "max_drawdown": -0.4343746165407101,
+          "turnover": 419.6666666666667,
+          "turnover_cost": 0.4196666666666667,
+          "trades": 236,
+          "rejection_exits": 4,
+          "trend_state_exits": 232,
+          "weight_change_events": 422
+        },
+        {
+          "return": -0.30836090628471513,
+          "max_drawdown": -0.318026915064647,
+          "turnover": 432.33333333333326,
+          "turnover_cost": 0.4323333333333333,
+          "trades": 252,
+          "rejection_exits": 1,
+          "trend_state_exits": 251,
+          "weight_change_events": 429
+        },
+        {
+          "return": -0.338640164777231,
+          "max_drawdown": -0.34246224391052216,
+          "turnover": 389.3333333333334,
+          "turnover_cost": 0.3893333333333334,
+          "trades": 228,
+          "rejection_exits": 2,
+          "trend_state_exits": 224,
+          "weight_change_events": 389
+        }
+      ],
+      "mean_return": -0.35913342844024787,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.4343746165407101,
+      "total_turnover": 1241.3333333333335,
+      "total_trades": 716,
+      "accept": false,
+      "comparison_to_control": {
+        "control": "trend_control_hma2h_ewma8h",
+        "fold_return_deltas": [
+          0.3376293046302342,
+          0.3909992592013781,
+          0.35325493250791307
+        ],
+        "mean_return_delta": 0.3606278321131752,
+        "lower_total_turnover": true,
+        "beats_control_all_folds": true
+      }
+    },
+    {
+      "configuration": {
+        "name": "trend_control_hma2h_ewma8h_flow_vwap",
+        "kind": "trend_control",
+        "hma_bars": 24,
+        "ewma_span": 96,
+        "slope_lag_bars": 6,
+        "require_flow_vwap": true,
+        "matched_control": null
+      },
+      "folds": [
+        {
+          "return": -0.7287273564382397,
+          "max_drawdown": -0.7337665963497633,
+          "turnover": 1070.8333333333328,
+          "turnover_cost": 1.0708333333333329,
+          "trades": 701,
+          "rejection_exits": 0,
+          "trend_state_exits": 701,
+          "weight_change_events": 1087
+        },
+        {
+          "return": -0.6624989119209075,
+          "max_drawdown": -0.6634045932481942,
+          "turnover": 1049.1666666666667,
+          "turnover_cost": 1.0491666666666668,
+          "trades": 707,
+          "rejection_exits": 0,
+          "trend_state_exits": 705,
+          "weight_change_events": 1071
+        },
+        {
+          "return": -0.6554952820541449,
+          "max_drawdown": -0.655712272850491,
+          "turnover": 1029.4999999999993,
+          "turnover_cost": 1.0294999999999994,
+          "trades": 659,
+          "rejection_exits": 0,
+          "trend_state_exits": 657,
+          "weight_change_events": 1037
+        }
+      ],
+      "mean_return": -0.6822405168044307,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.7337665963497633,
+      "total_turnover": 3149.499999999999,
+      "total_trades": 2067,
+      "accept": false,
+      "comparison_to_control": null
+    },
+    {
+      "configuration": {
+        "name": "hvn_accept_hma2h_ewma8h_flow_vwap",
+        "kind": "hvn_acceptance",
+        "hma_bars": 24,
+        "ewma_span": 96,
+        "slope_lag_bars": 6,
+        "require_flow_vwap": true,
+        "matched_control": "trend_control_hma2h_ewma8h_flow_vwap"
+      },
+      "folds": [
+        {
+          "return": -0.3778405358595488,
+          "max_drawdown": -0.37930900265517387,
+          "turnover": 345.0,
+          "turnover_cost": 0.34500000000000003,
+          "trades": 192,
+          "rejection_exits": 4,
+          "trend_state_exits": 188,
+          "weight_change_events": 346
+        },
+        {
+          "return": -0.25336240846901603,
+          "max_drawdown": -0.26438104223932357,
+          "turnover": 355.33333333333326,
+          "turnover_cost": 0.3553333333333333,
+          "trades": 196,
+          "rejection_exits": 1,
+          "trend_state_exits": 195,
+          "weight_change_events": 351
+        },
+        {
+          "return": -0.2930799526162543,
+          "max_drawdown": -0.2955556887442248,
+          "turnover": 307.0,
+          "turnover_cost": 0.307,
+          "trades": 174,
+          "rejection_exits": 2,
+          "trend_state_exits": 170,
+          "weight_change_events": 309
+        }
+      ],
+      "mean_return": -0.3080942989816064,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.37930900265517387,
+      "total_turnover": 1007.3333333333333,
+      "total_trades": 562,
+      "accept": false,
+      "comparison_to_control": {
+        "control": "trend_control_hma2h_ewma8h_flow_vwap",
+        "fold_return_deltas": [
+          0.3508868205786909,
+          0.40913650345189145,
+          0.36241532943789057
+        ],
+        "mean_return_delta": 0.37414621782282426,
+        "lower_total_turnover": true,
+        "beats_control_all_folds": true
+      }
+    },
+    {
+      "configuration": {
+        "name": "trend_control_hma4h_ewma16h",
+        "kind": "trend_control",
+        "hma_bars": 48,
+        "ewma_span": 192,
+        "slope_lag_bars": 12,
+        "require_flow_vwap": false,
+        "matched_control": null
+      },
+      "folds": [
+        {
+          "return": -0.5512374440948193,
+          "max_drawdown": -0.5766010802402954,
+          "turnover": 718.9999999999994,
+          "turnover_cost": 0.7189999999999994,
+          "trades": 454,
+          "rejection_exits": 0,
+          "trend_state_exits": 453,
+          "weight_change_events": 746
+        },
+        {
+          "return": -0.5306347232625572,
+          "max_drawdown": -0.5380241427324751,
+          "turnover": 791.3333333333333,
+          "turnover_cost": 0.7913333333333332,
+          "trades": 533,
+          "rejection_exits": 0,
+          "trend_state_exits": 532,
+          "weight_change_events": 837
+        },
+        {
+          "return": -0.5912677407320539,
+          "max_drawdown": -0.5912677407320539,
+          "turnover": 827.6666666666655,
+          "turnover_cost": 0.8276666666666656,
+          "trades": 538,
+          "rejection_exits": 0,
+          "trend_state_exits": 536,
+          "weight_change_events": 860
+        }
+      ],
+      "mean_return": -0.5577133026964768,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.5912677407320539,
+      "total_turnover": 2337.999999999998,
+      "total_trades": 1525,
+      "accept": false,
+      "comparison_to_control": null
+    },
+    {
+      "configuration": {
+        "name": "hvn_accept_hma4h_ewma16h",
+        "kind": "hvn_acceptance",
+        "hma_bars": 48,
+        "ewma_span": 192,
+        "slope_lag_bars": 12,
+        "require_flow_vwap": false,
+        "matched_control": "trend_control_hma4h_ewma16h"
+      },
+      "folds": [
+        {
+          "return": -0.2302833689800865,
+          "max_drawdown": -0.2302833689800865,
+          "turnover": 223.66666666666669,
+          "turnover_cost": 0.22366666666666668,
+          "trades": 121,
+          "rejection_exits": 8,
+          "trend_state_exits": 113,
+          "weight_change_events": 224
+        },
+        {
+          "return": -0.19039559721452193,
+          "max_drawdown": -0.19640721980823472,
+          "turnover": 285.5,
+          "turnover_cost": 0.28550000000000003,
+          "trades": 162,
+          "rejection_exits": 8,
+          "trend_state_exits": 154,
+          "weight_change_events": 286
+        },
+        {
+          "return": -0.25298828656297356,
+          "max_drawdown": -0.2536790340811379,
+          "turnover": 259.8333333333333,
+          "turnover_cost": 0.2598333333333333,
+          "trades": 147,
+          "rejection_exits": 7,
+          "trend_state_exits": 140,
+          "weight_change_events": 262
+        }
+      ],
+      "mean_return": -0.224555750919194,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.2536790340811379,
+      "total_turnover": 769.0,
+      "total_trades": 430,
+      "accept": false,
+      "comparison_to_control": {
+        "control": "trend_control_hma4h_ewma16h",
+        "fold_return_deltas": [
+          0.32095407511473284,
+          0.3402391260480353,
+          0.33827945416908034
+        ],
+        "mean_return_delta": 0.3331575517772828,
+        "lower_total_turnover": true,
+        "beats_control_all_folds": true
+      }
+    },
+    {
+      "configuration": {
+        "name": "trend_control_hma4h_ewma16h_flow_vwap",
+        "kind": "trend_control",
+        "hma_bars": 48,
+        "ewma_span": 192,
+        "slope_lag_bars": 12,
+        "require_flow_vwap": true,
+        "matched_control": null
+      },
+      "folds": [
+        {
+          "return": -0.5157425137208269,
+          "max_drawdown": -0.5470167096563614,
+          "turnover": 601.3333333333336,
+          "turnover_cost": 0.6013333333333336,
+          "trades": 374,
+          "rejection_exits": 0,
+          "trend_state_exits": 373,
+          "weight_change_events": 628
+        },
+        {
+          "return": -0.4767706764194345,
+          "max_drawdown": -0.48627165854610765,
+          "turnover": 679.1666666666666,
+          "turnover_cost": 0.6791666666666667,
+          "trades": 436,
+          "rejection_exits": 0,
+          "trend_state_exits": 435,
+          "weight_change_events": 716
+        },
+        {
+          "return": -0.5348647949450123,
+          "max_drawdown": -0.5348647949450123,
+          "turnover": 690.8333333333331,
+          "turnover_cost": 0.6908333333333332,
+          "trades": 428,
+          "rejection_exits": 0,
+          "trend_state_exits": 427,
+          "weight_change_events": 715
+        }
+      ],
+      "mean_return": -0.5091259950284246,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.5470167096563614,
+      "total_turnover": 1971.3333333333335,
+      "total_trades": 1238,
+      "accept": false,
+      "comparison_to_control": null
+    },
+    {
+      "configuration": {
+        "name": "hvn_accept_hma4h_ewma16h_flow_vwap",
+        "kind": "hvn_acceptance",
+        "hma_bars": 48,
+        "ewma_span": 192,
+        "slope_lag_bars": 12,
+        "require_flow_vwap": true,
+        "matched_control": "trend_control_hma4h_ewma16h_flow_vwap"
+      },
+      "folds": [
+        {
+          "return": -0.19576541061107255,
+          "max_drawdown": -0.19938588862008033,
+          "turnover": 185.0,
+          "turnover_cost": 0.185,
+          "trades": 100,
+          "rejection_exits": 7,
+          "trend_state_exits": 93,
+          "weight_change_events": 186
+        },
+        {
+          "return": -0.180919267582914,
+          "max_drawdown": -0.1879376587942665,
+          "turnover": 234.5,
+          "turnover_cost": 0.23450000000000001,
+          "trades": 127,
+          "rejection_exits": 5,
+          "trend_state_exits": 122,
+          "weight_change_events": 236
+        },
+        {
+          "return": -0.22263678450825508,
+          "max_drawdown": -0.22687488942900647,
+          "turnover": 209.83333333333331,
+          "turnover_cost": 0.20983333333333332,
+          "trades": 115,
+          "rejection_exits": 4,
+          "trend_state_exits": 111,
+          "weight_change_events": 211
+        }
+      ],
+      "mean_return": -0.19977382090074722,
+      "positive_folds": 0,
+      "worst_fold_drawdown": -0.22687488942900647,
+      "total_turnover": 629.3333333333333,
+      "total_trades": 342,
+      "accept": false,
+      "comparison_to_control": {
+        "control": "trend_control_hma4h_ewma16h_flow_vwap",
+        "fold_return_deltas": [
+          0.31997710310975436,
+          0.2958514088365205,
+          0.3122280104367572
+        ],
+        "mean_return_delta": 0.30935217412767735,
+        "lower_total_turnover": true,
+        "beats_control_all_folds": true
+      }
+    }
+  ],
+  "accepted_hvn_configurations": [],
+  "hvn_configurations_with_positive_mean_delta_vs_control": [
+    "hvn_accept_hma2h_ewma8h",
+    "hvn_accept_hma2h_ewma8h_flow_vwap",
+    "hvn_accept_hma4h_ewma16h",
+    "hvn_accept_hma4h_ewma16h_flow_vwap"
+  ],
+  "conclusion": "REJECT: no HVN-acceptance configuration had positive after-cost return in all three chronological folds with worst-fold drawdown no deeper than -20%."
+}
