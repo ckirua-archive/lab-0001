@@ -42,6 +42,8 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+log = logging.getLogger("stink_quoter.live.runner")
+
 
 def _load_dotenv() -> None:
     env_path = Path.home() / ".env"
@@ -345,8 +347,6 @@ def run_loop(args: argparse.Namespace) -> int:
         load_quote_policy,
         resolve_poll_delay,
     )
-
-    log = logging.getLogger("stink_quoter.live.runner")
 
     paper_flag = bool(args.paper) and not args.live
     live_requested = bool(args.live)

@@ -55,6 +55,7 @@ class Result:
     min_edge_bps: float
     max_hedge_age_ms: int
     lifetime_ms: int
+    max_adverse_imbalance: float
     fills: int
     gross_notional: float
     net_pnl: float
@@ -92,7 +93,7 @@ def fillable(order: Order, trade: Trade) -> bool:
     return trade.side == "buy" and trade.price >= order.price
 
 
-def simulate(day: date, data: tuple[list[Quote], list[Quote], list[Trade], list[Trade]], model: str, min_edge_bps: float, max_age_ms: int, lifetime_ms: int, queue_fraction: float, size: float) -> Result:
+def simulate(day: date, data: tuple[list[Quote], list[Quote], list[Trade], list[Trade]], model: str, min_edge_bps: float, max_age_ms: int, lifetime_ms: int, max_adverse_imbalance: float, queue_fraction: float, size: float) -> Result:
     quotes_k, quotes_h, trades_k, trades_h = data
     quote_streams = (quotes_k, quotes_h)
     trade_streams = (trades_k, trades_h)
@@ -151,9 +152,13 @@ def simulate(day: date, data: tuple[list[Quote], list[Quote], list[Trade], list[
             # Require a projected edge after the modeled maker + taker fees.
             required = min_edge_bps + fees[maker_venue][0] + fees[hedge_venue][1]
             if gross_bps >= required and displayed > 0:
+                maker_imbalance = (maker.bid_size - maker.ask_size) / (maker.bid_size + maker.ask_size)
+                adverse = maker_imbalance < -max_adverse_imbalance if side == "buy" else maker_imbalance > max_adverse_imbalance
+                if adverse:
+                    continue
                 order = Order(side, maker_price, displayed * queue_fraction + size, now)
 
-    return Result(day.isoformat(), model, min_edge_bps, max_age_ms, lifetime_ms, fills, notional, pnl, 0.0 if notional == 0 else 10_000 * pnl / notional)
+    return Result(day.isoformat(), model, min_edge_bps, max_age_ms, lifetime_ms, max_adverse_imbalance, fills, notional, pnl, 0.0 if notional == 0 else 10_000 * pnl / notional)
 
 
 def summarize(rows: list[Result]) -> dict[str, float | int]:
@@ -164,22 +169,43 @@ def summarize(rows: list[Result]) -> dict[str, float | int]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--underlying", default="AAPL")
     parser.add_argument("--size", type=float, default=1.0)
     parser.add_argument("--queue-fraction", type=float, default=1.0)
     args = parser.parse_args()
+    if not 0.0 <= args.queue_fraction <= 1.0:
+        raise SystemExit("--queue-fraction must be in [0, 1]")
+    global VENUES
+    underlying = args.underlying.upper()
+    VENUES = (
+        ("kraken", "cryptofacilities", f"PF_{underlying}XUSD", 2.0, 5.0),
+        ("hyperliquid", "hyperliquid", f"xyz:{underlying}", 3.0, 9.0),
+    )
     data = {day: load(day) for day in DAYS}
     train, test = DAYS[:-1], DAYS[-1:]
-    report = {"kind": "conservative maker-hedge opportunity study, not a fill backtest", "assumptions": {"kraken_futures_fees_bps": {"maker": 2, "taker": 5}, "hip3_fees_bps": {"maker": 3, "taker": 9}, "queue_fraction": args.queue_fraction, "passive_fill": "requires the configured initial-BBO queue fraction plus order size to trade through; ignores cancellations", "excluded": ["network latency", "order acknowledgements", "funding", "liquidation", "corporate actions"]}, "models": {}}
+    report = {
+        "kind": "queue-aware maker-hedge simulation, not a venue-certified fill backtest",
+        "instruments": {"kraken_futures": VENUES[0][2], "hyperliquid_hip3": VENUES[1][2]},
+        "assumptions": {
+            "kraken_futures_fees_bps": {"maker": 2, "taker": 5},
+            "hip3_fees_bps": {"maker": 3, "taker": 9},
+            "queue_fraction": args.queue_fraction,
+            "passive_fill": "requires the configured initial-BBO queue fraction plus order size to trade through; ignores cancellations",
+            "imbalance_gate": "reject a buy when (bid_size-ask_size)/(bid_size+ask_size) is below -limit, or a sell when it exceeds +limit",
+            "excluded": ["network latency", "order acknowledgements", "partial fills", "funding", "liquidation", "corporate actions"],
+        },
+        "models": {},
+    }
     for model in ("maker_kraken", "maker_hyperliquid"):
-        grid = product((0.0, 2.0, 5.0), (50, 250, 500), (100, 500))
+        grid = product((0.0, 2.0, 5.0), (50, 250, 500), (100, 500), (0.0, 0.1, 0.25, 0.5, 1.0))
         candidates = []
-        for edge, age, lifetime in grid:
-            rows = [simulate(day, data[day], model, edge, age, lifetime, args.queue_fraction, args.size) for day in train]
-            candidates.append((summarize(rows), edge, age, lifetime))
+        for edge, age, lifetime, imbalance in grid:
+            rows = [simulate(day, data[day], model, edge, age, lifetime, imbalance, args.queue_fraction, args.size) for day in train]
+            candidates.append((summarize(rows), edge, age, lifetime, imbalance))
         candidates.sort(key=lambda x: (x[0]["net_pnl"], x[0]["fills"]), reverse=True)
-        summary, edge, age, lifetime = candidates[0]
-        test_rows = [simulate(day, data[day], model, edge, age, lifetime, args.queue_fraction, args.size) for day in test]
-        report["models"][model] = {"selected": {"min_edge_bps": edge, "max_hedge_age_ms": age, "lifetime_ms": lifetime}, "train": summary, "test": {"summary": summarize(test_rows), "days": [asdict(row) for row in test_rows]}}
+        summary, edge, age, lifetime, imbalance = candidates[0]
+        test_rows = [simulate(day, data[day], model, edge, age, lifetime, imbalance, args.queue_fraction, args.size) for day in test]
+        report["models"][model] = {"selected": {"min_edge_bps": edge, "max_hedge_age_ms": age, "lifetime_ms": lifetime, "max_adverse_imbalance": imbalance}, "train": summary, "test": {"summary": summarize(test_rows), "days": [asdict(row) for row in test_rows]}}
     print(json.dumps(report, indent=2, sort_keys=True))
 
 

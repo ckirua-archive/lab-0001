@@ -35,6 +35,8 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+log = logging.getLogger("stink_quoter.futures.live_runner")
+
 
 def _load_dotenv() -> None:
     env_path = Path.home() / ".env"
@@ -171,9 +173,7 @@ def _ingest_ws_trades(engine, ws_trades: dict) -> int:
         try:
             n += engine.market(pair).ingest_trades(ticks)
         except Exception:
-            logging.getLogger("stink_quoter.futures.live_runner").exception(
-                "ws trade ingest failed %s", pair
-            )
+            log.exception("ws trade ingest failed %s", pair)
     return n
 
 
@@ -299,8 +299,6 @@ def run_loop(args: argparse.Namespace) -> int:
     )
     from stink_quoter.live.quote_policy import resolve_poll_delay
 
-    log = logging.getLogger("stink_quoter.futures.live_runner")
-
     real_orders = False
     if args.live and not args.dry_run:
         ok, why = _live_allowed()
@@ -327,6 +325,14 @@ def run_loop(args: argparse.Namespace) -> int:
         return 2
 
     params = futures_live_params(equity_usd=equity)
+    from stink_quoter.futures.fee_hurdle import (
+        fee_hurdle_env_enabled,
+        frozen_fee_hurdle_policy,
+        make_live_entry_size_mult,
+    )
+
+    entry_cb, fee_gate = make_live_entry_size_mult(logger=log)
+    fee_on = fee_gate is not None and fee_hurdle_env_enabled(True)
     client = make_futures_rest()
     meta = client.instrument_meta(pairs)
     pairs = [p for p in pairs if p in meta and meta[p].tradeable]
@@ -350,7 +356,50 @@ def run_loop(args: argparse.Namespace) -> int:
     orders = client.open_orders()
     log.info("exchange open_positions=%d open_orders=%d", len(positions), len(orders))
 
-    engine = FuturesLiveEngine(params, pairs, mode=args.mode, meta=meta)
+    # Sanity: fee hurdle must be able to score a completed-bar shaped context.
+    if fee_on:
+        pol = frozen_fee_hurdle_policy()
+        probe = {
+            "pair": pairs[0],
+            "side": "long",
+            "depth": float(params.profile_min_depth),
+            "hour": 15,
+            "us_hour": 1,
+            "rv_ratio": 1.0,
+            "flow_share": 0.5,
+            "flow_ratio": 1.0,
+            "flow_vol": 10.0,
+            "dd": 0.01,
+        }
+        assert fee_gate is not None
+        dec = fee_gate.decide(probe)
+        if not dec.features_ok:
+            log.error(
+                "fee hurdle cannot compute live features safely (%s) — abort deploy",
+                dec.reason,
+            )
+            return 5
+        log.info(
+            "fee_hurdle ON skip=%.2f full=%.2f probe_score=%.3f action=%s "
+            "(kill-switch STINK_FEE_HURDLE=0)",
+            pol.skip_below_bps,
+            pol.full_above_bps,
+            dec.predicted_edge_bps,
+            dec.action,
+        )
+    else:
+        log.info("fee_hurdle OFF (STINK_FEE_HURDLE=0)")
+
+    log.info(
+        "entry_pack sell_flow_arm=%s profile_min_depth=%.4f profile_max_depth=%.4f",
+        params.sell_flow_arm,
+        params.profile_min_depth,
+        params.profile_max_depth,
+    )
+
+    engine = FuturesLiveEngine(
+        params, pairs, mode=args.mode, meta=meta, entry_size_mult=entry_cb
+    )
     market_client = make_futures_public()
     state_path = Path(args.state or os.environ.get("STINK_FUTURES_LIVE_STATE") or DEFAULT_STATE)
     broker = FuturesLiveBroker(
@@ -410,8 +459,8 @@ def run_loop(args: argparse.Namespace) -> int:
         "max_daily_loss=%.2f max_pos=%d poll_active=%.1fs poll_idle=%.1fs "
         "poll_holding=%.1fs poll_floor=%.1fs flow_refresh=%.1fs "
         "ohlc_rest_fallback=%s bars_stale=%.0fs ws=%s "
-        "private_ws=%s exit_trail=+%.0f/-%.0f state=%s "
-        "signal_note=ws_trade_bars+spot_proxy_flow",
+        "private_ws=%s exit_trail=+%.0f/-%.0f else %dm exit_horizon=%d "
+        "state=%s signal_note=ws_trade_bars+spot_proxy_flow",
         mode,
         args.mode,
         pairs,
@@ -430,6 +479,8 @@ def run_loop(args: argparse.Namespace) -> int:
         "on" if priv_st.get("healthy") or priv_st.get("connected") else "off",
         float(params.exit_trail_activate_bps or 0.0),
         float(params.exit_trail_bps or 0.0),
+        int(params.exit_horizon_m),
+        int(params.exit_horizon_m),
         state_path,
     )
 

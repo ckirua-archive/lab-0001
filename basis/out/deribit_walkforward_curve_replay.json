@@ -1,0 +1,52 @@
+{
+  "coverage": {
+    "completed_through_ms": 1786374960000,
+    "quote_rows": 37331,
+    "raw_candidate_pairs": 2052,
+    "signal_buckets": 2052,
+    "walk_forward_folds": 0
+  },
+  "diagnostics": {
+    "note": "These stress diagnostics are not PnL when point-in-time economics are unavailable.",
+    "oos_gross_executable_markout_bps": {
+      "count": 0,
+      "mean": null,
+      "median": null,
+      "minimum": null,
+      "positive_rate": null
+    },
+    "worst_credible_legging_latency": {
+      "diagnostic_only": true,
+      "reason": "no exact synchronized OOS endpoints passed freshness and skew controls",
+      "scenarios": [],
+      "status": "unavailable"
+    }
+  },
+  "folds": [],
+  "limitations": [
+    "A current metadata snapshot cannot establish historical contract semantics or fees; this report blocks net PnL unless the decision-valid metadata gate passes.",
+    "Exact endpoint coverage is required for every non-expired selected pair/horizon before report-level net PnL is available.",
+    "Observed BBO markouts do not model queue position, fills, or unobserved intrabucket price paths."
+  ],
+  "method": {
+    "decision_bucket_ms": 60000,
+    "economics": "Net PnL uses no default fee or multiplier. It is emitted only when the reused decision-valid official metadata gate verifies both legs and observed taker fees.",
+    "endpoints": "Both future legs must have exact target decision buckets, freshness <= configured simulator maximum, and receive skew <= configured simulator maximum; no nearest/as-of substitution.",
+    "folding": "Chronological rolling train/OOS folds; every train/OOS boundary purges and embargoes at least max holding horizon plus configured latency.",
+    "signal_and_lifecycle_primitives": "Reuses deribit_calendar_curve_sim quote fetch, lifecycle, signal, pair, and exact endpoint primitives.",
+    "thresholding": "Each OOS fold uses only its serialized training-frozen z-spread quantile threshold; OOS values never tune it.",
+    "venue": "Deribit only; no Binance data, input, execution, or hedge is loaded."
+  },
+  "summary": {
+    "decision": "blocked",
+    "decision_reason": "Net PnL is unavailable because required point-in-time economics or exact endpoint coverage failed closed.",
+    "exact_oos_pair_horizons": 0,
+    "net_pnl_bps": null,
+    "no_promotion": true,
+    "oos_selected_pairs": 0,
+    "pnl_blockers": [
+      "insufficient chronological signal buckets for one purged walk-forward fold"
+    ],
+    "trade_pnl_status": "unavailable"
+  }
+}

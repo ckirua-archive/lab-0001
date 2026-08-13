@@ -79,6 +79,11 @@ def _with_funding(states: Sequence[FutPairState], *, enabled: bool) -> list[FutP
                 ts_index=st.ts_index,
                 funding=_empty_funding(st.pair),
                 ref_low=st.ref_low,
+                exit_tp_long=getattr(st, "exit_tp_long", None),
+                exit_tp_short=getattr(st, "exit_tp_short", None),
+                lean_long_limits=getattr(st, "lean_long_limits", None),
+                lean_short_limits=getattr(st, "lean_short_limits", None),
+                inv_skew=bool(getattr(st, "inv_skew", False)),
             )
         )
     return out
@@ -154,6 +159,11 @@ def slice_fut_pair(st: FutPairState, start: str, end: str) -> FutPairState:
         ts_index=ts_index,
         funding=funding,
         ref_low=ref_low,
+        exit_tp_long=_sl_arr(getattr(st, "exit_tp_long", None)),
+        exit_tp_short=_sl_arr(getattr(st, "exit_tp_short", None)),
+        lean_long_limits=_sl_arr(getattr(st, "lean_long_limits", None)),
+        lean_short_limits=_sl_arr(getattr(st, "lean_short_limits", None)),
+        inv_skew=bool(getattr(st, "inv_skew", False)),
     )
 
 

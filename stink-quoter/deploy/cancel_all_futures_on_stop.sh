@@ -20,12 +20,13 @@ if gw:
         from stink_quoter.gateway.client import GatewayClient
 
         c = GatewayClient(gw, timeout=20.0)
+        # Disarm the gateway-owned renew loop before CancelAll.  If Kraken is
+        # unavailable, CancelAll can raise; disarming first still prevents the
+        # gateway from continuing trading requests after this unit has stopped.
+        d = c.call("futures.disarm_deadman")
+        print("Futures deadman disarm on stop:", d)
         r = c.call("futures.cancel_all_orders")
         print("Futures CancelAll on stop (gateway):", r.get("cancelStatus") if isinstance(r, dict) else r)
-        try:
-            c.call("futures.disarm_deadman")
-        except Exception as e:
-            print("disarm deadman:", e)
         c.close()
         raise SystemExit(0)
     except Exception as e:

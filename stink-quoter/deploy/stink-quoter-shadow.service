@@ -1,0 +1,26 @@
+[Unit]
+Description=Stink-quoter FUTURES SHADOW validation (observe/score only — no orders)
+After=network-online.target
+Wants=network-online.target
+# Intentionally does NOT require gateway or futures-live.
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/stink-quoter
+EnvironmentFile=-/home/dev/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/stink-quoter
+Environment=PYTHONUNBUFFERED=1
+Environment=STINK_SHADOW_MODE=full_shadow
+# Kill-switch: set STINK_SHADOW_KILL=1 to exit cleanly (no exchange cancels).
+ExecStart=/home/dev/.venvs/dev/bin/python -m stink_quoter.futures.shadow \
+  --mode full_shadow \
+  --poll 3 \
+  --log-dir /home/dev/dev/lab/stink-quoter/logs/shadow \
+  --log-file /home/dev/dev/lab/stink-quoter/logs/stink-shadow.log
+Restart=on-failure
+RestartSec=15
+KillMode=mixed
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

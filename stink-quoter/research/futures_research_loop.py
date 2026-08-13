@@ -117,7 +117,7 @@ def live_baseline_params(**overlays: Any):
     p = p.with_updates(
         exit_trail_activate_bps=8.0,
         exit_trail_bps=4.0,
-        exit_horizon_m=15,
+        exit_horizon_m=30,
         profile_min_depth=0.01,
         profile_max_depth=0.03,
         fee_bps=0.0,  # futures fees via cost model
@@ -890,6 +890,105 @@ def exp_depth_vol_exit_flow(**_kwargs: Any) -> dict[str, Any]:
     return deflow.run(append_ledger=False)
 
 
+def exp_split_book_ab(**_kwargs: Any) -> dict[str, Any]:
+    """Disjoint-book A/B (15m vs 30m sleeves) under shared capital."""
+    import futures_split_book_ab as split_ab
+
+    return split_ab.run(append_ledger=False)
+
+
+def exp_group_regime(**_kwargs: Any) -> dict[str, Any]:
+    """Group-regime packs (delegates to futures_group_regime.run)."""
+    import futures_group_regime as gre
+
+    payload = gre.run(quick=bool(_kwargs.get("quick")))
+    best = next(
+        b for b in payload["books"] if b["label"] == payload["best_pack_label"]
+    )
+    base = next(b for b in payload["books"] if b["label"] == "live10_baseline")
+    return {
+        "elapsed_s": payload.get("elapsed_s"),
+        "scores": best["scores"],
+        "baseline_scores": base["scores"],
+        "gate": {
+            **(payload.get("gates") or {}).get("calibrated", {}),
+            "promote": False,
+            "reason": payload.get("verdict_live"),
+        },
+        "note": (
+            f"best={payload['best_pack_label']}; {payload.get('verdict_live')}"
+        ),
+        "payload_path": gre.OUT_JSON.name,
+    }
+
+
+def exp_entry_gates(**_kwargs: Any) -> dict[str, Any]:
+    """Entry gates: depth / flow / vol under calibrated + live_like."""
+    import futures_entry_gates as eg
+
+    return eg.run(quick=bool(_kwargs.get("quick")))
+
+
+def exp_structural(**_kwargs: Any) -> dict[str, Any]:
+    """Structural packs: closer / inventory / capital / sibling (fallback track)."""
+    import futures_structural as fs
+
+    return fs.run(quick=bool(_kwargs.get("quick")))
+
+
+def exp_ev_skip(**_kwargs: Any) -> dict[str, Any]:
+    """EV / skip arm filter under calibrated + live_like."""
+    import futures_ev_skip as ev
+
+    return ev.run(quick=bool(_kwargs.get("quick")))
+
+
+def exp_market_profile(**_kwargs: Any) -> dict[str, Any]:
+    """DEPRECATED 1m OHLC LVN proxy — prefer ``tickbar_profile``."""
+    import os
+
+    import futures_market_profile as mp
+
+    os.environ["MP_APPEND_LEDGER"] = "0"  # harness appends the ledger row
+    return mp.run_experiment(quick=bool(_kwargs.get("quick")))
+
+
+def exp_tickbar_profile(**_kwargs: Any) -> dict[str, Any]:
+    """Binance Vision N-tick bars → salad/footprint VA/LVN on PF_ clock."""
+    import os
+
+    import futures_tickbar_profile as tbp
+
+    os.environ["MP_APPEND_LEDGER"] = "0"
+    return tbp.run_experiment(
+        quick=bool(_kwargs.get("quick")),
+        tick_n=int(_kwargs.get("tick_n") or 300),
+    )
+
+
+def exp_va_mid_exit(**_kwargs: Any) -> dict[str, Any]:
+    """VA-line make / mid-exit (tick-bar primary)."""
+    import os
+
+    import futures_va_mid_exit as vme
+
+    os.environ["MP_APPEND_LEDGER"] = "0"
+    return vme.run_experiment(
+        quick=bool(_kwargs.get("quick")),
+        tick_n=int(_kwargs.get("tick_n") or 300),
+    )
+
+
+def exp_season_combo(**_kwargs: Any) -> dict[str, Any]:
+    """Season 2026Q1 combo campaign (entry+EV+scale-in+tick VA+…)."""
+    import os
+
+    import futures_season_combo as sc
+
+    os.environ["SEASON_APPEND_LEDGER"] = "0"
+    return sc.run_experiment(quick=bool(_kwargs.get("quick")))
+
+
 EXPERIMENTS: dict[str, Callable[..., dict[str, Any]]] = {
     "baseline_live": exp_baseline_live,
     "smoke_live_like": exp_smoke_live_like,
@@ -897,6 +996,15 @@ EXPERIMENTS: dict[str, Callable[..., dict[str, Any]]] = {
     "book_depth_rescore": exp_book_depth_rescore,
     "churn_sim": exp_churn_sim,
     "depth_vol_exit_flow": exp_depth_vol_exit_flow,
+    "split_book_ab": exp_split_book_ab,
+    "group_regime": exp_group_regime,
+    "entry_gates": exp_entry_gates,
+    "structural": exp_structural,
+    "ev_skip": exp_ev_skip,
+    "market_profile": exp_market_profile,
+    "tickbar_profile": exp_tickbar_profile,
+    "va_mid_exit": exp_va_mid_exit,
+    "season_combo": exp_season_combo,
 }
 
 

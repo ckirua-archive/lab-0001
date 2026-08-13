@@ -497,6 +497,35 @@ def test_fut_arm_deadman_skips_repeat_rest():
     assert c["timeout_s"] == 60
 
 
+def test_fut_disarm_deadman_stops_loop_when_exchange_is_unavailable():
+    """Local disarm must stick even when Kraken rejects the timeout=0 request."""
+
+    class _UnavailableFutRest(_FakeFutRest):
+        def cancel_all_orders_after(self, timeout_s: int):
+            self.deadman_calls += 1
+            raise RuntimeError("Futures HTTP 503: Service Unavailable")
+
+    rest = _UnavailableFutRest()
+    h = GatewayHandlers(
+        futures_rest=rest,
+        own_deadman=False,
+        enable_private_ws=False,
+        deadman_default_s=90,
+    )
+    with h._deadman_lock:
+        h._deadman_armed = True
+        h._deadman_s = 90
+
+    result = h.dispatch("futures.disarm_deadman", {})
+
+    assert result["armed"] is False
+    assert "503" in result["result"]["error"]
+    with h._deadman_lock:
+        assert h._deadman_armed is False
+        assert h._deadman_s == 0
+    assert rest.deadman_calls == 1
+
+
 def test_futures_open_orders_prefers_ws_skips_rest():
     class _RestBoom(_FakeFutRest):
         def open_orders(self):

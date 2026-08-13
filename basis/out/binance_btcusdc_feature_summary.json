@@ -1,0 +1,15 @@
+{
+  "days_requested": [
+    "2026-08-06",
+    "2026-08-07",
+    "2026-08-08",
+    "2026-08-09",
+    "2026-08-10"
+  ],
+  "trades": 722965,
+  "fair_seconds": 234599,
+  "deribit_buckets": 30751,
+  "fresh_fair_coverage": 0.673474,
+  "edge_bps_p50": -0.1326,
+  "edge_bps_p99": 3.5919
+}

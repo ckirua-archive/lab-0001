@@ -1,0 +1,396 @@
+{
+  "artifact_schema_version": 1,
+  "ranking_basis": {
+    "description": "Scientific actionability: ability to run the next conservative falsification experiment with observed Deribit evidence.",
+    "dimensions_in_priority_order": [
+      "scientific_actionability",
+      "data_readiness",
+      "signal_evidence",
+      "execution_evidence",
+      "cost_completeness",
+      "risk_completeness",
+      "deployability"
+    ],
+    "profitability_used_for_ranking": false,
+    "tie_breaker": "strategy_id ascending"
+  },
+  "source_artifacts": [
+    "deribit_instrument_specs.json",
+    "deribit_feed_funding_audit.json",
+    "deribit_calendar_curve_sim.json",
+    "deribit_walkforward_curve_replay.json",
+    "deribit_cash_carry_sim.json",
+    "deribit_perpetual_basis_sim.json",
+    "deribit_paired_execution_sim.json",
+    "binance_conditioned_basis_study.json",
+    "deribit_mm_replay.json",
+    "deribit_btc_basis_study.json"
+  ],
+  "strategies": [
+    {
+      "blockers": [
+        "The rank-one replay is blocked: current data cannot form a required purged 24h-horizon walk-forward fold; a longer capture window is required before folds can be evaluated.",
+        "Point-in-time multipliers, amount units, and fees are not verified for historical decisions.",
+        "Historical combo books are absent; separate-leg latency and margin risk remain incomplete."
+      ],
+      "contract_provenance": {
+        "captured_at": "2026-08-10T13:27:36.217696Z",
+        "historical_validity_values": [
+          "not_asserted"
+        ],
+        "source": "deribit_instrument_specs.json",
+        "status": "unavailable_for_historical_decisions"
+      },
+      "next_falsification_experiment": "Run purged walk-forward curve residual replay with frozen thresholds, exact two-leg executable endpoints, verified point-in-time contracts, full fees, and worst credible legging; reject if any major maturity/liquidity regime has non-positive net convergence.",
+      "observed_evidence": [
+        {
+          "evidence_class": "coverage",
+          "metric": "curve_buckets",
+          "source": "deribit_calendar_curve_sim.json",
+          "value": 1980
+        },
+        {
+          "evidence_class": "diagnostic_signal",
+          "metric": "candidate_pairs",
+          "source": "deribit_calendar_curve_sim.json",
+          "value": 1572
+        },
+        {
+          "evidence_class": "coverage",
+          "metric": "same_quote_curve_overlap_quote_days",
+          "source": "deribit_feed_funding_audit.json",
+          "value": 10
+        },
+        {
+          "evidence_class": "rank_one_falsification",
+          "metric": "rank_one_walk_forward_decision",
+          "source": "deribit_walkforward_curve_replay.json",
+          "value": "blocked"
+        },
+        {
+          "evidence_class": "rank_one_falsification",
+          "metric": "rank_one_walk_forward_folds",
+          "source": "deribit_walkforward_curve_replay.json",
+          "value": 0
+        },
+        {
+          "evidence_class": "rank_one_falsification",
+          "metric": "rank_one_trade_pnl_status",
+          "source": "deribit_walkforward_curve_replay.json",
+          "value": "unavailable"
+        },
+        {
+          "evidence_class": "rank_one_falsification",
+          "metric": "rank_one_pnl_blockers",
+          "source": "deribit_walkforward_curve_replay.json",
+          "value": [
+            "insufficient chronological signal buckets for one purged walk-forward fold"
+          ]
+        },
+        {
+          "evidence_class": "rank_one_falsification",
+          "metric": "rank_one_no_promotion",
+          "source": "deribit_walkforward_curve_replay.json",
+          "value": true
+        }
+      ],
+      "pnl_evidence": {
+        "reason": "The official specification artifact is a current snapshot whose per-instrument historical_validity is not_asserted. It cannot verify multipliers or fees at these earlier decisions, so delta-normalized contracts and net PnL fail closed.",
+        "source": "deribit_calendar_curve_sim.json",
+        "status": "unavailable",
+        "value": null
+      },
+      "promotion_state": "research_only",
+      "readiness": {
+        "cost_completeness": "entry_exit_sensitivity",
+        "data_readiness": "diagnostic_ready",
+        "deployability": "not_deployable",
+        "execution_evidence": "two_sided_executable_markout",
+        "risk_completeness": "incomplete",
+        "signal_evidence": "chronological_holdout_diagnostic"
+      },
+      "research_rank": 1,
+      "scientific_actionability": "falsifiable_now",
+      "strategy": "Calendar curve relative value",
+      "strategy_id": "calendar_curve_relative_value"
+    },
+    {
+      "blockers": [
+        "Spot quantity units and historical future sizing/fees are not verified.",
+        "Delivery cash-flow linkage, settlement charges, financing, margin, and reverse-carry borrow are unavailable."
+      ],
+      "contract_provenance": {
+        "captured_at": "2026-08-10T13:27:36.217696Z",
+        "historical_validity_values": [
+          "not_asserted"
+        ],
+        "source": "deribit_instrument_specs.json",
+        "status": "unavailable_for_historical_decisions"
+      },
+      "next_falsification_experiment": "Persist point-in-time spot/future units and fees, then replay all-taker entry through verified delivery with actual settlement linkage, financing, and margin; reject if worst-case post-cost carry is non-positive.",
+      "observed_evidence": [
+        {
+          "evidence_class": "coverage",
+          "metric": "eligible_aligned_size_observations",
+          "source": "deribit_cash_carry_sim.json",
+          "value": 228
+        },
+        {
+          "evidence_class": "coverage",
+          "metric": "same_quote_spot_dated_future_overlap_instrument_days",
+          "source": "deribit_feed_funding_audit.json",
+          "value": 41
+        },
+        {
+          "evidence_class": "availability",
+          "metric": "hold_to_near_expiry_status",
+          "source": "deribit_cash_carry_sim.json",
+          "value": "unavailable_no_post_metadata_contract_reaches_near_expiry_with_sufficient_delivery_semantics"
+        }
+      ],
+      "pnl_evidence": {
+        "reason": "Spot size units and capital/margin inputs are not historically verified. Replay rows are sensitivities only.",
+        "source": "deribit_cash_carry_sim.json",
+        "status": "unavailable",
+        "value": null
+      },
+      "promotion_state": "research_only",
+      "readiness": {
+        "cost_completeness": "partial",
+        "data_readiness": "diagnostic_ready",
+        "deployability": "not_deployable",
+        "execution_evidence": "modeled_fill_and_hedge_sensitivity",
+        "risk_completeness": "incomplete",
+        "signal_evidence": "raw_price_diagnostic"
+      },
+      "research_rank": 2,
+      "scientific_actionability": "falsifiable_now",
+      "strategy": "Spot-dated cash carry",
+      "strategy_id": "spot_dated_cash_carry"
+    },
+    {
+      "blockers": [
+        "Own queue position, acknowledgements, rejects, cancels, partial fills, and actual latency are unobserved.",
+        "Fees and complete inventory liquidation accounting are absent."
+      ],
+      "contract_provenance": {
+        "captured_at": "2026-08-10T13:27:36.217696Z",
+        "historical_validity_values": [
+          "not_asserted"
+        ],
+        "source": "deribit_instrument_specs.json",
+        "status": "unavailable_for_historical_decisions"
+      },
+      "next_falsification_experiment": "Collect own-order lifecycle data and compare the same inventory-gated passive policy with a no-quote baseline under actual fills, fees, and executable liquidation; reject unless the worst credible queue regime has positive post-fee markout and bounded inventory tails.",
+      "observed_evidence": [
+        {
+          "evidence_class": "scope",
+          "metric": "instrument",
+          "source": "deribit_mm_replay.json",
+          "value": "spot:BTC_USDC"
+        },
+        {
+          "evidence_class": "modeled_fill_sensitivity",
+          "metric": "modeled_fills_across_queue_sensitivities",
+          "source": "deribit_mm_replay.json",
+          "value": 492
+        },
+        {
+          "evidence_class": "baseline_coverage_not_profitability",
+          "metric": "baseline_realized_trade_count",
+          "source": "deribit_btc_basis_study.json",
+          "value": 0
+        }
+      ],
+      "pnl_evidence": {
+        "reason": "Modeled queue-consumption fills and executable markouts omit fees and are not realized strategy PnL.",
+        "source": "deribit_mm_replay.json",
+        "status": "unavailable",
+        "value": null
+      },
+      "promotion_state": "research_only",
+      "readiness": {
+        "cost_completeness": "unavailable",
+        "data_readiness": "diagnostic_ready",
+        "deployability": "not_deployable",
+        "execution_evidence": "modeled_fill_sensitivity",
+        "risk_completeness": "partial_sensitivity",
+        "signal_evidence": "observed_diagnostic"
+      },
+      "research_rank": 3,
+      "scientific_actionability": "bounded_counterfactual",
+      "strategy": "Simple passive spot market-making baseline",
+      "strategy_id": "simple_passive_spot_mm_baseline"
+    },
+    {
+      "blockers": [
+        "First-leg queue fill and hedge latency are sensitivities, not calibrated execution evidence.",
+        "Historical sizing/fees, own-order events, unmatched liquidation, and complete margin risk are unavailable."
+      ],
+      "contract_provenance": {
+        "captured_at": "2026-08-10T13:27:36.217696Z",
+        "historical_validity_values": [
+          "not_asserted"
+        ],
+        "source": "deribit_instrument_specs.json",
+        "status": "unavailable_for_historical_decisions"
+      },
+      "next_falsification_experiment": "Replay captured own post-only acknowledgements and partial fills with measured hedge latency, point-in-time contracts, realized role fees, and forced unmatched liquidation; reject if maker-first does not beat identical all-taker signals in every conservative latency regime.",
+      "observed_evidence": [
+        {
+          "evidence_class": "coverage",
+          "metric": "replayed_opportunities",
+          "source": "deribit_paired_execution_sim.json",
+          "value": 500
+        },
+        {
+          "evidence_class": "modeled_fill_sensitivity",
+          "metric": "modeled_first_leg_fills",
+          "source": "deribit_paired_execution_sim.json",
+          "value": 193
+        },
+        {
+          "evidence_class": "modeled_hedge_sensitivity",
+          "metric": "complete_hedges",
+          "source": "deribit_paired_execution_sim.json",
+          "value": 53
+        }
+      ],
+      "pnl_evidence": {
+        "reason": "Replay opportunities predate current sizing/fee metadata and modeled first-leg fills are counterfactual sensitivities.",
+        "source": "deribit_paired_execution_sim.json",
+        "status": "unavailable",
+        "value": null
+      },
+      "promotion_state": "research_only",
+      "readiness": {
+        "cost_completeness": "partial",
+        "data_readiness": "partial",
+        "deployability": "not_deployable",
+        "execution_evidence": "modeled_fill_and_hedge_sensitivity",
+        "risk_completeness": "partial_sensitivity",
+        "signal_evidence": "observed_diagnostic"
+      },
+      "research_rank": 4,
+      "scientific_actionability": "bounded_counterfactual",
+      "strategy": "Maker-first paired execution",
+      "strategy_id": "maker_first_paired_execution"
+    },
+    {
+      "blockers": [
+        "Binance Vision trades are delayed reference data, not executable BBO or contemporaneous hedge data.",
+        "The conservative holdout consistency rule does not retain the tested Binance features."
+      ],
+      "contract_provenance": {
+        "captured_at": "2026-08-10T13:27:36.217696Z",
+        "historical_validity_values": [
+          "not_asserted"
+        ],
+        "source": "deribit_instrument_specs.json",
+        "status": "unavailable_for_historical_decisions"
+      },
+      "next_falsification_experiment": "Repeat the strictly completed-bar, backward-only ablation across multiple regimes; retain a feature only if it consistently improves Deribit filled-order executable markouts, never as a Binance execution or hedge input.",
+      "observed_evidence": [
+        {
+          "evidence_class": "coverage",
+          "metric": "holdout_decision_rows",
+          "source": "binance_conditioned_basis_study.json",
+          "value": 76793
+        },
+        {
+          "evidence_class": "diagnostic_signal",
+          "metric": "available_ablation_comparisons",
+          "source": "binance_conditioned_basis_study.json",
+          "value": 8
+        },
+        {
+          "evidence_class": "diagnostic_signal",
+          "metric": "feature_decision",
+          "source": "binance_conditioned_basis_study.json",
+          "value": "remove"
+        }
+      ],
+      "pnl_evidence": {
+        "reason": "The ablation measures delayed-reference predictiveness only and contains no strategy PnL.",
+        "source": "binance_conditioned_basis_study.json",
+        "status": "unavailable",
+        "value": null
+      },
+      "promotion_state": "research_only",
+      "readiness": {
+        "cost_completeness": "not_applicable",
+        "data_readiness": "reference_only",
+        "deployability": "not_deployable",
+        "execution_evidence": "none",
+        "risk_completeness": "not_applicable",
+        "signal_evidence": "chronological_holdout_diagnostic"
+      },
+      "research_rank": 5,
+      "scientific_actionability": "diagnostic_ablation",
+      "strategy": "Binance delayed-reference ablation",
+      "strategy_id": "binance_reference_ablation"
+    },
+    {
+      "blockers": [
+        "Stored funding is an uninterpreted numeric feature and cannot be accrued as cash.",
+        "Historical leg sizing, fees, margin, liquidation, collateral yield, and spot borrow are unavailable."
+      ],
+      "contract_provenance": {
+        "captured_at": "2026-08-10T13:27:36.217696Z",
+        "historical_validity_values": [
+          "not_asserted"
+        ],
+        "source": "deribit_instrument_specs.json",
+        "status": "unavailable_for_historical_decisions"
+      },
+      "next_falsification_experiment": "Persist and reconcile official funding intervals, units, realized payment ledger, point-in-time contracts, positions, margin, and cash settlement; only then replay exact cash accrual and reject if carry fails full-cost and funding-reversal stress.",
+      "observed_evidence": [
+        {
+          "evidence_class": "diagnostic_signal",
+          "metric": "evidence_class",
+          "source": "deribit_perpetual_basis_sim.json",
+          "value": "diagnostic_signal_evidence_only"
+        },
+        {
+          "evidence_class": "semantic_audit",
+          "metric": "funding_classification",
+          "source": "deribit_feed_funding_audit.json",
+          "value": "not_interpretable_as_rate_or_cash_accrual"
+        },
+        {
+          "evidence_class": "semantic_audit",
+          "metric": "funding_cash_pnl_usable",
+          "source": "deribit_feed_funding_audit.json",
+          "value": false
+        }
+      ],
+      "pnl_evidence": {
+        "reason": "Funding rate units, cadence, accrual, notional, settlement conversion, and payment events are not verified.",
+        "source": "deribit_perpetual_basis_sim.json",
+        "status": "unavailable",
+        "value": null
+      },
+      "promotion_state": "research_only",
+      "readiness": {
+        "cost_completeness": "unavailable",
+        "data_readiness": "blocked",
+        "deployability": "not_deployable",
+        "execution_evidence": "none",
+        "risk_completeness": "unavailable",
+        "signal_evidence": "observed_diagnostic"
+      },
+      "research_rank": 6,
+      "scientific_actionability": "blocked_pending_semantics",
+      "strategy": "Perpetual funding basis",
+      "strategy_id": "perpetual_funding_basis"
+    }
+  ],
+  "summary": {
+    "any_deployable_strategy": false,
+    "best_research_candidate": "calendar_curve_relative_value",
+    "best_research_candidate_reason": "Calendar curve relative value has point-in-time signal construction and two-sided executable markout diagnostics, so verified contracts and full cost/legging stress can directly falsify it next.",
+    "deployable_strategy_count": 0,
+    "deployable_strategy_exists_statement": "No deployable strategy exists in the current evidence set.",
+    "strategy_count": 6
+  }
+}

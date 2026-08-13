@@ -35,6 +35,32 @@ CLI_PREFIX = "skf"
 EXIT_FEE_WAIT_CYCLES = 3
 # After this many cycles without fee, probe REST /fills by order_id / cliOrdId.
 EXIT_FEE_REST_AFTER = 2
+# Defaults: after a WS/local fill, exchange open_positions can lag briefly.
+# Never clear the local book as "stale" inside this window (LINK 2026-08-11).
+DEFAULT_POS_CONFIRM_GRACE_S = 45.0
+DEFAULT_STALE_CLEAR_MISS_CYCLES = 3
+# After a local exit close, block re-arm until exchange is flat (or grace elapses).
+DEFAULT_FLAT_CONFIRM_GRACE_S = 20.0
+# After REST place, private WS open_orders can lag (or stay frozen while
+# is_healthy still True). Do not treat local entries as "gone" inside this
+# window — otherwise reconcile re-places and stacks clips (HYPE 2026-08-13).
+DEFAULT_ENTRY_GONE_GRACE_S = 45.0
+
+
+def _symbols_with_size(positions: list[dict[str, Any]]) -> set[str]:
+    """PF_ symbols with non-zero exchange size."""
+    out: set[str] = set()
+    for p in positions:
+        sym = str(p.get("symbol") or "")
+        if not sym.startswith("PF_"):
+            continue
+        try:
+            size = abs(float(p.get("size") or p.get("balance") or 0.0))
+        except (TypeError, ValueError):
+            continue
+        if size > 1e-12:
+            out.add(sym)
+    return out
 
 
 def _pair_match_tokens(pair: str) -> set[str]:
@@ -140,6 +166,23 @@ class FuturesLiveBroker:
         self._last_book_sync_mono = 0.0
         self._cached_orders: list[dict[str, Any]] = []
         self._cached_positions: list[dict[str, Any]] = []
+        # Position reconcile race guards (see detect_fills / reconcile_entries).
+        self.pos_confirm_grace_s = max(
+            1.0, _env_float("STINK_FUTURES_POS_CONFIRM_GRACE_S", DEFAULT_POS_CONFIRM_GRACE_S)
+        )
+        self.stale_clear_miss_cycles = max(
+            1, int(_env_float("STINK_FUTURES_STALE_CLEAR_MISSES", DEFAULT_STALE_CLEAR_MISS_CYCLES))
+        )
+        self.flat_confirm_grace_s = max(
+            1.0, _env_float("STINK_FUTURES_FLAT_CONFIRM_GRACE_S", DEFAULT_FLAT_CONFIRM_GRACE_S)
+        )
+        self.entry_gone_grace_s = max(
+            1.0, _env_float("STINK_FUTURES_ENTRY_GONE_GRACE_S", DEFAULT_ENTRY_GONE_GRACE_S)
+        )
+        self._exchange_pos_syms: set[str] = set()
+        self._exchange_order_pairs: set[str] = set()
+        self._missed_exchange_counts: dict[str, int] = {}
+        self._awaiting_flat_confirm: dict[str, float] = {}  # pair -> close wall ts
         self._load_state()
 
     def _load_state(self) -> None:
@@ -327,6 +370,55 @@ class FuturesLiveBroker:
             if self._pending_exits.get(key) is pos:
                 self._pending_exits.pop(key, None)
 
+    def _refresh_exchange_pos_syms(self, positions: list[dict[str, Any]]) -> set[str]:
+        """Update cached exchange occupancy from a positions snapshot."""
+        syms = _symbols_with_size(positions)
+        self._exchange_pos_syms = syms
+        # Flat confirmed → drop re-arm block for those pairs.
+        for pair in list(self._awaiting_flat_confirm):
+            if pair not in syms:
+                self._awaiting_flat_confirm.pop(pair, None)
+        return syms
+
+    def _prune_flat_confirm(self, *, now: float | None = None) -> None:
+        now = float(now if now is not None else time.time())
+        grace = float(self.flat_confirm_grace_s)
+        for pair, ts in list(self._awaiting_flat_confirm.items()):
+            if pair not in self._exchange_pos_syms and (now - float(ts)) >= grace:
+                self._awaiting_flat_confirm.pop(pair, None)
+            elif (now - float(ts)) >= grace and pair in self._exchange_pos_syms:
+                # Still on exchange past grace — keep blocking (real inventory).
+                pass
+
+    def _refresh_exchange_order_pairs(self, orders: list[dict[str, Any]]) -> set[str]:
+        """Track PF_ symbols with resting exchange orders (blocks re-arm stack)."""
+        pairs: set[str] = set()
+        for o in orders:
+            sym = str(o.get("symbol") or o.get("instrument") or "")
+            if sym.startswith("PF_"):
+                pairs.add(sym)
+        self._exchange_order_pairs = pairs
+        return pairs
+
+    def _inventory_slot_pairs(self) -> set[str]:
+        """Conservative union of local + exchange + pending-confirm occupancy."""
+        self._prune_flat_confirm()
+        local = {p.pair for p in self.engine.state.open_positions}
+        ex = set(self._exchange_pos_syms)
+        # Pairs we closed locally but exchange may still show size.
+        flat_block = {
+            pair
+            for pair, ts in self._awaiting_flat_confirm.items()
+            if pair in ex or (time.time() - float(ts)) < float(self.flat_confirm_grace_s)
+        }
+        # Resting entry orders on exchange (even if local open_entries drifted).
+        oo = set(self._exchange_order_pairs)
+        return local | ex | flat_block | oo
+
+    def _inventory_full(self) -> bool:
+        max_pos = max(1, int(self.engine.params.max_positions))
+        return len(self._inventory_slot_pairs()) >= max_pos
+
     def _attach_funding(self, pos: FutLivePosition, *, now: float | None = None) -> None:
         fn = getattr(self.client, "account_log_since", None)
         if not callable(fn):
@@ -370,6 +462,8 @@ class FuturesLiveBroker:
         )
         self._append_trade(trade)
         self._clear_pending_exit(pos)
+        # Block immediate re-arm until exchange confirms flat (or grace elapses).
+        self._awaiting_flat_confirm[pos.pair] = time.time()
         return trade
 
     def _rest_fill_for_exit(self, pos: FutLivePosition) -> dict[str, Any] | None:
@@ -654,10 +748,23 @@ class FuturesLiveBroker:
         self._resolve_pending_exits()
         # Healthy private WS → gateway serves memory (no REST). Unhealthy → gated REST.
         orders, positions = self._poll_exchange_book()
+        self._refresh_exchange_order_pairs(orders)
 
         live_ids = {str(o.get("order_id") or o.get("orderId")) for o in orders}
+        now_wall = time.time()
         for oid in list(self.state.open_entries):
             if oid not in live_ids:
+                mo = self.state.open_entries[oid]
+                # Fresh REST place may not yet appear on a stale/frozen WS book.
+                age = now_wall - float(mo.arm_ts) if mo.arm_ts > 0 else float("inf")
+                if age < float(self.entry_gone_grace_s):
+                    log.info(
+                        "holding local entry oid=%s pair=%s pending book confirm age=%.1fs",
+                        oid,
+                        mo.pair,
+                        age,
+                    )
+                    continue
                 # May have filled or cancelled — check positions
                 mo = self.state.open_entries.pop(oid)
                 matched = None
@@ -692,11 +799,13 @@ class FuturesLiveBroker:
                     log.info("entry gone without position oid=%s pair=%s (cancelled?)", oid, mo.pair)
 
         # Sync engine from exchange if we missed local fill tracking
+        live_syms = self._refresh_exchange_pos_syms(positions)
         for p in positions:
             sym = str(p.get("symbol") or "")
             if not sym.startswith("PF_"):
                 continue
             if self.engine.open_position_for(sym):
+                self._missed_exchange_counts.pop(sym, None)
                 continue
             side = str(p.get("side") or "").lower()
             size = abs(float(p.get("size") or p.get("balance") or 0.0))
@@ -710,20 +819,47 @@ class FuturesLiveBroker:
                 size=size,
                 depth=0.02,
             )
+            self._missed_exchange_counts.pop(sym, None)
+            self._awaiting_flat_confirm.pop(sym, None)
 
-        # Clear phantom engine positions not on exchange
-        live_syms = {str(p.get("symbol")) for p in positions}
+        # Clear phantom engine positions not on exchange — but never drop a
+        # just-filled local pos while the exchange snapshot is still lagging.
+        now = time.time()
         for pos in list(self.engine.state.open_positions):
-            if pos.pair not in live_syms and pos.entry_order_id:
-                # still might be racing; only clear if no open entry either
-                if not any(o.pair == pos.pair for o in self.state.open_entries.values()):
-                    if pos.exit_order_id or any(
-                        p is pos for p in self._pending_exits.values()
-                    ):
-                        continue
-                    log.warning("clearing stale local pos %s (not on exchange)", pos.pair)
-                    pos.open = False
-                    pos.size = 0.0
+            if pos.pair in live_syms:
+                self._missed_exchange_counts.pop(pos.pair, None)
+                continue
+            if not pos.entry_order_id:
+                continue
+            # still might be racing; only clear if no open entry either
+            if any(o.pair == pos.pair for o in self.state.open_entries.values()):
+                continue
+            if pos.exit_order_id or any(
+                p is pos for p in self._pending_exits.values()
+            ):
+                continue
+            age = now - float(pos.fill_ts)
+            if age < float(self.pos_confirm_grace_s):
+                log.info(
+                    "holding local pos %s pending exchange confirm age=%.1fs",
+                    pos.pair,
+                    age,
+                )
+                continue
+            misses = self._missed_exchange_counts.get(pos.pair, 0) + 1
+            self._missed_exchange_counts[pos.pair] = misses
+            if misses < int(self.stale_clear_miss_cycles):
+                log.info(
+                    "pos %s absent on exchange miss=%d/%d — defer clear",
+                    pos.pair,
+                    misses,
+                    self.stale_clear_miss_cycles,
+                )
+                continue
+            log.warning("clearing stale local pos %s (not on exchange)", pos.pair)
+            pos.open = False
+            pos.size = 0.0
+            self._missed_exchange_counts.pop(pos.pair, None)
 
         self.persist()
 
@@ -823,8 +959,10 @@ class FuturesLiveBroker:
         want = {d.pair: d for d in desired}
         self._desired_meta = want
 
-        # Cancel entries not desired or inventory full
-        if self.engine.state.open_positions or not desired:
+        # Cancel entries not desired or inventory full.
+        # Occupancy = conservative union of local open + exchange snapshot +
+        # post-exit flat-confirm blocks (prevents phantom-clear re-arm stack).
+        if self._inventory_full() or not desired:
             for oid, mo in list(self.state.open_entries.items()):
                 self._cancel_entry(oid)
             return
@@ -844,7 +982,17 @@ class FuturesLiveBroker:
             return
         if not desired:
             return
+        if self._inventory_full():
+            return
         d = desired[0]
+        # Never stack onto a symbol still open on exchange / awaiting flat.
+        if d.pair in self._inventory_slot_pairs():
+            log.info(
+                "skip entry pair=%s — inventory occupied slots=%s",
+                d.pair,
+                sorted(self._inventory_slot_pairs()),
+            )
+            return
         self._place_entry(d)
 
     def _cancel_entry(self, order_id: str) -> None:

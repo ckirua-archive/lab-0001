@@ -100,6 +100,8 @@ class StinkParams:
     #   timeout     — market/close after exit_horizon_m
     #   hvn_tp      — take profit at nearest HVN above fill; else timeout
     #   reclaim_mid — TP at fill + reclaim_frac*(ref_high-fill); else timeout
+    #   fixed_tp    — take at absolute book.tp_px (VA mid / VWAP / POC)
+    #   trail_from_tp — arm trail after book.tp_px touch; else timeout
     #   trail       — trailing stop after +activate bps; else timeout
     #   scale_hvn   — scale_frac at HVN, remainder at timeout
     #   soft_hvn    — like hvn_tp (use longer exit_horizon_m for more time)
@@ -109,7 +111,18 @@ class StinkParams:
     exit_reclaim_frac: float = 0.50  # mid reclaim between fill and ref_high
     exit_trail_activate_bps: float = 12.0
     exit_trail_bps: float = 6.0
-    exit_scale_frac: float = 0.50  # fraction closed at HVN under scale_hvn
+    exit_scale_frac: float = 0.50  # fraction closed at HVN / trail-activate scale-out
+    # Trail micro: if trail never arms by this many minutes after fill, flatten
+    # at close (reason=early_flatten). None/0 = off.
+    exit_early_flatten_m: int | None = None
+    # Trail micro: flatten when adverse MTM (vs fill) reaches this many bps
+    # before trail arms. None/0 = off.
+    exit_underwater_flatten_bps: float | None = None
+    # Trail micro: on first trail activate, close exit_scale_frac at activate px.
+    exit_scale_on_activate: bool = False
+    # Trail micro: fixed partial TP (bps favorable vs fill) then trail remainder.
+    # None/0 = off. Uses exit_scale_frac for the scale-out size.
+    exit_partial_tp_bps: float | None = None
 
     # Inventory: max concurrent open lots (one lot per filled rung).
     # Default 1 = single inventory unit (shallowest touch wins if several arm).
@@ -166,6 +179,8 @@ class StinkParams:
             "timeout",
             "hvn_tp",
             "reclaim_mid",
+            "fixed_tp",
+            "trail_from_tp",
             "trail",
             "scale_hvn",
             "soft_hvn",
@@ -179,6 +194,15 @@ class StinkParams:
             raise ValueError("trail bps must be >= 0")
         if not (0.0 < self.exit_scale_frac <= 1.0):
             raise ValueError("exit_scale_frac must be in (0, 1]")
+        if self.exit_early_flatten_m is not None and int(self.exit_early_flatten_m) < 0:
+            raise ValueError("exit_early_flatten_m must be >= 0 when set")
+        if (
+            self.exit_underwater_flatten_bps is not None
+            and float(self.exit_underwater_flatten_bps) < 0
+        ):
+            raise ValueError("exit_underwater_flatten_bps must be >= 0 when set")
+        if self.exit_partial_tp_bps is not None and float(self.exit_partial_tp_bps) < 0:
+            raise ValueError("exit_partial_tp_bps must be >= 0 when set")
         if self.max_positions < 1:
             raise ValueError("max_positions must be >= 1")
         mode = self.placement_mode.lower().strip()

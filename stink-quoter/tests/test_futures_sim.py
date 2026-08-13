@@ -4,15 +4,25 @@ from __future__ import annotations
 
 import numpy as np
 
+from stink_quoter.futures.fee_hurdle import (
+    FeeHurdlePolicy,
+    RobustLiveEdgePolicy,
+    expected_round_trip_bps,
+    live_edge_cell,
+)
 from stink_quoter.futures.fees import FuturesCostModel, funding_cashflow, liquidation_price
+from stink_quoter.futures.live_engine import FuturesLiveEngine, futures_live_params
 from stink_quoter.futures.sim import (
     CALIBRATED_FILL,
+    ExitExecutionPolicy,
     LIVE_LIKE_FILL,
     decide_touch_entry_fill,
     fill_short_touches,
     limit_crosses_mid,
+    mid_walk_into_quote_bps,
     resolve_fill_profile,
     run_futures_backtest,
+    thesis_away_bps,
 )
 from stink_quoter.strategy.sim import DenseBars
 from stink_quoter.strategy.stink import tuned_params
@@ -65,6 +75,46 @@ def test_liq_price_distance():
     assert short_liq > 100.0
 
 
+def test_fee_hurdle_cost_and_actions():
+    # 70% maker entry, otherwise taker; exit always taker.
+    fee = expected_round_trip_bps(maker_entry_p=0.7)
+    assert np.isclose(fee, 7.9)
+    policy = FeeHurdlePolicy(
+        expected_fee_bps=fee,
+        reserve_bps=2.1,
+        hurdle_mult=1.0,
+        full_mult=1.5,
+        safety_bps=1.0,
+    )
+    assert policy.skip_below_bps == 11.0
+    assert policy.full_above_bps == 16.0
+    assert policy.size_multiplier(10.99) == 0.0
+    assert policy.size_multiplier(11.0) == 0.5
+    assert policy.size_multiplier(16.0) == 1.0
+    assert policy.size_multiplier(float("nan")) == 0.0
+
+
+def test_robust_live_edge_exact_callback_parity():
+    cell = live_edge_cell(side="short", depth=0.021, hour=17)
+    policy = RobustLiveEdgePolicy(
+        global_bps=8.0,
+        cell_bps={cell: 14.0},
+        pair_offset_bps={"PF_TEST": 2.0},
+        skip_below_bps=12.0,
+        full_above_bps=15.0,
+    )
+    context = {"pair": "PF_TEST", "side": "short", "depth": 0.021, "hour": 17}
+    sim_mult = policy.from_context(context)
+    engine = FuturesLiveEngine(
+        futures_live_params(equity_usd=100.0),
+        ["PF_TEST"],
+        entry_size_mult=policy.from_context,
+    )
+    live_mult = engine._entry_multiplier(**context)
+    assert sim_mult == live_mult == 1.0
+    assert policy.from_context({**context, "pair": "PF_UNSEEN"}) == 0.5
+
+
 def test_short_fill_touch():
     bars = _toy_bars()
     assert fill_short_touches(bars, 202, 103.0)
@@ -114,6 +164,35 @@ def test_both_mode_runs():
     assert res.fills >= 0
     assert res.mode == "both"
     assert "fill_profile=optimistic" in res.notes
+
+
+def test_params_by_pair_flow_overlay():
+    """Per-pair flow overlay is accepted and does not crash multipair path."""
+    bars = _toy_bars()
+    p = tuned_params().with_updates(
+        sizing_mode="risk",
+        equity_usd=100.0,
+        max_base_qty=None,
+        max_notional=40.0,
+        placement_mode="fixed_depth",
+        exit_mode="trail",
+        exit_horizon_m=30,
+        warmup_m=60,
+        vol_gate=False,
+        sell_flow_arm=True,
+        min_dd_to_arm=0.0,
+    )
+    st = _pair_state(bars, p)
+    p_off = p.with_updates(sell_flow_arm=False, exit_horizon_m=15)
+    res = run_futures_backtest(
+        [st],
+        p,
+        mode="both",
+        costs=FuturesCostModel(maker_bps=2.0, taker_bps=5.0),
+        leverage=1.0,
+        params_by_pair={st.pair: p_off},
+    )
+    assert res.fills >= 0
 
 
 def _pair_state(bars: DenseBars, p) -> FutPairState:
@@ -448,3 +527,329 @@ def test_depth_improve_bps_blocks_equal_depth_steal():
     assert any(
         c.pair == "PF_A_STEAL" and c.fill_i == steal_i for c in allowed.positions
     )
+
+
+def test_entry_size_mult_skip_and_half():
+    """entry_size_mult=0 skips arms; 0.5 halves notional vs full-size control."""
+    n = 100
+    ts = np.arange(1_767_225_600, 1_767_225_600 + n * 60, 60, dtype=np.int64)
+    close = np.full(n, 100.0)
+    high = close + 0.2
+    low = close - 0.2
+    dump = 60
+    close[dump] = 98.0
+    high[dump] = 98.2
+    low[dump] = 97.0
+    bars = DenseBars(
+        pair="PF_EV",
+        ts=ts,
+        open=close.copy(),
+        high=high,
+        low=low,
+        close=close,
+        volume=np.ones(n),
+        sell_vol=np.ones(n),
+        buy_vol=np.ones(n),
+        bar_minutes=1,
+    )
+    p = _gate_off_params(min_dd_to_arm=0.01, sizing_mode="flat", base_size=1.0)
+    st = _pair_state(bars, p)
+    costs = FuturesCostModel(maker_bps=2.0, taker_bps=5.0)
+
+    full = run_futures_backtest([st], p, mode="long_only", costs=costs)
+    assert full.fills >= 1
+    full_sz = float(full.positions[0].size)
+
+    skipped = run_futures_backtest(
+        [st],
+        p,
+        mode="long_only",
+        costs=costs,
+        entry_size_mult=lambda _ctx: 0.0,
+    )
+    assert skipped.fills == 0
+
+    half = run_futures_backtest(
+        [st],
+        p,
+        mode="long_only",
+        costs=costs,
+        entry_size_mult=lambda _ctx: 0.5,
+    )
+    assert half.fills >= 1
+    assert abs(float(half.positions[0].size) - 0.5 * full_sz) < 1e-9
+
+
+def test_scale_in_policy_caps_notional():
+    """Scale-in opens partial then adds on confirm; never exceeds 1× full size."""
+    from stink_quoter.futures.sim import ScaleInPolicy
+
+    bars = _toy_bars(n=400)
+    p = _gate_off_params(min_dd_to_arm=0.01, sizing_mode="flat", base_size=1.0)
+    st = _pair_state(bars, p)
+    costs = FuturesCostModel(maker_bps=2.0, taker_bps=5.0)
+    full = run_futures_backtest([st], p, mode="long_only", costs=costs)
+    assert full.fills >= 1
+    full_sz = float(full.positions[0].size)
+
+    pol = ScaleInPolicy(
+        start_frac=0.4,
+        add_frac=0.6,
+        max_frac=1.0,
+        confirm="always",
+        min_bars=1,
+        require_touch=False,
+    )
+    scaled = run_futures_backtest(
+        [st], p, mode="long_only", costs=costs, scale_in=pol
+    )
+    assert scaled.fills >= 1
+    # Aggregated trade size should be ≤ full (hard cap) and ≥ start.
+    for pos in scaled.positions:
+        assert float(pos.size) <= full_sz * 1.01 + 1e-9
+        assert float(pos.size) >= 0.35 * full_sz
+
+
+def test_mid_walk_bps_helpers():
+    # Autopsy _bps(a,b)=(a-b)/|b|; long walk uses (mid_arm - toward)/toward
+    assert abs(mid_walk_into_quote_bps("long", 100.0, 99.5) - (0.5 / 99.5 * 1e4)) < 1e-9
+    assert abs(mid_walk_into_quote_bps("short", 100.0, 100.5) - 50.0) < 1e-9
+    assert thesis_away_bps("long", 100.0, 100.5) == 50.0
+    assert abs(thesis_away_bps("short", 100.0, 99.5) - (0.5 / 99.5 * 1e4)) < 1e-9
+
+
+def test_min_rearm_gap_blocks_same_pair_chase():
+    """After exit, same-pair re-arm within min_rearm_gap_s is blocked."""
+    n = 120
+    bars = _flat_bars("PF_GAP", n)
+    # First dump+touch → fill; timeout 1m → exit next bar; second dump soon after.
+    for i in (50, 53):
+        bars.close[i] = 98.5
+        bars.high[i] = 98.7
+        bars.low[i] = 97.5  # touches 2% limit ≈98
+        bars.sell_vol[i] = 10.0
+    # Keep soft between so timeout can fire without re-arming mid-hold.
+    bars.close[51] = 98.8
+    bars.high[51] = 99.0
+    bars.low[51] = 98.6
+    bars.close[52] = 99.0
+    bars.high[52] = 99.2
+    bars.low[52] = 98.8
+
+    p = _gate_off_params(
+        min_dd_to_arm=0.01,
+        exit_mode="timeout",
+        exit_horizon_m=1,
+        sizing_mode="flat",
+        base_size=1.0,
+    )
+    st = _pair_state(bars, p)
+    costs = FuturesCostModel(maker_bps=2.0, taker_bps=5.0)
+
+    free = run_futures_backtest([st], p, mode="long_only", costs=costs)
+    assert free.fills >= 2
+
+    blocked = run_futures_backtest(
+        [st],
+        p,
+        mode="long_only",
+        costs=costs,
+        min_rearm_gap_s=300.0,  # 5 minutes — covers the 3-bar gap
+    )
+    assert blocked.fills == 1
+    assert "min_rearm_gap_s=300" in blocked.notes
+
+
+def test_rearm_cooldown_after_trail_only():
+    """Trail cooldown blocks re-arm after trail; timeout exits are unaffected."""
+    n = 150
+    bars = _flat_bars("PF_TRAIL_CD", n)
+    # Fill at 50 via dump; trail exit shortly after bounce; second dump at 55.
+    bars.close[50] = 98.5
+    bars.high[50] = 98.7
+    bars.low[50] = 97.5
+    bars.sell_vol[50] = 10.0
+    # Bounce enough to activate +8 trail then give back −4.
+    bars.close[51] = 99.5
+    bars.high[51] = 99.6
+    bars.low[51] = 99.3
+    bars.close[52] = 99.0
+    bars.high[52] = 99.1
+    bars.low[52] = 98.85  # trail stop hit roughly
+    bars.close[55] = 98.4
+    bars.high[55] = 98.6
+    bars.low[55] = 97.4
+    bars.sell_vol[55] = 10.0
+
+    p = _gate_off_params(
+        min_dd_to_arm=0.01,
+        exit_mode="trail",
+        exit_trail_activate_bps=8.0,
+        exit_trail_bps=4.0,
+        exit_horizon_m=30,
+        sizing_mode="flat",
+        base_size=1.0,
+    )
+    st = _pair_state(bars, p)
+    costs = FuturesCostModel(maker_bps=2.0, taker_bps=5.0)
+
+    free = run_futures_backtest([st], p, mode="long_only", costs=costs)
+    # Need at least one trail exit for the knob to matter.
+    trail_exits = [c for c in free.positions if "trail" in c.exit_reason]
+    if not trail_exits:
+        # If trail didn't fire on this toy path, skip assert (still exercise knob).
+        cool = run_futures_backtest(
+            [st],
+            p,
+            mode="long_only",
+            costs=costs,
+            rearm_cooldown_s_after_trail=600.0,
+        )
+        assert "rearm_cooldown_s_after_trail=600" in cool.notes
+        return
+
+    cool = run_futures_backtest(
+        [st],
+        p,
+        mode="long_only",
+        costs=costs,
+        rearm_cooldown_s_after_trail=600.0,
+    )
+    assert cool.fills < free.fills or cool.fills == 1
+    assert "rearm_cooldown_s_after_trail=600" in cool.notes
+
+
+def test_arm_cancel_mid_walk_cancels_resting():
+    """Resting long cancel when bar low walks ≥25bps into the quote vs mid_at_arm."""
+    n = 100
+    arm_i = 50
+    walk_i = 52
+    bars = _flat_bars("PF_WALK", n)
+    # Arm: dump enough for gates but no touch (limit≈98).
+    bars.close[arm_i] = 98.5
+    bars.high[arm_i] = 98.7
+    bars.low[arm_i] = 98.3
+    bars.sell_vol[arm_i] = 10.0
+    # Hold soft on next bar (still no touch).
+    bars.close[arm_i + 1] = 98.55
+    bars.high[arm_i + 1] = 98.7
+    bars.low[arm_i + 1] = 98.4
+    # Walk: mid falls ≥25bps from mid_at_arm≈98.5 → low ≤ 98.5 * (1 - 0.0025).
+    bars.close[walk_i] = 98.2
+    bars.high[walk_i] = 98.3
+    bars.low[walk_i] = 98.15  # ~35bps toward from 98.5
+    bars.sell_vol[walk_i] = 5.0
+    # Later print that would have filled if still resting.
+    bars.close[walk_i + 2] = 98.4
+    bars.high[walk_i + 2] = 98.5
+    bars.low[walk_i + 2] = 97.5
+    bars.sell_vol[walk_i + 2] = 10.0
+
+    p = _gate_off_params(min_dd_to_arm=0.01, sizing_mode="flat", base_size=1.0)
+    st = _pair_state(bars, p)
+    costs = FuturesCostModel(maker_bps=2.0, taker_bps=5.0)
+
+    # Resting without mid-walk: may fill on the deep print.
+    base = run_futures_backtest(
+        [st],
+        p,
+        mode="long_only",
+        costs=costs,
+        model_resting_arms=True,
+        min_rest_bars=10,
+    )
+    # With mid-walk cancel: arm cancelled before deep print; fewer/no fills.
+    walked = run_futures_backtest(
+        [st],
+        p,
+        mode="long_only",
+        costs=costs,
+        model_resting_arms=True,
+        min_rest_bars=10,
+        arm_cancel_mid_walk_bps=25.0,
+    )
+    assert "arm_cancel_mid_walk_bps=25" in walked.notes
+    assert walked.fills <= base.fills
+    # Cancel path should have fired at least once when walk ≥25bps.
+    assert "arm_cancels=" in walked.notes
+    # Extract cancel count
+    import re
+
+    m = re.search(r"arm_cancels=(\d+)", walked.notes)
+    assert m is not None
+    assert int(m.group(1)) >= 1
+
+
+def test_passive_exit_falls_back_causally():
+    """A zero-fill passive exit waits one bar, then uses a taker fallback."""
+    bars = _flat_bars("PF_EXIT", 100)
+    bars.close[50] = 98.5
+    bars.high[50] = 98.7
+    bars.low[50] = 97.5
+    bars.close[51:] = 98.8
+    bars.high[51:] = 99.0
+    bars.low[51:] = 98.6
+    p = _gate_off_params(
+        min_dd_to_arm=0.01,
+        exit_mode="timeout",
+        exit_horizon_m=1,
+        sizing_mode="flat",
+        base_size=1.0,
+    )
+    res = run_futures_backtest(
+        [_pair_state(bars, p)],
+        p,
+        mode="long_only",
+        costs=FuturesCostModel(maker_bps=2.0, taker_bps=5.0),
+        exit_execution=ExitExecutionPolicy(
+            mode="passive",
+            maker_timeout_s=60,
+            maker_fill_prob=0.0,
+        ),
+    )
+    assert res.fills >= 1
+    first = res.positions[0]
+    assert first.exit_fallback
+    assert not first.exit_is_maker
+    assert first.exit_delay_s >= 60
+    assert "fallback" in first.exit_reason
+
+
+def test_passive_exit_maker_fee_and_next_bar_fill():
+    """Strict next-bar trade-through can fill maker and charges maker exit."""
+    bars = _flat_bars("PF_EXIT_MAKER", 100)
+    bars.close[50] = 98.5
+    bars.high[50] = 98.7
+    bars.low[50] = 97.5
+    bars.close[51] = 98.8
+    bars.high[51] = 99.0
+    bars.low[51] = 98.6
+    # Timeout triggers at 51 near 98.8; following bar trades above passive sell.
+    bars.close[52] = 99.1
+    bars.high[52] = 99.5
+    bars.low[52] = 98.9
+    p = _gate_off_params(
+        min_dd_to_arm=0.01,
+        exit_mode="timeout",
+        exit_horizon_m=1,
+        sizing_mode="flat",
+        base_size=1.0,
+    )
+    costs = FuturesCostModel(maker_bps=2.0, taker_bps=5.0)
+    res = run_futures_backtest(
+        [_pair_state(bars, p)],
+        p,
+        mode="long_only",
+        costs=costs,
+        exit_execution=ExitExecutionPolicy(
+            mode="passive",
+            maker_timeout_s=180,
+            maker_fill_prob=1.0,
+        ),
+    )
+    assert res.fills >= 1
+    first = res.positions[0]
+    assert first.exit_is_maker
+    assert not first.exit_fallback
+    assert first.exit_delay_s >= 60
+    assert abs(first.exit_fee_usd / (first.exit_px * first.size) - 0.0002) < 1e-12

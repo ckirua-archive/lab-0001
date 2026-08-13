@@ -1,0 +1,1314 @@
+{
+  "coverage": {
+    "binance_feature_seconds": 234599,
+    "binance_trade_rows": 722965,
+    "deribit_first_ts_ms": 1786012349000,
+    "deribit_last_ts_ms": 1786364743000,
+    "deribit_spot_quote_rows": 76309,
+    "fresh_feature_rows": 52139,
+    "holdout_feature_rows": 15642,
+    "train_cutoff_ts_ms": 1786199779000,
+    "train_feature_rows": 36497
+  },
+  "limitations": [
+    "Binance Vision is a delayed trade tape rather than a Binance BBO; its VWAP and signed flow are non-executable reference features.",
+    "A passive-fill probability, queue position, latency, cancellations, fees, inventory, and quote-placement policy are not modeled. Passive adverse-selection values are conditional counterfactual markouts, not realized trading PnL.",
+    "The shared quote query buckets updates to one second, so this study measures bucketed point-in-time predictiveness rather than event-level latency or causality.",
+    "The report's evidence rule is descriptive and does not establish statistical significance or live deployability."
+  ],
+  "method": {
+    "binance_vwap_window_seconds": 5,
+    "cross_venue_edge": "(completed backward-looking Binance 5-second VWAP / completed Deribit bucket mid - 1) in bps",
+    "deribit_quote_bucket_seconds": 1,
+    "directional_hit_rate": "share where target Deribit mid-return sign equals the contemporaneous feature sign; zero signs do not count as a hit",
+    "feature_join": "backward as-of join on completed Binance one-second buckets with a strict 2-second maximum age",
+    "flow": "completed five-second Binance buyer-initiated minus seller-initiated quantity, divided by total aggressive quantity",
+    "split": "First 70% of observed feature timestamps train the quantile cutpoints; later timestamps are untouched chronological holdout.",
+    "targets": "Nominal 1/5/10/30-second returns between completed Deribit quote buckets only; these are not exact observation-to-observation horizons because the shared quote query retains each bucket's final update but not its update time. No later endpoint bucket is substituted for a missing target. Mid return is endpoint/current Deribit mid in bps. Passive adverse selection is the negative mean of a passive-bid endpoint executable-bid markout and passive-ask endpoint executable-ask markout.",
+    "venue_and_execution": "Deribit BTC_USDC only. Binance Vision BTCUSDC trades are a delayed fair-price and aggressive-flow feature only; no Binance trade, order, hedge, or execution is modeled."
+  },
+  "results": {
+    "binance_flow_imbalance": {
+      "feature": "binance_flow_imbalance",
+      "holdout": [
+        {
+          "bucket": 1,
+          "feature_count": 0,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              },
+              "passive_adverse_selection": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              },
+              "passive_adverse_selection": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              },
+              "passive_adverse_selection": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              },
+              "passive_adverse_selection": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              }
+            }
+          }
+        },
+        {
+          "bucket": 2,
+          "feature_count": 5255,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 3497,
+                "directional_hit_rate": 0.3540177294824135,
+                "mean_bps": -0.12638169916723813,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 3497,
+                "directional_hit_rate": null,
+                "mean_bps": -0.009101074984464035,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 1410,
+                "directional_hit_rate": 0.2851063829787234,
+                "mean_bps": -0.05329067460002218,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1410,
+                "directional_hit_rate": null,
+                "mean_bps": -0.028734876620503055,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 3361,
+                "directional_hit_rate": 0.4445105623326391,
+                "mean_bps": -0.1851879126264154,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 3361,
+                "directional_hit_rate": null,
+                "mean_bps": -0.01087815359635159,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 3272,
+                "directional_hit_rate": 0.3383251833740831,
+                "mean_bps": -0.09565759342393151,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 3272,
+                "directional_hit_rate": null,
+                "mean_bps": -0.005002419351570222,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 3,
+          "feature_count": 2154,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 1499,
+                "directional_hit_rate": 0.3382254836557705,
+                "mean_bps": -0.012933157925765241,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1499,
+                "directional_hit_rate": null,
+                "mean_bps": 0.0038967152921172954,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 594,
+                "directional_hit_rate": 0.26430976430976433,
+                "mean_bps": 0.01055636677196834,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 594,
+                "directional_hit_rate": null,
+                "mean_bps": -0.03934330057137582,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 1433,
+                "directional_hit_rate": 0.3872993719469644,
+                "mean_bps": -0.060481622026916024,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1433,
+                "directional_hit_rate": null,
+                "mean_bps": 0.00011514912365248002,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 1388,
+                "directional_hit_rate": 0.33069164265129686,
+                "mean_bps": 0.00874905856621514,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1388,
+                "directional_hit_rate": null,
+                "mean_bps": -0.006088868707492342,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 4,
+          "feature_count": 364,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 255,
+                "directional_hit_rate": 0.43529411764705883,
+                "mean_bps": 0.2045750365717553,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 255,
+                "directional_hit_rate": null,
+                "mean_bps": 0.00610453391618819,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 121,
+                "directional_hit_rate": 0.38016528925619836,
+                "mean_bps": 0.1467611238955126,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 121,
+                "directional_hit_rate": null,
+                "mean_bps": 0.029694847018622586,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 244,
+                "directional_hit_rate": 0.48770491803278687,
+                "mean_bps": 0.157203655097682,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 244,
+                "directional_hit_rate": null,
+                "mean_bps": -0.04214625900382177,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 265,
+                "directional_hit_rate": 0.3584905660377358,
+                "mean_bps": 0.17670731832425088,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 265,
+                "directional_hit_rate": null,
+                "mean_bps": 0.01575736093284011,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 5,
+          "feature_count": 7869,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 4997,
+                "directional_hit_rate": 0.3025815489293576,
+                "mean_bps": 0.06295658361948599,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 4997,
+                "directional_hit_rate": null,
+                "mean_bps": 0.0008686159894299541,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 1934,
+                "directional_hit_rate": 0.2140641158221303,
+                "mean_bps": 0.02874424921864446,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1934,
+                "directional_hit_rate": null,
+                "mean_bps": 0.004538741332200712,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 4743,
+                "directional_hit_rate": 0.3953194180898166,
+                "mean_bps": 0.06805915998263383,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 4743,
+                "directional_hit_rate": null,
+                "mean_bps": 0.0075177492269187535,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 4546,
+                "directional_hit_rate": 0.258688957325121,
+                "mean_bps": 0.04639272533200662,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 4546,
+                "directional_hit_rate": null,
+                "mean_bps": -0.0011815055746089397,
+                "median_bps": 0.0
+              }
+            }
+          }
+        }
+      ],
+      "train": [
+        {
+          "bucket": 1,
+          "feature_count": 0,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              },
+              "passive_adverse_selection": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              },
+              "passive_adverse_selection": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              },
+              "passive_adverse_selection": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              },
+              "passive_adverse_selection": {
+                "count": 0,
+                "directional_hit_rate": null,
+                "mean_bps": null,
+                "median_bps": null
+              }
+            }
+          }
+        },
+        {
+          "bucket": 2,
+          "feature_count": 14599,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 10715,
+                "directional_hit_rate": 0.44666355576294914,
+                "mean_bps": -0.1498081658320313,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 10715,
+                "directional_hit_rate": null,
+                "mean_bps": 0.01758554900860959,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 5127,
+                "directional_hit_rate": 0.3415252584357324,
+                "mean_bps": -0.12072609065964149,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5127,
+                "directional_hit_rate": null,
+                "mean_bps": 0.0001362927131906214,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 10109,
+                "directional_hit_rate": 0.4856068849540014,
+                "mean_bps": -0.1382770449596758,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 10109,
+                "directional_hit_rate": null,
+                "mean_bps": 0.01852100895090864,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 10865,
+                "directional_hit_rate": 0.4039576622181316,
+                "mean_bps": -0.1298176863607919,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 10865,
+                "directional_hit_rate": null,
+                "mean_bps": 0.0075819721269095195,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 3,
+          "feature_count": 7299,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 5495,
+                "directional_hit_rate": 0.4651501364877161,
+                "mean_bps": 0.02497472991220995,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5495,
+                "directional_hit_rate": null,
+                "mean_bps": -0.0048275868960216605,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 2801,
+                "directional_hit_rate": 0.38200642627632986,
+                "mean_bps": 0.050563152339556335,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 2801,
+                "directional_hit_rate": null,
+                "mean_bps": -0.0021814850797411862,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 5386,
+                "directional_hit_rate": 0.47809134793910135,
+                "mean_bps": 0.01700546845031558,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5386,
+                "directional_hit_rate": null,
+                "mean_bps": -0.00983389062963523,
+                "median_bps": -2.4485765914850077e-05
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 5668,
+                "directional_hit_rate": 0.449894142554693,
+                "mean_bps": 0.04784360912071882,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5668,
+                "directional_hit_rate": null,
+                "mean_bps": -0.006036710612126597,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 4,
+          "feature_count": 1262,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 971,
+                "directional_hit_rate": 0.5437693099897013,
+                "mean_bps": 0.37831943370719867,
+                "median_bps": 0.15434242410128363
+              },
+              "passive_adverse_selection": {
+                "count": 971,
+                "directional_hit_rate": null,
+                "mean_bps": -0.05294886955155054,
+                "median_bps": -0.0002508008833945752
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 505,
+                "directional_hit_rate": 0.47128712871287126,
+                "mean_bps": 0.24406007054825948,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 505,
+                "directional_hit_rate": null,
+                "mean_bps": -0.0065006505766338615,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 935,
+                "directional_hit_rate": 0.5411764705882353,
+                "mean_bps": 0.28706660681906426,
+                "median_bps": 0.23106428208352625
+              },
+              "passive_adverse_selection": {
+                "count": 935,
+                "directional_hit_rate": null,
+                "mean_bps": -0.04753328950033525,
+                "median_bps": -0.0016416079012815388
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 1021,
+                "directional_hit_rate": 0.5377081292850147,
+                "mean_bps": 0.2584700308669169,
+                "median_bps": 0.07762167197000736
+              },
+              "passive_adverse_selection": {
+                "count": 1021,
+                "directional_hit_rate": null,
+                "mean_bps": -0.0271677827179428,
+                "median_bps": -5.551115123125783e-13
+              }
+            }
+          }
+        },
+        {
+          "bucket": 5,
+          "feature_count": 13337,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 9473,
+                "directional_hit_rate": 0.42214715507231076,
+                "mean_bps": 0.12582537783729406,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 9473,
+                "directional_hit_rate": null,
+                "mean_bps": -0.01719667834544636,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 4423,
+                "directional_hit_rate": 0.3264752430477052,
+                "mean_bps": 0.08295265168625308,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 4423,
+                "directional_hit_rate": null,
+                "mean_bps": -0.0028694879026185255,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 9137,
+                "directional_hit_rate": 0.48451351647148955,
+                "mean_bps": 0.17440967835886204,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 9137,
+                "directional_hit_rate": null,
+                "mean_bps": -0.01937850115103839,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 9591,
+                "directional_hit_rate": 0.38285893024710665,
+                "mean_bps": 0.0980368498110511,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 9591,
+                "directional_hit_rate": null,
+                "mean_bps": -0.010275821094244285,
+                "median_bps": 0.0
+              }
+            }
+          }
+        }
+      ],
+      "train_cutpoints": [
+        -1.0,
+        -1.0,
+        -0.5850850680160552,
+        0.9909992532114844,
+        1.0,
+        1.0
+      ]
+    },
+    "cross_venue_edge_bps": {
+      "feature": "cross_venue_edge_bps",
+      "holdout": [
+        {
+          "bucket": 1,
+          "feature_count": 6287,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 3620,
+                "directional_hit_rate": 0.2596685082872928,
+                "mean_bps": -0.02485831460707143,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 3620,
+                "directional_hit_rate": null,
+                "mean_bps": -0.015546815996744191,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 1546,
+                "directional_hit_rate": 0.18499353169469598,
+                "mean_bps": -0.0130857832344576,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1546,
+                "directional_hit_rate": null,
+                "mean_bps": -0.0039801978170206555,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 3382,
+                "directional_hit_rate": 0.3734476641040804,
+                "mean_bps": -0.07768665712183408,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 3382,
+                "directional_hit_rate": null,
+                "mean_bps": -0.026510516610838898,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 3404,
+                "directional_hit_rate": 0.24148061104582844,
+                "mean_bps": -0.021268906511551222,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 3404,
+                "directional_hit_rate": null,
+                "mean_bps": -0.010361591473178167,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 2,
+          "feature_count": 2688,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 1731,
+                "directional_hit_rate": 0.2876949740034662,
+                "mean_bps": 0.048253814785552164,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1731,
+                "directional_hit_rate": null,
+                "mean_bps": -0.0012171481306157232,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 676,
+                "directional_hit_rate": 0.23668639053254437,
+                "mean_bps": 0.002015622788115803,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 676,
+                "directional_hit_rate": null,
+                "mean_bps": -0.01275272594686754,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 1621,
+                "directional_hit_rate": 0.3608883405305367,
+                "mean_bps": 0.10421790864608829,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1621,
+                "directional_hit_rate": null,
+                "mean_bps": 0.01254038757834102,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 1624,
+                "directional_hit_rate": 0.2629310344827586,
+                "mean_bps": 0.03450574707082632,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1624,
+                "directional_hit_rate": null,
+                "mean_bps": 0.006508700759286838,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 3,
+          "feature_count": 2020,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 1423,
+                "directional_hit_rate": 0.3190442726633872,
+                "mean_bps": 0.028939218922061923,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1423,
+                "directional_hit_rate": null,
+                "mean_bps": 0.019140033087454322,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 531,
+                "directional_hit_rate": 0.2655367231638418,
+                "mean_bps": 0.011972539740737956,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 531,
+                "directional_hit_rate": null,
+                "mean_bps": -0.015907250964284383,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 1384,
+                "directional_hit_rate": 0.4046242774566474,
+                "mean_bps": 0.08384960315903477,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1384,
+                "directional_hit_rate": null,
+                "mean_bps": 0.03187981636275428,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 1272,
+                "directional_hit_rate": 0.28537735849056606,
+                "mean_bps": 0.014091987195507697,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1272,
+                "directional_hit_rate": null,
+                "mean_bps": 0.012906493277914481,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 4,
+          "feature_count": 2297,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 1711,
+                "directional_hit_rate": 0.28170660432495614,
+                "mean_bps": -0.01423627764981734,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1711,
+                "directional_hit_rate": null,
+                "mean_bps": 0.016887744424979034,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 608,
+                "directional_hit_rate": 0.26973684210526316,
+                "mean_bps": 0.031052433656477668,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 608,
+                "directional_hit_rate": null,
+                "mean_bps": -0.005679743920246887,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 1653,
+                "directional_hit_rate": 0.3411978221415608,
+                "mean_bps": -0.11296776663400514,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1653,
+                "directional_hit_rate": null,
+                "mean_bps": 0.024710226135595675,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 1505,
+                "directional_hit_rate": 0.27840531561461795,
+                "mean_bps": 0.012192472690883683,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1505,
+                "directional_hit_rate": null,
+                "mean_bps": 0.011543512757554004,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 5,
+          "feature_count": 2350,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 1763,
+                "directional_hit_rate": 0.32387975042541123,
+                "mean_bps": -0.05952661090733614,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1763,
+                "directional_hit_rate": null,
+                "mean_bps": -0.01011514079537963,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 698,
+                "directional_hit_rate": 0.2335243553008596,
+                "mean_bps": -0.002706495319529784,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 698,
+                "directional_hit_rate": null,
+                "mean_bps": -0.03558858340664117,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 1741,
+                "directional_hit_rate": 0.3819643882825962,
+                "mean_bps": -0.1053633194232315,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1741,
+                "directional_hit_rate": null,
+                "mean_bps": -0.015313348013570238,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 1666,
+                "directional_hit_rate": 0.2893157262905162,
+                "mean_bps": -0.03783423665554386,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 1666,
+                "directional_hit_rate": null,
+                "mean_bps": -0.021070833365735946,
+                "median_bps": 0.0
+              }
+            }
+          }
+        }
+      ],
+      "train": [
+        {
+          "bucket": 1,
+          "feature_count": 7300,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 5627,
+                "directional_hit_rate": 0.4753865292340501,
+                "mean_bps": -0.056269288018207464,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5627,
+                "directional_hit_rate": null,
+                "mean_bps": -0.08235705343951415,
+                "median_bps": -0.07678009036005129
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 2859,
+                "directional_hit_rate": 0.35292060160895417,
+                "mean_bps": -0.07979356556142522,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 2859,
+                "directional_hit_rate": null,
+                "mean_bps": -0.042216467417731406,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 5408,
+                "directional_hit_rate": 0.5061020710059172,
+                "mean_bps": -0.047541754621413204,
+                "median_bps": -0.07695208193880809
+              },
+              "passive_adverse_selection": {
+                "count": 5408,
+                "directional_hit_rate": null,
+                "mean_bps": -0.09266984311175823,
+                "median_bps": -0.0775812268724585
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 5839,
+                "directional_hit_rate": 0.4413426956670663,
+                "mean_bps": -0.06274303000497988,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5839,
+                "directional_hit_rate": null,
+                "mean_bps": -0.06422049221349771,
+                "median_bps": -5.065113661828491e-05
+              }
+            }
+          }
+        },
+        {
+          "bucket": 2,
+          "feature_count": 7299,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 5367,
+                "directional_hit_rate": 0.44363704117756664,
+                "mean_bps": -0.05525766815693736,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5367,
+                "directional_hit_rate": null,
+                "mean_bps": 0.012058459836693078,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 2551,
+                "directional_hit_rate": 0.2983143865150921,
+                "mean_bps": -0.017793485797528947,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 2551,
+                "directional_hit_rate": null,
+                "mean_bps": 0.0007825305891561203,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 5245,
+                "directional_hit_rate": 0.4829361296472831,
+                "mean_bps": -0.03423155174878713,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5245,
+                "directional_hit_rate": null,
+                "mean_bps": 0.005365788455798267,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 5418,
+                "directional_hit_rate": 0.3903654485049834,
+                "mean_bps": -0.03839212596206958,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5418,
+                "directional_hit_rate": null,
+                "mean_bps": 0.006709184540793283,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 3,
+          "feature_count": 7299,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 5213,
+                "directional_hit_rate": 0.3968923844235565,
+                "mean_bps": 0.026352898782127602,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5213,
+                "directional_hit_rate": null,
+                "mean_bps": 0.032681664609485926,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 2407,
+                "directional_hit_rate": 0.28417116742833404,
+                "mean_bps": 0.012721522151381299,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 2407,
+                "directional_hit_rate": null,
+                "mean_bps": 0.01864779343339613,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 4924,
+                "directional_hit_rate": 0.4478066612510154,
+                "mean_bps": -0.02240966463558745,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 4924,
+                "directional_hit_rate": null,
+                "mean_bps": 0.03555130848936688,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 5195,
+                "directional_hit_rate": 0.35534167468719924,
+                "mean_bps": 0.006564957444637472,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5195,
+                "directional_hit_rate": null,
+                "mean_bps": 0.03203438070490398,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 4,
+          "feature_count": 7299,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 5139,
+                "directional_hit_rate": 0.39832652266978014,
+                "mean_bps": 0.003609845658491633,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5139,
+                "directional_hit_rate": null,
+                "mean_bps": 0.026812293888354644,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 2408,
+                "directional_hit_rate": 0.29443521594684385,
+                "mean_bps": 0.030027758720253216,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 2408,
+                "directional_hit_rate": null,
+                "mean_bps": 0.009832740191340155,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 4906,
+                "directional_hit_rate": 0.4600489196901753,
+                "mean_bps": 0.05266275019537796,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 4906,
+                "directional_hit_rate": null,
+                "mean_bps": 0.050739171788385405,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 5191,
+                "directional_hit_rate": 0.35773454055095355,
+                "mean_bps": 0.01753106333539398,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5191,
+                "directional_hit_rate": null,
+                "mean_bps": 0.020924573149765154,
+                "median_bps": 0.0
+              }
+            }
+          }
+        },
+        {
+          "bucket": 5,
+          "feature_count": 7300,
+          "targets": {
+            "10s": {
+              "mid_return": {
+                "count": 5308,
+                "directional_hit_rate": 0.4660889223813112,
+                "mean_bps": 0.10335345682861173,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5308,
+                "directional_hit_rate": null,
+                "mean_bps": 0.007183792613367269,
+                "median_bps": 0.0
+              }
+            },
+            "1s": {
+              "mid_return": {
+                "count": 2631,
+                "directional_hit_rate": 0.3572786012922843,
+                "mean_bps": 0.06971040529044102,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 2631,
+                "directional_hit_rate": null,
+                "mean_bps": 0.01092817451049664,
+                "median_bps": 0.0
+              }
+            },
+            "30s": {
+              "mid_return": {
+                "count": 5084,
+                "directional_hit_rate": 0.492918961447679,
+                "mean_bps": 0.16608366409104716,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5084,
+                "directional_hit_rate": null,
+                "mean_bps": -0.007515246822200199,
+                "median_bps": 0.0
+              }
+            },
+            "5s": {
+              "mid_return": {
+                "count": 5502,
+                "directional_hit_rate": 0.4300254452926209,
+                "mean_bps": 0.09344495259938061,
+                "median_bps": 0.0
+              },
+              "passive_adverse_selection": {
+                "count": 5502,
+                "directional_hit_rate": null,
+                "mean_bps": -0.0026420628226808715,
+                "median_bps": 0.0
+              }
+            }
+          }
+        }
+      ],
+      "train_cutpoints": [
+        -6.7090896664090405,
+        -0.6513437796431542,
+        -0.2016321507405383,
+        0.1415190371023556,
+        0.5415108724182716,
+        9.841566328439022
+      ]
+    }
+  },
+  "summary": {
+    "observed_feature_rows": 52139,
+    "quote_skew_evidence": {
+      "conclusion": "Evidence does not support quote skew from the Binance reference.",
+      "criterion": "Support requires at least 30 holdout observations in each extreme train-derived edge bucket, a positive Q5-minus-Q1 1-second Deribit mid-return spread, and Q5 directional hit rate above 50%.",
+      "holdout_q1_count": 1546,
+      "holdout_q5_count": 698,
+      "holdout_q5_directional_hit_rate": 0.2335243553008596,
+      "holdout_q5_minus_q1_mid_return_bps": 0.010379287914927815,
+      "supports_quote_skew": false
+    }
+  }
+}

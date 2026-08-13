@@ -1,0 +1,1556 @@
+{
+  "coverage": {
+    "bucketed_quote_instruments": 30,
+    "instrument_metadata_instruments": 32,
+    "observed_btc_spot_future_instruments": 32,
+    "per_instrument": [
+      {
+        "classification": "expired/delivered",
+        "delisted": false,
+        "expiry_ms": 1786348800000,
+        "instrument_key": "future:BTC-10AUG26",
+        "instrument_name": "BTC-10AUG26",
+        "lifecycle_state_at_selected_book_observation": "delivered",
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 16935,
+          "first_ms": 1786012340000,
+          "last_ms": 1786348790000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": 1786435200000,
+        "instrument_key": "future:BTC-11AUG26",
+        "instrument_name": "BTC-11AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 12803,
+          "first_ms": 1786089780000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": 1786521600000,
+        "instrument_key": "future:BTC-12AUG26",
+        "instrument_name": "BTC-12AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 8325,
+          "first_ms": 1786176220000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": 1786608000000,
+        "instrument_key": "future:BTC-13AUG26",
+        "instrument_name": "BTC-13AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 5748,
+          "first_ms": 1786262570000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": 1786694400000,
+        "instrument_key": "future:BTC-14AUG26",
+        "instrument_name": "BTC-14AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 27840,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": 1787299200000,
+        "instrument_key": "future:BTC-21AUG26",
+        "instrument_name": "BTC-21AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 29674,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": 1798185600000,
+        "instrument_key": "future:BTC-25DEC26",
+        "instrument_name": "BTC-25DEC26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 30729,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": 1813910400000,
+        "instrument_key": "future:BTC-25JUN27",
+        "instrument_name": "BTC-25JUN27",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 23116,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": 1790323200000,
+        "instrument_key": "future:BTC-25SEP26",
+        "instrument_name": "BTC-25SEP26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 32290,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": 1806048000000,
+        "instrument_key": "future:BTC-26MAR27",
+        "instrument_name": "BTC-26MAR27",
+        "lifecycle_state_at_selected_book_observation": "open",
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 24339,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": 1787904000000,
+        "instrument_key": "future:BTC-28AUG26",
+        "instrument_name": "BTC-28AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 28576,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": 1793347200000,
+        "instrument_key": "future:BTC-30OCT26",
+        "instrument_name": "BTC-30OCT26",
+        "lifecycle_state_at_selected_book_observation": "open",
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 19311,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "expired/delivered",
+        "delisted": false,
+        "expiry_ms": 1786089600000,
+        "instrument_key": "future:BTC-7AUG26",
+        "instrument_name": "BTC-7AUG26",
+        "lifecycle_state_at_selected_book_observation": "delivered",
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 6865,
+          "first_ms": 1786012340000,
+          "last_ms": 1786089580000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "expired/delivered",
+        "delisted": false,
+        "expiry_ms": 1786176000000,
+        "instrument_key": "future:BTC-8AUG26",
+        "instrument_name": "BTC-8AUG26",
+        "lifecycle_state_at_selected_book_observation": "delivered",
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 9564,
+          "first_ms": 1786012340000,
+          "last_ms": 1786175990000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "expired/delivered",
+        "delisted": false,
+        "expiry_ms": 1786262400000,
+        "instrument_key": "future:BTC-9AUG26",
+        "instrument_name": "BTC-9AUG26",
+        "lifecycle_state_at_selected_book_observation": "delivered",
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 11311,
+          "first_ms": 1786012340000,
+          "last_ms": 1786262310000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "perpetual funding-required",
+        "delisted": false,
+        "expiry_ms": null,
+        "instrument_key": "future:BTC-PERPETUAL",
+        "instrument_name": "BTC-PERPETUAL",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USD",
+        "quote_coverage": {
+          "buckets": 34878,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "expired/delivered",
+        "delisted": false,
+        "expiry_ms": 1786348800000,
+        "instrument_key": "future:BTC_USDC-10AUG26",
+        "instrument_name": "BTC_USDC-10AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 3373,
+          "first_ms": 1786017350000,
+          "last_ms": 1786346170000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 3531,
+        "tradeable": true
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "delisted": false,
+        "expiry_ms": 1786435200000,
+        "instrument_key": "future:BTC_USDC-11AUG26",
+        "instrument_name": "BTC_USDC-11AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 48,
+          "first_ms": 1786349650000,
+          "last_ms": 1786364700000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 47,
+        "tradeable": true
+      },
+      {
+        "classification": "insufficient coverage",
+        "delisted": false,
+        "expiry_ms": 1786521600000,
+        "instrument_key": "future:BTC_USDC-12AUG26",
+        "instrument_name": "BTC_USDC-12AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 0,
+          "first_ms": null,
+          "last_ms": null
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 0,
+        "tradeable": true
+      },
+      {
+        "classification": "insufficient coverage",
+        "delisted": false,
+        "expiry_ms": 1786608000000,
+        "instrument_key": "future:BTC_USDC-13AUG26",
+        "instrument_name": "BTC_USDC-13AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 0,
+          "first_ms": null,
+          "last_ms": null
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 0,
+        "tradeable": true
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "delisted": false,
+        "expiry_ms": 1786694400000,
+        "instrument_key": "future:BTC_USDC-14AUG26",
+        "instrument_name": "BTC_USDC-14AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 17153,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 16941,
+        "tradeable": true
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "delisted": false,
+        "expiry_ms": 1787299200000,
+        "instrument_key": "future:BTC_USDC-21AUG26",
+        "instrument_name": "BTC_USDC-21AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 14203,
+          "first_ms": 1786017350000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 14256,
+        "tradeable": true
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "delisted": false,
+        "expiry_ms": 1798185600000,
+        "instrument_key": "future:BTC_USDC-25DEC26",
+        "instrument_name": "BTC_USDC-25DEC26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 9984,
+          "first_ms": 1786017350000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 10100,
+        "tradeable": true
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "delisted": false,
+        "expiry_ms": 1790323200000,
+        "instrument_key": "future:BTC_USDC-25SEP26",
+        "instrument_name": "BTC_USDC-25SEP26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 21880,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 21100,
+        "tradeable": true
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "delisted": false,
+        "expiry_ms": 1787904000000,
+        "instrument_key": "future:BTC_USDC-28AUG26",
+        "instrument_name": "BTC_USDC-28AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 17371,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 17109,
+        "tradeable": true
+      },
+      {
+        "classification": "expired/delivered",
+        "delisted": false,
+        "expiry_ms": 1786089600000,
+        "instrument_key": "future:BTC_USDC-7AUG26",
+        "instrument_name": "BTC_USDC-7AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 6222,
+          "first_ms": 1786012340000,
+          "last_ms": 1786089470000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 6123,
+        "tradeable": true
+      },
+      {
+        "classification": "expired/delivered",
+        "delisted": false,
+        "expiry_ms": 1786176000000,
+        "instrument_key": "future:BTC_USDC-8AUG26",
+        "instrument_name": "BTC_USDC-8AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 3247,
+          "first_ms": 1786017350000,
+          "last_ms": 1786175550000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 3375,
+        "tradeable": true
+      },
+      {
+        "classification": "expired/delivered",
+        "delisted": false,
+        "expiry_ms": 1786262400000,
+        "instrument_key": "future:BTC_USDC-9AUG26",
+        "instrument_name": "BTC_USDC-9AUG26",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 3448,
+          "first_ms": 1786017350000,
+          "last_ms": 1786262330000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": 3584,
+        "tradeable": true
+      },
+      {
+        "classification": "perpetual funding-required",
+        "delisted": false,
+        "expiry_ms": null,
+        "instrument_key": "future:BTC_USDC-PERPETUAL",
+        "instrument_name": "BTC_USDC-PERPETUAL",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "future",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 34622,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "deployable USDC dated pair",
+        "delisted": false,
+        "expiry_ms": null,
+        "instrument_key": "spot:BTC_USDC",
+        "instrument_name": "BTC_USDC",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "spot",
+        "quote": "USDC",
+        "quote_coverage": {
+          "buckets": 30913,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": null,
+        "instrument_key": "spot:BTC_USDE",
+        "instrument_name": "BTC_USDE",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "spot",
+        "quote": "USDE",
+        "quote_coverage": {
+          "buckets": 27032,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      },
+      {
+        "classification": "cross-quote/spec-required",
+        "delisted": false,
+        "expiry_ms": null,
+        "instrument_key": "spot:BTC_USDT",
+        "instrument_name": "BTC_USDT",
+        "lifecycle_state_at_selected_book_observation": null,
+        "market_kind": "spot",
+        "quote": "USDT",
+        "quote_coverage": {
+          "buckets": 21890,
+          "first_ms": 1786012340000,
+          "last_ms": 1786364730000
+        },
+        "same_bucket_pre_expiry_valid_top_levels": null,
+        "tradeable": true
+      }
+    ],
+    "selected_book_observation_horizon_ms": 1786364742907
+  },
+  "limitations": [
+    "This is a historical data-quality audit, not a live availability check. Lifecycle is evaluated at the latest selected full-book received time, not the bucket-start label or wall-clock time.",
+    "Same-bucket pairing limits the receive-time mismatch to reported diagnostics but does not eliminate exchange timestamp, transport, or decision-latency risk.",
+    "Only the displayed first level is parsed. A rejected requested size is not a statement that deeper liquidity is absent; no depth-VWAP beyond level one is claimed.",
+    "Future contract multiplier and displayed amount units are not persisted in the available instrument metadata. Future raw displayed size is therefore non-comparable to BTC and is never presented as BTC, USDC, or deployable hedge capacity.",
+    "A delivered/expired classification at the selected observation takes precedence over metadata tradeable flags. Lifecycle events after that observation are intentionally not used to relabel historical decisions.",
+    "Perpetuals are excluded from deployability because their carry requires realized and forecast funding; cross-quote instruments require explicit cash, conversion, collateral, and contract-spec models.",
+    "Snapshots show displayed liquidity only and do not prove fill probability, queue priority, cancellations, hidden liquidity, fees, liquidation capacity, or settlement execution."
+  ],
+  "method": {
+    "book_selection": "Last received full book per instrument in each bucket; lifecycle is resolved at the latest selected full-book received time. Entry pairs use an inner join on the identical bucket and only ts_ms < scheduled future expiry.",
+    "capacity": "Spot displayed size is BTC. Future displayed size is retained as raw venue units because no persisted multiplier/unit metadata verifies a BTC or USDC conversion; no future hedge capacity or executable USDC notional is claimed.",
+    "decision_bucket_ms": 10000,
+    "notional_sizes_usdc": [
+      1000.0,
+      10000.0,
+      25000.0,
+      50000.0,
+      100000.0
+    ],
+    "venue": "Deribit only; no orders, hedges, or executable assumptions on Binance or another venue."
+  },
+  "result": {
+    "dated_usdc_pair_raw_displayed_depth": [
+      {
+        "classification": "expired/delivered",
+        "expiry_ms": 1786348800000,
+        "future": "future:BTC_USDC-10AUG26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": {
+          "max": 0.4055,
+          "p01": 0.0005,
+          "p50": 0.4037,
+          "p99": 0.4053
+        },
+        "max_future_age_to_bucket_close_ms": 9602,
+        "max_same_bucket_receive_skew_ms": 6043,
+        "max_spot_age_to_bucket_close_ms": 9601,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 3531,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 3531,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 3531,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 3531,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 3531,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 3531,
+        "spot_one_level_size_btc": {
+          "max": 0.2793,
+          "p01": 0.0001,
+          "p50": 0.0025,
+          "p99": 0.06946999999999999
+        }
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "expiry_ms": 1786435200000,
+        "future": "future:BTC_USDC-11AUG26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": {
+          "max": 0.0048,
+          "p01": 0.0002,
+          "p50": 0.0008,
+          "p99": 0.004339999999999999
+        },
+        "max_future_age_to_bucket_close_ms": 8405,
+        "max_same_bucket_receive_skew_ms": 6252,
+        "max_spot_age_to_bucket_close_ms": 8405,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 47,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 47,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 47,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 47,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 47,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 47,
+        "spot_one_level_size_btc": {
+          "max": 0.1199,
+          "p01": 0.0001,
+          "p50": 0.0033,
+          "p99": 0.10320199999999997
+        }
+      },
+      {
+        "classification": "insufficient coverage",
+        "expiry_ms": 1786521600000,
+        "future": "future:BTC_USDC-12AUG26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": null,
+        "max_future_age_to_bucket_close_ms": null,
+        "max_same_bucket_receive_skew_ms": null,
+        "max_spot_age_to_bucket_close_ms": null,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 0,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 0,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 0,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 0,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 0,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 0,
+        "spot_one_level_size_btc": null
+      },
+      {
+        "classification": "insufficient coverage",
+        "expiry_ms": 1786608000000,
+        "future": "future:BTC_USDC-13AUG26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": null,
+        "max_future_age_to_bucket_close_ms": null,
+        "max_same_bucket_receive_skew_ms": null,
+        "max_spot_age_to_bucket_close_ms": null,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 0,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 0,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 0,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 0,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 0,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 0,
+        "spot_one_level_size_btc": null
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "expiry_ms": 1786694400000,
+        "future": "future:BTC_USDC-14AUG26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": {
+          "max": 1.2373,
+          "p01": 0.0011,
+          "p50": 0.0185,
+          "p99": 0.8125999999999992
+        },
+        "max_future_age_to_bucket_close_ms": 9833,
+        "max_same_bucket_receive_skew_ms": 6326,
+        "max_spot_age_to_bucket_close_ms": 9833,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 16941,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 16941,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 16941,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 16941,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 16941,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 16941,
+        "spot_one_level_size_btc": {
+          "max": 1.0821,
+          "p01": 0.0001,
+          "p50": 0.0023,
+          "p99": 0.0799
+        }
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "expiry_ms": 1787299200000,
+        "future": "future:BTC_USDC-21AUG26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": {
+          "max": 1.2346,
+          "p01": 0.001,
+          "p50": 0.0185,
+          "p99": 0.4047
+        },
+        "max_future_age_to_bucket_close_ms": 9832,
+        "max_same_bucket_receive_skew_ms": 6325,
+        "max_spot_age_to_bucket_close_ms": 9823,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 14256,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 14256,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 14256,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 14256,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 14256,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 14256,
+        "spot_one_level_size_btc": {
+          "max": 5.5501,
+          "p01": 0.0001,
+          "p50": 0.0022,
+          "p99": 0.0799
+        }
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "expiry_ms": 1798185600000,
+        "future": "future:BTC_USDC-25DEC26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": {
+          "max": 0.7682,
+          "p01": 0.0129,
+          "p50": 0.0221,
+          "p99": 0.3985
+        },
+        "max_future_age_to_bucket_close_ms": 9832,
+        "max_same_bucket_receive_skew_ms": 6322,
+        "max_spot_age_to_bucket_close_ms": 9823,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 10100,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 10100,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 10100,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 10100,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 10100,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 10100,
+        "spot_one_level_size_btc": {
+          "max": 5.5501,
+          "p01": 0.0001,
+          "p50": 0.0023,
+          "p99": 0.0799
+        }
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "expiry_ms": 1790323200000,
+        "future": "future:BTC_USDC-25SEP26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": {
+          "max": 1.3358,
+          "p01": 0.0003,
+          "p50": 0.0185,
+          "p99": 0.4203
+        },
+        "max_future_age_to_bucket_close_ms": 9830,
+        "max_same_bucket_receive_skew_ms": 6331,
+        "max_spot_age_to_bucket_close_ms": 9823,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 21100,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 21100,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 21100,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 21100,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 21100,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 21100,
+        "spot_one_level_size_btc": {
+          "max": 5.5501,
+          "p01": 0.0001,
+          "p50": 0.0022,
+          "p99": 0.0799
+        }
+      },
+      {
+        "classification": "contract-unit-unverified",
+        "expiry_ms": 1787904000000,
+        "future": "future:BTC_USDC-28AUG26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": {
+          "max": 1.3358,
+          "p01": 0.0003,
+          "p50": 0.0186,
+          "p99": 0.4206
+        },
+        "max_future_age_to_bucket_close_ms": 9831,
+        "max_same_bucket_receive_skew_ms": 6313,
+        "max_spot_age_to_bucket_close_ms": 9823,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 17109,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 17109,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 17109,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 17109,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 17109,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 17109,
+        "spot_one_level_size_btc": {
+          "max": 5.5501,
+          "p01": 0.0001,
+          "p50": 0.0022,
+          "p99": 0.0799
+        }
+      },
+      {
+        "classification": "expired/delivered",
+        "expiry_ms": 1786089600000,
+        "future": "future:BTC_USDC-7AUG26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": {
+          "max": 0.6807,
+          "p01": 0.0005,
+          "p50": 0.0187,
+          "p99": 0.4258
+        },
+        "max_future_age_to_bucket_close_ms": 9713,
+        "max_same_bucket_receive_skew_ms": 6040,
+        "max_spot_age_to_bucket_close_ms": 9711,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 6123,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 6123,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 6123,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 6123,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 6123,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 6123,
+        "spot_one_level_size_btc": {
+          "max": 0.1106,
+          "p01": 0.0001,
+          "p50": 0.0024,
+          "p99": 0.06947799999999998
+        }
+      },
+      {
+        "classification": "expired/delivered",
+        "expiry_ms": 1786176000000,
+        "future": "future:BTC_USDC-8AUG26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": {
+          "max": 0.4056,
+          "p01": 0.0004,
+          "p50": 0.4038,
+          "p99": 0.4054
+        },
+        "max_future_age_to_bucket_close_ms": 9601,
+        "max_same_bucket_receive_skew_ms": 6043,
+        "max_spot_age_to_bucket_close_ms": 9601,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 3375,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 3375,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 3375,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 3375,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 3375,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 3375,
+        "spot_one_level_size_btc": {
+          "max": 0.1106,
+          "p01": 0.0001,
+          "p50": 0.0025,
+          "p99": 0.0694
+        }
+      },
+      {
+        "classification": "expired/delivered",
+        "expiry_ms": 1786262400000,
+        "future": "future:BTC_USDC-9AUG26",
+        "future_contract_unit_status": {
+          "availability": "unavailable",
+          "reason": "Future displayed amount units and contract multiplier are not persisted; no BTC or USDC executable hedge capacity is reported."
+        },
+        "future_one_level_displayed_size_raw": {
+          "max": 0.4055,
+          "p01": 0.0004,
+          "p50": 0.4037,
+          "p99": 0.4053
+        },
+        "max_future_age_to_bucket_close_ms": 9601,
+        "max_same_bucket_receive_skew_ms": 6046,
+        "max_spot_age_to_bucket_close_ms": 9601,
+        "notional_diagnostics": [
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 1000.0,
+            "same_bucket_pre_expiry_observations": 3584,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 10000.0,
+            "same_bucket_pre_expiry_observations": 3584,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 25000.0,
+            "same_bucket_pre_expiry_observations": 3584,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 50000.0,
+            "same_bucket_pre_expiry_observations": 3584,
+            "spot_buy_one_level_vwap": null
+          },
+          {
+            "availability": "unavailable",
+            "full_fill_rate": null,
+            "fully_executable_observations": null,
+            "future_sell_one_level_vwap": null,
+            "locked_entry_basis_bps_on_full_fills": null,
+            "reason": "Future displayed amount units and contract multiplier are not persisted; raw future size cannot be compared with BTC spot quantity or converted to USDC.",
+            "requested_notional_usdc": 100000.0,
+            "same_bucket_pre_expiry_observations": 3584,
+            "spot_buy_one_level_vwap": null
+          }
+        ],
+        "same_bucket_pre_expiry_valid_top_levels": 3584,
+        "spot_one_level_size_btc": {
+          "max": 0.1106,
+          "p01": 0.0001,
+          "p50": 0.0024,
+          "p99": 0.068917
+        }
+      }
+    ]
+  },
+  "summary": {
+    "classification_counts": {
+      "contract-unit-unverified": 6,
+      "cross-quote/spec-required": 13,
+      "deployable USDC dated pair": 1,
+      "expired/delivered": 8,
+      "insufficient coverage": 2,
+      "perpetual funding-required": 2
+    },
+    "deployable_dated_usdc_pairs": 0,
+    "raw_displayed_depth_reports": 12
+  }
+}

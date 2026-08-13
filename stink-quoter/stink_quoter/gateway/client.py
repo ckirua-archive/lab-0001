@@ -176,13 +176,48 @@ class _RemoteRateLimit:
 
 
 class GatewaySpotPrivate:
-    """Drop-in for KrakenRestClient methods used by LiveBroker / runner."""
+    """Drop-in for KrakenRestClient methods used by LiveBroker / runner.
+
+    When the C++ gateway spot private WS is healthy, ``balance`` / ``open_orders``
+    / ``fills_since`` are served from the gateway cache (WS-first). Kill-switch:
+    ``STINK_SPOT_PRIVATE_WS=0`` on the gateway process.
+    """
 
     def __init__(self, client: GatewayClient) -> None:
         self._gw = client
         self.rate_limit: RateLimitState | _RemoteRateLimit = _RemoteRateLimit(
             client, "spot.rate_limit"
         )
+        self._ws_status_cache: dict[str, Any] = {}
+        self._ws_status_ts = 0.0
+
+    def private_ws_status(self) -> dict[str, Any]:
+        """C++ gateway: ``spot.private_ws.status`` (Python gateway may return not_started)."""
+        now = time.time()
+        if now - self._ws_status_ts < 1.0 and self._ws_status_cache:
+            return dict(self._ws_status_cache)
+        try:
+            self._ws_status_cache = dict(
+                self._gw.call("spot.private_ws.status") or {}
+            )
+            self._ws_status_ts = now
+        except RpcError as e:
+            # Older Python gateway: method missing — treat as unavailable.
+            if e.code == -32601:
+                self._ws_status_cache = {
+                    "enabled": False,
+                    "connected": False,
+                    "healthy": False,
+                    "reason": "method_unavailable",
+                }
+                self._ws_status_ts = now
+            else:
+                raise
+        return dict(self._ws_status_cache)
+
+    def private_ws_healthy(self) -> bool:
+        st = self.private_ws_status()
+        return bool(st.get("healthy"))
 
     def balance(self) -> dict[str, float]:
         raw = self._gw.call("spot.balance") or {}
@@ -190,6 +225,10 @@ class GatewaySpotPrivate:
 
     def open_orders(self) -> dict[str, dict[str, Any]]:
         return dict(self._gw.call("spot.open_orders") or {})
+
+    def fills_since(self, cursor: int | None = None) -> dict[str, Any]:
+        """Drain spot private WS fill ring (C++ gateway). REST-unavailable otherwise."""
+        return dict(self._gw.call("spot.fills_since", {"cursor": cursor}) or {})
 
     def query_orders(self, txids: list[str]) -> dict[str, dict[str, Any]]:
         return dict(self._gw.call("spot.query_orders", {"txids": list(txids)}) or {})

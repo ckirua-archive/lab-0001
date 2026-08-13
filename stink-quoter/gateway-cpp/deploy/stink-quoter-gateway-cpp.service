@@ -1,0 +1,26 @@
+[Unit]
+Description=Stink-quoter C++26 exchange gateway (shadow / cutover)
+After=network-online.target
+Wants=network-online.target
+# Do not start alongside the Python gateway on the same socket.
+Conflicts=stink-quoter-gateway.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/stink-quoter
+EnvironmentFile=-/home/dev/.env
+Environment=STINK_GATEWAY_URL=unix:///run/user/1000/stink-quoter-gateway.sock
+Environment=STINK_GATEWAY_OWN_DEADMAN=1
+Environment=STINK_FUTURES_PRIVATE_WS=1
+Environment=STINK_SPOT_PRIVATE_WS=1
+Environment=STINK_GATEWAY_METRICS=1
+ExecStart=/home/dev/dev/lab/stink-quoter/gateway-cpp/build/stink-gateway \
+  --url unix:///run/user/1000/stink-quoter-gateway.sock \
+  --log-file /home/dev/dev/lab/stink-quoter/logs/stink-gateway-cpp.log
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=45
+
+[Install]
+WantedBy=default.target

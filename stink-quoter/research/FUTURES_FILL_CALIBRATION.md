@@ -2,17 +2,17 @@
 
 **Scope:** fit `FillProfile.calibrated` from live trades; rescore current live config on train/holdout. Live deploy untouched.
 
-**Generated:** unix 1786323232 (71.4s)
+**Generated:** unix 1786440607 (0.0s)
 
 ## Live sample
 
 - Source: `logs/futures_trades.jsonl`
-- N trades: **6** (maker entry=4, taker entry=2)
-- Empiric maker share: 66.7%
+- N trades: **13** (maker entry=7, taker entry=5)
+- Empiric maker share: 58.3%
 - Median entry fee: 2.00 bps
-- time_to_fill samples: 0 (field not yet in ledger — arm_ts telemetry pending)
+- time_to_fill samples: 6 (median 2.1s)
 
-**Fit note:** N=6 < 30: conservative priors (maker_touch_p=0.7, taker_cross_p=1.0); do not claim precision
+**Fit note:** N=13 < 30: conservative priors (maker_touch_p=0.7, taker_cross_p=1.0); do not claim precision
 
 ## Calibrated params
 
@@ -56,6 +56,9 @@ Sim default `FILL_PROFILES["calibrated"]` matches these priors when N is small.
 - Until N≥30 and arm_ts/time_to_fill telemetry accumulates, treat calibrated as a **prior + sensitivity** band, not a precise live forecast.
 - Gate profile is now `calibrated` when registered in sim (gate_fill_profile → `calibrated`).
 
-## Churn follow-up (Phase 3)
+## Live N refresh
 
-See [`FUTURES_CHURN_SWEEP.md`](FUTURES_CHURN_SWEEP.md): `min_rest_bars` ∈ {0,3,5} and `depth_improve_bps` under calibrated on live10 (+ trim6). **No cell beat this holdout baseline** ($37.80 net / $-2.14 maxDD); resting-arm paths were worse. Live churn flags not applied.
+- N trades now **13** (was 6 in first prior fit).
+- Empiric maker share **58.3%** vs calibrated prior maker_touch_p=**0.7**.
+- Still N < 30 → **do not promote empiric**; params unchanged; holdout Δ vs old calibrated = **0**.
+- Arm/ttf telemetry present on recent closes (n_ttf=6, median 2.1s).

@@ -2,6 +2,10 @@
 Description=Stink-quoter shared exchange gateway (spot+futures Kraken I/O)
 After=network-online.target
 Wants=network-online.target
+# C++ cutover: apply deploy/stink-quoter-gateway-cpp.drop-in.conf under
+# ~/.config/systemd/user/stink-quoter-gateway.service.d/  OR enable
+# deploy/stink-quoter-gateway-cpp.service (Conflicts with this unit).
+# Rollback: remove the drop-in / stop cpp unit and restart this Python unit.
 
 [Service]
 Type=simple

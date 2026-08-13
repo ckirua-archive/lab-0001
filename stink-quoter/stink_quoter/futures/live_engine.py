@@ -1,7 +1,10 @@
 """Live PF_ stink engine: long / short / both (max 1 global).
 
 Flow/LVN uses the same spot-trade proxy as research (documented). Exits:
-trail +8/−4 bps else 15m (long via exit_logic; short via exit_short).
+trail +8/−4 bps else 30m (long via exit_logic; short via exit_short).
+
+Entry pack (2026-08-13 live): sell_flow_arm off, profile_min_depth=0.012,
+profile_max_depth=0.03. Optional fee-hurdle cleaner via entry_size_mult.
 """
 
 from __future__ import annotations
@@ -9,7 +12,8 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from types import SimpleNamespace
+from typing import Any, Callable, Literal
 
 import numpy as np
 
@@ -39,7 +43,7 @@ from stink_quoter.strategy.stink import StinkParams
 from .exit_short import evaluate_short_exit, init_short_exit_book
 from .profile_short import compute_short_profile_limits
 from .rest import FutInstrumentMeta, round_fut_price, round_fut_size
-from .sim import _compute_short_features, short_armed
+from .sim import _compute_short_features, completed_arm_context_features, short_armed
 
 log = logging.getLogger("stink_quoter.futures.live_engine")
 
@@ -58,6 +62,21 @@ DEFAULT_LIVE_PF: tuple[str, ...] = (
     "PF_SUIUSD",
     "PF_HYPEUSD",
 )
+
+
+@dataclass(slots=True)
+class FuturesExecPolicy:
+    """Paper/live-capable execution knobs (defaults preserve current live).
+
+    Wired into ``FuturesLiveEngine.decide`` / close hooks. All zeros = no-op
+    (live deploy unchanged). Research defaults for paper soak live in sim;
+    promote only after dual-clear gate.
+    """
+
+    rearm_cooldown_s_after_trail: float = 0.0
+    min_rearm_gap_s: float = 0.0
+    arm_cancel_mid_walk_bps: float = 0.0
+    arm_cancel_adverse_bps: float = 0.0
 
 
 @dataclass(slots=True)
@@ -175,6 +194,9 @@ class FutEngineState:
     day_key: str = ""
     n_cycles: int = 0
     last_decisions: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Per-pair exit clocks for exec policy (unix seconds).
+    last_exit_ts: dict[str, float] = field(default_factory=dict)
+    last_trail_exit_ts: dict[str, float] = field(default_factory=dict)
 
     @property
     def open_positions(self) -> list[FutLivePosition]:
@@ -203,6 +225,12 @@ def futures_live_params(*, equity_usd: float = 100.0) -> StinkParams:
         max_positions=1,
         # Drop BTC-ish base qty cap; PF sizes are coin units across majors.
         max_base_qty=None,
+        # Live promote 2026-08-10: exit timeout 15m → 30m (trail +8/−4 unchanged).
+        exit_horizon_m=30,
+        # Live promote 2026-08-13: entry pack (flow_off + min_depth=0.012).
+        sell_flow_arm=False,
+        profile_min_depth=0.012,
+        profile_max_depth=0.03,
     )
 
 
@@ -215,6 +243,8 @@ class FuturesLiveEngine:
         mode: SideMode = "both",
         meta: dict[str, FutInstrumentMeta] | None = None,
         btc_ref: str = "PF_XBTUSD",
+        exec_policy: FuturesExecPolicy | None = None,
+        entry_size_mult: Callable[[dict[str, Any]], float] | None = None,
     ) -> None:
         params.validate()
         self.params = params
@@ -222,11 +252,67 @@ class FuturesLiveEngine:
         self.mode = mode
         self.meta = meta or {}
         self.btc_ref = btc_ref if btc_ref in pairs else pairs[0]
+        self.exec_policy = exec_policy or FuturesExecPolicy()
+        self.entry_size_mult = entry_size_mult
         self.markets: dict[str, RollingMarket] = {p: RollingMarket(pair=p) for p in pairs}
         self.state = FutEngineState(params=params, mode=mode)
         self._long_cache: dict[str, float] = {}
         self._short_cache: dict[str, float] = {}
         self._cache_ts: dict[str, int] = {}
+        self._hurdle_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def _entry_multiplier(self, **context: Any) -> float:
+        """Apply the same causal entry callback accepted by the simulator.
+
+        Pass through the full ``completed_arm_context_features`` dict (flow /
+        us_hour / dd / rv_ratio / …). Stripping to a subset silently defaults
+        fee-hurdle features and diverges from shadow / research scores.
+        """
+        if self.entry_size_mult is None:
+            return 1.0
+        try:
+            mult = float(self.entry_size_mult(dict(context)))
+        except Exception:
+            log.exception(
+                "entry size filter failed pair=%s side=%s",
+                context.get("pair"),
+                context.get("side"),
+            )
+            return 0.0
+        if not np.isfinite(mult) or mult < 0.0:
+            return 0.0
+        return mult
+
+    def pair_rearm_blocked(self, pair: str, *, now: float) -> bool:
+        """True if cooldown / don't-chase blocks a new arm on ``pair``."""
+        pol = self.exec_policy
+        gap = float(pol.min_rearm_gap_s)
+        if gap > 0.0:
+            t0 = self.state.last_exit_ts.get(pair)
+            if t0 is not None and (float(now) - float(t0)) < gap:
+                return True
+        cool = float(pol.rearm_cooldown_s_after_trail)
+        if cool > 0.0:
+            t0 = self.state.last_trail_exit_ts.get(pair)
+            if t0 is not None and (float(now) - float(t0)) < cool:
+                return True
+        return False
+
+    def mid_walk_cancel_resting(
+        self,
+        *,
+        side: str,
+        mid_at_arm: float,
+        mid_now: float,
+    ) -> bool:
+        """True if resting entry should cancel (mid walked into quote)."""
+        thr = float(self.exec_policy.arm_cancel_mid_walk_bps)
+        if thr <= 0.0 or not (np.isfinite(mid_at_arm) and mid_at_arm > 0 and np.isfinite(mid_now)):
+            return False
+        from .sim import mid_walk_into_quote_bps
+
+        side_l = "long" if side in ("long", "buy") else "short"
+        return mid_walk_into_quote_bps(side_l, float(mid_at_arm), float(mid_now)) >= thr
 
     def market(self, pair: str) -> RollingMarket:
         return self.markets[pair]
@@ -358,6 +444,9 @@ class FuturesLiveEngine:
             self.state.day_key = day
             self.state.day_pnl = 0.0
         self.state.day_pnl += float(pnl)
+        self.state.last_exit_ts[pos.pair] = float(now)
+        if "trail" in str(reason).lower():
+            self.state.last_trail_exit_ts[pos.pair] = float(now)
         entry_ttf = _time_to_fill_s(pos.arm_ts, pos.fill_ts)
         exit_ttf = _time_to_fill_s(pos.exit_arm_ts, now)
         log.info(
@@ -528,6 +617,7 @@ class FuturesLiveEngine:
 
         desired: list[FutDesiredOrder] = []
         p = self.params
+        self._hurdle_by_key.clear()
         if len(self.state.open_positions) >= p.max_positions:
             return desired
 
@@ -543,6 +633,10 @@ class FuturesLiveEngine:
             ticker = tickers.get(pair)
             decision: dict[str, Any] = {"pair": pair, "armed": False, "gates": {}, "orders": []}
             if ticker is None:
+                self.state.last_decisions[pair] = decision
+                continue
+            if self.pair_rearm_blocked(pair, now=now):
+                decision["gates"]["rearm_cooldown"] = False
                 self.state.last_decisions[pair] = decision
                 continue
             arr = market.to_arrays()
@@ -565,6 +659,12 @@ class FuturesLiveEngine:
             )
             feat_long = _compute_features(bars, p)
             feat_short = _compute_short_features(bars, p)
+            cleaner_state = SimpleNamespace(
+                pair=pair,
+                bars=bars,
+                feat_long=feat_long,
+                feat_short=feat_short,
+            )
             i = n - 1
             mid = float(ticker.mid) if ticker.mid > 0 else float(bars.close[i])
             hour = int(feat_long.hours[i])
@@ -599,9 +699,21 @@ class FuturesLiveEngine:
                             n_open=n_open,
                             open_risk_usd=open_risk,
                         )
-                        size = dec.size
+                        cleaner_ctx = completed_arm_context_features(
+                            cleaner_state,
+                            side="long",
+                            j=i,
+                            depth=depth,
+                        )
+                        mult = self._entry_multiplier(**cleaner_ctx)
+                        size = dec.size * mult
                         if meta and size > 0:
                             size = round_fut_size(size, meta.size_decimals)
+                        hurdle_meta = self._hurdle_meta()
+                        self._hurdle_by_key[(pair, "buy")] = {
+                            "size_mult": mult,
+                            **hurdle_meta,
+                        }
                         if size > 0 and (p.max_notional is None or size * limit <= p.max_notional + 1e-9):
                             od = FutDesiredOrder(
                                 pair=pair,
@@ -615,8 +727,18 @@ class FuturesLiveEngine:
                                 mid=float(mid),
                             )
                             candidates.append((depth, od))
-                            decision["orders"].append({"side": "buy", "limit": limit, "size": size})
+                            decision["orders"].append(
+                                {
+                                    "side": "buy",
+                                    "limit": limit,
+                                    "size": size,
+                                    "size_mult": mult,
+                                    **hurdle_meta,
+                                }
+                            )
                             decision["armed"] = True
+                        elif mult <= 0.0:
+                            decision["fee_hurdle"] = {"size_mult": mult, **hurdle_meta}
 
             if mode in ("short_only", "both"):
                 ok_short = short_armed(i, feat_short, p, close=float(bars.close[i]))
@@ -642,9 +764,21 @@ class FuturesLiveEngine:
                             n_open=n_open,
                             open_risk_usd=open_risk,
                         )
-                        size = dec.size
+                        cleaner_ctx = completed_arm_context_features(
+                            cleaner_state,
+                            side="short",
+                            j=i,
+                            depth=depth,
+                        )
+                        mult = self._entry_multiplier(**cleaner_ctx)
+                        size = dec.size * mult
                         if meta and size > 0:
                             size = round_fut_size(size, meta.size_decimals)
+                        hurdle_meta = self._hurdle_meta()
+                        self._hurdle_by_key[(pair, "sell")] = {
+                            "size_mult": mult,
+                            **hurdle_meta,
+                        }
                         if size > 0 and (p.max_notional is None or size * limit <= p.max_notional + 1e-9):
                             od = FutDesiredOrder(
                                 pair=pair,
@@ -658,8 +792,18 @@ class FuturesLiveEngine:
                                 mid=float(mid),
                             )
                             candidates.append((depth, od))
-                            decision["orders"].append({"side": "sell", "limit": limit, "size": size})
+                            decision["orders"].append(
+                                {
+                                    "side": "sell",
+                                    "limit": limit,
+                                    "size": size,
+                                    "size_mult": mult,
+                                    **hurdle_meta,
+                                }
+                            )
                             decision["armed"] = True
+                        elif mult <= 0.0:
+                            decision["fee_hurdle"] = {"size_mult": mult, **hurdle_meta}
 
             self.state.last_decisions[pair] = decision
 
@@ -668,21 +812,53 @@ class FuturesLiveEngine:
         if candidates:
             desired.append(candidates[0][1])
             od = candidates[0][1]
-            log.info(
-                "ARM side=%s pair=%s limit=%.6g size=%.8g depth=%.4f",
-                od.side,
-                od.pair,
-                od.limit,
-                od.size,
-                od.depth,
-            )
+            hm = self._hurdle_by_key.get((od.pair, od.side), {})
+            if hm.get("fee_action") is not None:
+                log.info(
+                    "ARM side=%s pair=%s limit=%.6g size=%.8g depth=%.4f "
+                    "fee_score=%s fee_action=%s size_mult=%s reason=%s",
+                    od.side,
+                    od.pair,
+                    od.limit,
+                    od.size,
+                    od.depth,
+                    hm.get("fee_score"),
+                    hm.get("fee_action"),
+                    hm.get("fee_size_mult", hm.get("size_mult")),
+                    hm.get("fee_reason"),
+                )
+            else:
+                log.info(
+                    "ARM side=%s pair=%s limit=%.6g size=%.8g depth=%.4f",
+                    od.side,
+                    od.pair,
+                    od.limit,
+                    od.size,
+                    od.depth,
+                )
         return desired
+
+    def _hurdle_meta(self) -> dict[str, Any]:
+        gate = self.entry_size_mult
+        last = getattr(gate, "last", None) if gate is not None else None
+        if last is None:
+            return {}
+        score = getattr(last, "predicted_edge_bps", None)
+        return {
+            "fee_score": (
+                f"{float(score):.3f}" if score is not None and np.isfinite(float(score)) else None
+            ),
+            "fee_action": getattr(last, "action", None),
+            "fee_size_mult": getattr(last, "size_mult", None),
+            "fee_reason": getattr(last, "reason", None),
+        }
 
 
 __all__ = [
     "DEFAULT_LIVE_PF",
     "FutDesiredOrder",
     "FutLivePosition",
+    "FuturesExecPolicy",
     "FuturesLiveEngine",
     "approx_roundtrip_fees",
     "futures_live_params",

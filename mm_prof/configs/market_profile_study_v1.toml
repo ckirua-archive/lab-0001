@@ -1,0 +1,102 @@
+schema_version = "market_profile_study.v1"
+contract_version = "profile_contracts.v1"
+study_id = "market_profile_btcusdt_um_v1"
+status_ceiling = "frozen_pending_holdout"
+
+[universe]
+venue = "binance"
+market = "um_futures"
+symbol = "BTCUSDT"
+timezone = "UTC"
+
+[economics]
+primary_execution = "taker"
+primary_round_trip_cost_bps = 8.0
+
+[temporal_contract]
+ordering = "source_ts <= known_ts <= event_ts < label_start_ts"
+reject_feature_known_after_event = true
+reject_label_start_at_or_before_event = true
+
+[selection]
+max_global_holdout_candidates = 3
+separate_tracks = ["scalp", "swing"]
+
+[development_data]
+observed_start = "2026-07-11T00:00:00Z"
+observed_end_exclusive = "2026-08-10T00:00:00Z"
+classification = "observed_contaminated_for_broad_study"
+
+[future_holdout]
+earliest_start = "2026-08-10T00:00:00Z"
+minimum_calendar_days = 30
+maximum_calendar_days = 45
+one_shot = true
+allow_retuning = false
+
+[walk_forward]
+method = "purged_walk_forward"
+preliminary_embargo_hours = 24
+fit_transforms_on_train_only = true
+
+[profile_snapshots]
+schema_version = "profile_snapshots.v1"
+value_area_fraction = 0.70
+initial_balance_minutes = [30, 60]
+
+[profile_zones]
+tick_size = 0.1
+naked_poc_band_ticks = 1
+value_area_minimum_separation_ticks = 1
+tpo_tail_maximum_count = 1
+tail_minimum_levels = 2
+volume_tail_maximum_level_fraction = 0.02
+trade_gap_minimum_missing_ticks = 1
+
+[profile_events]
+schema_version = "market_profile.events.v1"
+acceptance_confirmation_trades = 3
+acceptance_minimum_ticks_beyond = 1
+rejection_confirmation_ticks = 2
+cooldown_minutes = 30
+
+[profile_labels]
+schema_version = "market_profile.event_labels.v1"
+target_fractions = [0.80, 0.90, 0.95]
+primary_target_fraction = 0.90
+round_trip_cost_bps = 8.0
+same_timestamp_tie_policy = "adverse"
+ambiguous_ohlc_policy = "adverse_marked"
+scalp_horizon_minutes = 240
+swing_horizon_minutes = 7200
+
+[[profile_snapshots.cadences]]
+track = "scalp"
+minutes = 5
+include_session_close = true
+
+[[profile_snapshots.cadences]]
+track = "swing"
+minutes = 15
+include_session_close = true
+
+[tracks.scalp]
+maximum_label_horizon_hours = 4
+minimum_purge_hours = 4
+embargo_hours = 24
+dataset_namespace = "profile_scalp_v1"
+
+[tracks.swing]
+maximum_label_horizon_days = 5
+minimum_purge_days = 5
+embargo_hours = 24
+dataset_namespace = "profile_swing_v1"
+
+[kill_criteria]
+primary_net_mean_must_be_positive = true
+primary_bootstrap_interval_must_exclude_zero = true
+reject_unexplained_temporal_violation = true
+reject_single_fold_or_regime_concentration = true
+reject_unfrozen_holdout_candidate = true
+reject_candidate_count_above_budget = true
+

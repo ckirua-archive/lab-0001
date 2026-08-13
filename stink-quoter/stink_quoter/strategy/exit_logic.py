@@ -5,7 +5,11 @@ Modes (``StinkParams.exit_mode``)
 - ``timeout`` — close at horizon (legacy).
 - ``hvn_tp`` / ``soft_hvn`` — take-profit at nearest HVN above fill; else timeout.
 - ``reclaim_mid`` — TP at ``fill + reclaim_frac * (ref_high - fill)``; else timeout.
+- ``fixed_tp`` — take at ``book.tp_px`` (research VA mid / VWAP / POC); else timeout.
+- ``trail_from_tp`` — arm trail once price reaches ``book.tp_px``, then trail; else timeout.
 - ``trail`` — after +activate bps, trail by ``exit_trail_bps``; else timeout.
+  Optional: ``exit_scale_on_activate`` / ``exit_partial_tp_bps`` scale-out;
+  ``early_flatten`` kwarg for unarmed flatten.
 - ``scale_hvn`` — close ``exit_scale_frac`` at HVN, remainder at timeout.
 
 Hard ``stop_loss`` / fixed fraction ``take_profit`` still apply when set.
@@ -24,6 +28,8 @@ EXIT_MODES = (
     "timeout",
     "hvn_tp",
     "reclaim_mid",
+    "fixed_tp",
+    "trail_from_tp",
     "trail",
     "scale_hvn",
     "soft_hvn",
@@ -70,6 +76,7 @@ def init_exit_book(
     fill_px: float,
     ref_high: float,
     hvn_levels_row: np.ndarray | None = None,
+    tp_px: float | None = None,
 ) -> ExitBook:
     """Build exit targets at fill time."""
     mode = normalize_exit_mode(p)
@@ -77,7 +84,9 @@ def init_exit_book(
         peak_px=float(fill_px),
         ref_high_at_fill=float(ref_high) if np.isfinite(ref_high) else float("nan"),
     )
-    if mode in ("hvn_tp", "soft_hvn", "scale_hvn"):
+    if tp_px is not None and np.isfinite(tp_px):
+        book.tp_px = float(tp_px)
+    elif mode in ("hvn_tp", "soft_hvn", "scale_hvn"):
         book.tp_px = tp_from_hvn_levels(
             hvn_levels_row if hvn_levels_row is not None else np.empty(0),
             fill_px,
@@ -102,11 +111,13 @@ def evaluate_exit_with_fill(
     close: float,
     timed_out: bool,
     last: float | None = None,
+    early_flatten: bool = False,
 ) -> list[ExitSlice]:
     """Return zero or more exit slices; mutates ``book`` trail/scale state.
 
     Bar path: pass OHLC. Live path: pass ``last`` (high/low/close can equal last).
     Priority: hard SL → fixed fraction TP (timeout mode) → structured → timeout.
+    ``early_flatten`` (trail only): force flat at close if trail never armed.
     """
     mode = normalize_exit_mode(p)
     px_hi = float(high)
@@ -138,13 +149,35 @@ def evaluate_exit_with_fill(
         if px_hi >= tp_fixed:
             return [ExitSlice(reason="tp", px=tp_fixed, size_frac=1.0)]
 
-    if mode in ("hvn_tp", "soft_hvn", "reclaim_mid"):
+    if mode in ("hvn_tp", "soft_hvn", "reclaim_mid", "fixed_tp"):
         if np.isfinite(book.tp_px) and np.isfinite(px_hi) and px_hi >= book.tp_px:
-            reason = "tp_reclaim" if mode == "reclaim_mid" else "tp_hvn"
+            if mode == "reclaim_mid":
+                reason = "tp_reclaim"
+            elif mode == "fixed_tp":
+                reason = "tp_mid"
+            else:
+                reason = "tp_hvn"
             return [ExitSlice(reason=reason, px=float(book.tp_px), size_frac=1.0)]
         if timed_out:
             return [ExitSlice(reason="timeout", px=px_cl, size_frac=1.0)]
         return []
+
+    if mode == "trail_from_tp":
+        out_m: list[ExitSlice] = []
+        if not book.trail_armed and np.isfinite(book.tp_px) and np.isfinite(px_hi):
+            if px_hi >= float(book.tp_px):
+                book.trail_armed = True
+                book.peak_px = max(float(book.peak_px), float(book.tp_px), px_hi)
+        if book.trail_armed:
+            trail = float(book.peak_px) * (1.0 - float(p.exit_trail_bps) * 1e-4)
+            book.trail_stop = trail
+            if np.isfinite(px_lo) and px_lo <= trail:
+                out_m.append(ExitSlice(reason="trail", px=float(trail), size_frac=1.0))
+                return out_m
+        if timed_out:
+            out_m.append(ExitSlice(reason="timeout", px=px_cl, size_frac=1.0))
+            return out_m
+        return out_m
 
     if mode == "scale_hvn":
         out: list[ExitSlice] = []
@@ -167,17 +200,52 @@ def evaluate_exit_with_fill(
         return out
 
     if mode == "trail":
+        out_t: list[ExitSlice] = []
         act = float(fill_px) * (1.0 + float(p.exit_trail_activate_bps) * 1e-4)
+        # Fixed partial TP (before / independent of trail arm).
+        partial_bps = p.exit_partial_tp_bps
+        if (
+            not book.scaled_out
+            and partial_bps is not None
+            and float(partial_bps) > 0
+            and np.isfinite(px_hi)
+        ):
+            tp_px = float(fill_px) * (1.0 + float(partial_bps) * 1e-4)
+            if px_hi >= tp_px:
+                frac = float(p.exit_scale_frac)
+                book.scaled_out = True
+                if frac >= 1.0 - 1e-12:
+                    return [ExitSlice(reason="tp_partial", px=tp_px, size_frac=1.0)]
+                out_t.append(ExitSlice(reason="tp_partial", px=tp_px, size_frac=frac))
+        just_armed = False
         if not book.trail_armed and book.peak_px >= act:
             book.trail_armed = True
+            just_armed = True
+        if (
+            just_armed
+            and bool(p.exit_scale_on_activate)
+            and not book.scaled_out
+        ):
+            frac = float(p.exit_scale_frac)
+            book.scaled_out = True
+            if frac >= 1.0 - 1e-12:
+                return [ExitSlice(reason="scale_activate", px=float(act), size_frac=1.0)]
+            out_t.append(
+                ExitSlice(reason="scale_activate", px=float(act), size_frac=frac)
+            )
         if book.trail_armed:
             trail = float(book.peak_px) * (1.0 - float(p.exit_trail_bps) * 1e-4)
             book.trail_stop = trail
             if np.isfinite(px_lo) and px_lo <= trail:
-                return [ExitSlice(reason="trail", px=float(trail), size_frac=1.0)]
+                out_t.append(ExitSlice(reason="trail", px=float(trail), size_frac=1.0))
+                return out_t
+        if early_flatten and not book.trail_armed:
+            out_t.append(ExitSlice(reason="early_flatten", px=px_cl, size_frac=1.0))
+            return out_t
         if timed_out:
-            return [ExitSlice(reason="timeout", px=px_cl, size_frac=1.0)]
-        return []
+            out_t.append(ExitSlice(reason="timeout", px=px_cl, size_frac=1.0))
+            return out_t
+        return out_t
 
     if timed_out:
         return [ExitSlice(reason="timeout", px=px_cl, size_frac=1.0)]

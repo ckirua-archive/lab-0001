@@ -1,0 +1,21 @@
+{
+  "n_trades": 2017229,
+  "methods": {
+    "exchange_flag": "is_buyer_maker \u2192 buy when False (Vision default)",
+    "tick_rule": "uptick=buy, downtick=sell, zero-tick inherits prior",
+    "quote_rule": "above mid=buy, below mid=sell (requires bid/ask)"
+  },
+  "flag_vs_tick": {
+    "n_comparable": 2017228.0,
+    "agree": 0.7296656600047193,
+    "disagree": 0.27033433999528067
+  },
+  "min_agree_to_trust_flag": 0.85,
+  "quote_rule_available": false,
+  "flag_vs_quote": null,
+  "tick_vs_quote": null,
+  "quote_rule_note": "Vision aggTrades have no bid/ask; quote rule skipped. bookDepth is relative-% bands, not top-of-book quotes.",
+  "trust_exchange_flag_for_production": false,
+  "production_classification_source": "tick_rule_recommended",
+  "recommendation": "Exchange flag agreement with tick rule is 0.7297 < 0.85; prefer tick_rule for research sensitivity checks; do not blindly trust the flag."
+}

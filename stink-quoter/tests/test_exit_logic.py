@@ -71,6 +71,66 @@ def test_scale_hvn_then_timeout():
     assert slices[1].reason == "timeout" and slices[1].size_frac == 1.0
 
 
+def test_trail_scale_on_activate():
+    p = StinkParams(
+        exit_mode="trail",
+        exit_horizon_m=30,
+        exit_trail_activate_bps=8.0,
+        exit_trail_bps=4.0,
+        exit_scale_on_activate=True,
+        exit_scale_frac=0.5,
+    )
+    book = init_exit_book(p, fill_px=100.0, ref_high=103.0)
+    # Peak to activate (+8bps=100.08); keep low above trail stop (~peak*0.9996).
+    slices = evaluate_exit_with_fill(
+        p, book, fill_px=100.0, high=100.10, low=100.09, close=100.095, timed_out=False
+    )
+    assert book.trail_armed and book.scaled_out
+    assert len(slices) == 1
+    assert slices[0].reason == "scale_activate"
+    assert abs(slices[0].size_frac - 0.5) < 1e-12
+
+
+def test_trail_early_flatten_unarmed():
+    p = StinkParams(
+        exit_mode="trail",
+        exit_horizon_m=30,
+        exit_trail_activate_bps=8.0,
+        exit_trail_bps=4.0,
+    )
+    book = init_exit_book(p, fill_px=100.0, ref_high=103.0)
+    slices = evaluate_exit_with_fill(
+        p,
+        book,
+        fill_px=100.0,
+        high=100.02,
+        low=99.98,
+        close=100.0,
+        timed_out=False,
+        early_flatten=True,
+    )
+    assert len(slices) == 1 and slices[0].reason == "early_flatten"
+
+
+def test_trail_partial_tp_bps():
+    p = StinkParams(
+        exit_mode="trail",
+        exit_horizon_m=30,
+        exit_trail_activate_bps=20.0,
+        exit_trail_bps=4.0,
+        exit_partial_tp_bps=6.0,
+        exit_scale_frac=0.4,
+    )
+    book = init_exit_book(p, fill_px=100.0, ref_high=103.0)
+    slices = evaluate_exit_with_fill(
+        p, book, fill_px=100.0, high=100.07, low=100.01, close=100.05, timed_out=False
+    )
+    assert book.scaled_out and not book.trail_armed
+    assert len(slices) == 1
+    assert slices[0].reason == "tp_partial"
+    assert abs(slices[0].size_frac - 0.4) < 1e-12
+
+
 def test_pick_hvn_above_band():
     prices = np.array([100.0, 101.0, 102.0, 103.0, 104.0], dtype=np.float64)
     volumes = np.array([1.0, 10.0, 2.0, 10.0, 1.0], dtype=np.float64)

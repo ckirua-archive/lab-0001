@@ -16,6 +16,7 @@ Environment=STINK_FUTURES_LIVE_ORDERS=1
 Environment=STINK_FUTURES_EQUITY_USD=100
 Environment=STINK_FUTURES_MAX_DAILY_LOSS_USD=15
 Environment=STINK_FUTURES_DEADMAN_S=90
+Environment=STINK_FEE_HURDLE=1
 Environment=STINK_GATEWAY_URL=unix:///run/user/1000/stink-quoter-gateway.sock
 Environment=STINK_GATEWAY_OWN_DEADMAN=1
 ExecStart=/home/dev/.venvs/dev/bin/python -m stink_quoter.futures.live_runner \

@@ -87,6 +87,7 @@ python research/futures_research_loop.py --list
 python research/futures_research_loop.py --exp baseline_live
 python research/futures_research_loop.py --exp book_depth_rescore  # Phase 2 trim pack
 python research/futures_research_loop.py --exp depth_vol_exit_flow  # Phase 4–6 sweeps
+python research/futures_research_loop.py --exp entry_gates         # depth/flow/vol entry gates
 python research/futures_research_loop.py --seed-ledger   # header + baseline pointer only
 ```
 
