@@ -264,6 +264,9 @@ def _build_params(args: argparse.Namespace):
             profile_max_depth=params.profile_max_depth,
             max_base_qty=None,
         )
+    exit_hz = os.environ.get("STINK_EXIT_HORIZON_M", "").strip()
+    if exit_hz:
+        params = params.with_updates(exit_horizon_m=int(exit_hz))
     return params
 
 
@@ -318,10 +321,27 @@ def _cycle_wait(
         time.sleep(pad)
     remain = max(0.0, delay - max(elapsed, float(floor_s)))
     ws_ok = ws is not None and ws.is_healthy()
-    if ws_ok and remain > 0:
-        ws.wait(remain)
-    elif remain > 0:
-        time.sleep(remain)
+    if remain > 0:
+        try:
+            from stink_quoter.gateway import shm_binder
+
+            if shm_binder.notify_ring_available():
+                shm_binder.wait_cycle_notifications(
+                    remain=remain,
+                    armed=armed,
+                    holding=holding,
+                    ws=ws,
+                    ws_ok=ws_ok,
+                )
+            elif ws_ok:
+                ws.wait(remain)
+            else:
+                time.sleep(remain)
+        except Exception:
+            if ws_ok:
+                ws.wait(remain)
+            elif remain > 0:
+                time.sleep(remain)
     if ws is not None and not ws_ok:
         log.debug(
             "ws unhealthy; REST pacing poll=%.1fs status=%s",
@@ -339,7 +359,7 @@ def run_loop(args: argparse.Namespace) -> int:
         make_spot_public,
     )
     from stink_quoter.live.broker import LiveBroker
-    from stink_quoter.live.engine import MultipairEngine
+    from stink_quoter.live.engine import LiveExecPolicy, MultipairEngine
     from stink_quoter.live.exchange import resolve_tradeable_pairs
     from stink_quoter.live.kraken_rest import is_rate_limit_error
     from stink_quoter.live.quote_policy import (
@@ -426,7 +446,25 @@ def run_loop(args: argparse.Namespace) -> int:
         pair_meta[m.altname] = m
 
     btc_ref = "XBTUSDC" if "XBTUSDC" in pairs else ("XBTUSD" if "XBTUSD" in pairs else pairs[0])
-    engine = MultipairEngine(params, pairs, pair_meta=pair_meta, btc_ref_pair=btc_ref)
+    min_hold_s = _env_float("STINK_MIN_HOLD_S", 45.0)
+    exit_trail_arm_delay_s = _env_float("STINK_EXIT_TRAIL_ARM_DELAY_S", 60.0)
+    exec_policy = LiveExecPolicy(
+        min_hold_s=min_hold_s,
+        exit_trail_arm_delay_s=exit_trail_arm_delay_s,
+    )
+    engine = MultipairEngine(
+        params,
+        pairs,
+        pair_meta=pair_meta,
+        btc_ref_pair=btc_ref,
+        exec_policy=exec_policy,
+    )
+    log.info(
+        "exec_policy min_hold_s=%.0f exit_trail_arm_delay_s=%.0f exit_min_gross_bps=%s",
+        exec_policy.min_hold_s,
+        exec_policy.exit_trail_arm_delay_s,
+        params.exit_min_gross_bps,
+    )
     client = make_spot_public()
     broker: LiveBroker | None = None
     state_path = Path(
@@ -580,6 +618,10 @@ def run_loop(args: argparse.Namespace) -> int:
     cycle = 0
     last_ch_snapshot_mono = 0.0
     last_ws_log_mono = 0.0
+    last_md_shadow_log_mono = 0.0
+    md_shadow_on = _env_bool("STINK_MD_SHADOW", False)
+    if md_shadow_on:
+        log.info("md_shadow ON (picows remains quote source; gateway MD ring optional)")
     try:
         while True:
             cycle += 1
@@ -711,6 +753,7 @@ def run_loop(args: argparse.Namespace) -> int:
                 if broker:
                     broker.set_mids({p: t.mid for p, t in tickers.items()})
                     broker.detect_fills()
+                    broker.advance_exit_orders(tickers)
                     due = engine.check_timeouts_and_stops(tickers, now=now, live=True)
                     if due:
                         broker.execute_exits(due, tickers)
@@ -778,6 +821,16 @@ def run_loop(args: argparse.Namespace) -> int:
                 if ws is not None and (cycle_started - last_ws_log_mono) >= 60.0:
                     log.info("spot WS heartbeat status=%s", ws.status())
                     last_ws_log_mono = cycle_started
+                if md_shadow_on and tickers:
+                    from stink_quoter.gateway.md_shadow import log_md_shadow_cycle
+
+                    last_md_shadow_log_mono = log_md_shadow_cycle(
+                        tickers,
+                        pairs=pairs,
+                        venue="spot",
+                        logger=log,
+                        last_log_mono=last_md_shadow_log_mono,
+                    )
             except KeyboardInterrupt:
                 log.info("interrupted; summary=%s", engine.state.summary())
                 if broker and real_orders and not validate_only:

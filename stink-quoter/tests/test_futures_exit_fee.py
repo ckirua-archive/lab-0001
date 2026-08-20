@@ -32,6 +32,7 @@ class _FakeFutClient:
         self.open_orders_list: list[dict[str, Any]] = []
         self.open_positions_list: list[dict[str, Any]] = []
         self.send_resp: dict[str, Any] = {}
+        self.send_calls: list[dict[str, Any]] = []
 
     def fills_since(self, cursor: int | None = None) -> dict[str, Any]:
         cur = int(cursor or 0)
@@ -61,7 +62,11 @@ class _FakeFutClient:
         return list(self.open_positions_list)
 
     def send_order(self, **kwargs: Any) -> dict[str, Any]:
+        self.send_calls.append(dict(kwargs))
         return dict(self.send_resp)
+
+    def cancel_order(self, **kwargs: Any) -> dict[str, Any]:
+        return {"result": "ok"}
 
     def cancel_all_orders(self) -> dict[str, Any]:
         return {"result": "ok"}
@@ -104,13 +109,13 @@ def test_exit_fee_resolve_from_ws_fill(tmp_path: Path):
     pos.pending_exit_reason = "trail"
     client.send_resp = {
         "sendStatus": {
-            "status": "filled",
+            "status": "placed",
             "order_id": "exit-oid-1",
-            "orderEvents": [{"type": "EXECUTION", "price": 50100.0}],
         }
     }
     broker.execute_exits([pos], _ticker(50100.0))
     assert pos.open is True
+    assert client.send_calls[-1]["orderType"] == "lmt"
     assert "exit-oid-1" in broker._pending_exits
 
     client.push_ws_fill(
@@ -154,13 +159,21 @@ def test_exit_fee_approx_timeout(tmp_path: Path):
     pos.pending_exit_reason = "timeout"
     client.send_resp = {
         "sendStatus": {
-            "status": "filled",
+            "status": "placed",
             "order_id": "exit-oid-2",
-            "orderEvents": [{"type": "EXECUTION", "price": 50000.0}],
         }
     }
     broker.execute_exits([pos], _ticker())
     assert pos.open is True
+    pos.exit_maker_deadline = time.time() - 1.0
+    client.send_resp = {
+        "sendStatus": {
+            "status": "filled",
+            "order_id": "exit-oid-2-mkt",
+            "orderEvents": [{"type": "EXECUTION", "price": 50000.0}],
+        }
+    }
+    broker.advance_exit_orders(_ticker())
 
     # No fee in WS or REST — wait out cycles.
     for _ in range(EXIT_FEE_WAIT_CYCLES):
@@ -192,16 +205,24 @@ def test_exit_fee_rest_lookup(tmp_path: Path):
     pos.pending_exit_reason = "trail"
     client.send_resp = {
         "sendStatus": {
-            "status": "filled",
+            "status": "placed",
             "order_id": "exit-oid-3",
-            "orderEvents": [{"type": "EXECUTION", "price": 50500.0}],
         }
     }
     broker.execute_exits([pos], _ticker(50500.0))
+    pos.exit_maker_deadline = time.time() - 1.0
+    client.send_resp = {
+        "sendStatus": {
+            "status": "filled",
+            "order_id": "exit-oid-3-mkt",
+            "orderEvents": [{"type": "EXECUTION", "price": 50500.0}],
+        }
+    }
+    broker.advance_exit_orders(_ticker())
     client._rest_fills = [
         {
             "fill_id": "r1",
-            "order_id": "exit-oid-3",
+            "order_id": "exit-oid-3-mkt",
             "price": 50500.0,
             "size": 0.01,
             "side": "buy",

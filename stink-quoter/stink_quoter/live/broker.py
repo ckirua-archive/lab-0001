@@ -120,6 +120,10 @@ class LiveBroker:
         self.order_sync_min_s = max(0.0, _env_float("STINK_ORDER_SYNC_MIN_S", 10.0))
         self._last_order_sync_mono = 0.0
         self._cached_open_raw: dict[str, dict[str, Any]] = {}
+        self.exit_mkt_fallback_s = max(
+            1.0, _env_float("STINK_SPOT_EXIT_MKT_FALLBACK_S", 45.0)
+        )
+        self.exit_requote_bps = max(0.0, _env_float("STINK_SPOT_EXIT_REQUOTE_BPS", 5.0))
         if portfolio is not None:
             self.portfolio = portfolio
         else:
@@ -583,7 +587,7 @@ class LiveBroker:
                 self.state.open_buys.pop(txid, None)
             # else: within amend threshold — leave resting (no cancel+repost)
 
-        self.sync_open_orders()
+        self.sync_open_orders(force=True)
         resting_pairs = {mo.pair for mo in self.state.open_buys.values()}
 
         for pair, od in desired_by_pair.items():
@@ -667,6 +671,187 @@ class LiveBroker:
                     log.warning("AddOrder failed pair=%s: %s", pair, e)
         self.persist()
 
+    def _spot_exit_qty(self, pos: LivePosition) -> tuple[float, float, PairMeta] | None:
+        meta = self.pair_meta.get(pos.pair)
+        if meta is None:
+            log.error("cannot exit %s — missing meta", pos.pair)
+            return None
+        frac = float(getattr(pos, "pending_exit_frac", 1.0) or 1.0)
+        frac = min(max(frac, 0.0), 1.0)
+        inv = self.portfolio.inventory_qty(pos.pair)
+        base_qty = float(pos.size)
+        if inv > 0:
+            base_qty = min(base_qty, inv) if base_qty > 0 else inv
+            if abs(float(pos.size) - inv) > 1e-12:
+                pos.size = inv
+                base_qty = inv
+        qty = base_qty * frac
+        vol = round_volume(qty, meta)
+        if vol <= 0:
+            return None
+        rem = float(base_qty) - vol
+        if 0 < rem < float(meta.ordermin or 0):
+            vol = round_volume(float(base_qty), meta)
+            frac = 1.0
+        return float(vol), frac, meta
+
+    def _fee_hurdle_allows_market(self, pos: LivePosition, ticker: TickerSnap) -> bool:
+        reason = str(getattr(pos, "pending_exit_reason", "") or "")
+        if reason == "sl":
+            return True
+        from stink_quoter.strategy.exit_logic import exit_gross_meets_min
+
+        px = float(ticker.last) if ticker.last > 0 else float(ticker.mid)
+        return exit_gross_meets_min(self.engine.params, pos.fill_px, px, long=True)
+
+    def _cancel_spot_exit_maker(self, pos: LivePosition) -> None:
+        txid = str(pos.exit_maker_txid or "")
+        if not txid:
+            pos.exit_maker_txid = ""
+            pos.exit_maker_deadline = 0.0
+            return
+        if self.dry_validate_only:
+            pos.exit_maker_txid = ""
+            return
+        try:
+            self.client.cancel_order(txid)
+        except Exception:
+            log.warning("cancel spot exit maker failed pair=%s txid=%s", pos.pair, txid, exc_info=True)
+        pos.exit_maker_txid = ""
+        pos.exit_maker_deadline = 0.0
+
+    def _place_spot_exit_maker(
+        self, pos: LivePosition, ticker: TickerSnap, vol: float, meta: PairMeta, reason: str
+    ) -> bool:
+        bid = float(ticker.bid) if ticker.bid > 0 else float(ticker.mid)
+        px = round_price(bid, meta)
+        mid = float(ticker.mid) if ticker.mid > 0 else px
+        now = time.time()
+        if pos.exit_arm_ts <= 0:
+            pos.exit_arm_ts = now
+        pos.exit_maker_limit_px = px
+        pos.exit_maker_mid_at_place = mid
+        pos.exit_maker_deadline = now + float(self.exit_mkt_fallback_s)
+        vol_s = f"{vol:.{meta.lot_decimals}f}"
+        px_s = f"{px:.{meta.pair_decimals}f}"
+        try:
+            if self.dry_validate_only:
+                self.client.add_order(
+                    pair=pos.pair,
+                    side="sell",
+                    volume=vol_s,
+                    price=px_s,
+                    oflags="post",
+                    validate=True,
+                    userref=USERREF_EXIT,
+                )
+                self.engine.close_position(pos, px, f"{reason}_validate", size=vol)
+                self.portfolio.apply_exit(pos.pair, vol)
+                return True
+            result = self.client.add_order(
+                pair=pos.pair,
+                side="sell",
+                volume=vol_s,
+                price=px_s,
+                oflags="post",
+                validate=False,
+                userref=USERREF_EXIT,
+            )
+            txids = result.get("txid") or []
+            txid = txids[0] if txids else ""
+            log.info(
+                "EXIT_ORDER type=lmt pair=%s px=%s vol=%s reason=%s txid=%s",
+                pos.pair,
+                px_s,
+                vol_s,
+                reason,
+                txid or "-",
+            )
+            if txid:
+                pos.exit_maker_txid = txid
+            return bool(txid)
+        except Exception:
+            log.exception("spot exit maker failed pair=%s", pos.pair)
+            return False
+
+    def _place_spot_exit_market(
+        self, pos: LivePosition, ticker: TickerSnap, vol: float, meta: PairMeta, reason: str
+    ) -> None:
+        vol_s = f"{vol:.{meta.lot_decimals}f}"
+        px = float(ticker.last) if ticker.last > 0 else float(ticker.mid)
+        try:
+            if self.dry_validate_only:
+                self.client.add_market_order(
+                    pair=pos.pair, side="sell", volume=vol_s, validate=True, userref=USERREF_EXIT
+                )
+                self.engine.close_position(pos, px, f"{reason}_validate", size=vol)
+                self.portfolio.apply_exit(pos.pair, vol)
+                return
+            result = self.client.add_market_order(
+                pair=pos.pair, side="sell", volume=vol_s, validate=False, userref=USERREF_EXIT
+            )
+            txids = result.get("txid") or []
+            exit_txid = txids[0] if txids else ""
+            log.info(
+                "EXIT_ORDER type=mkt pair=%s vol=%s reason=%s txid=%s",
+                pos.pair,
+                vol_s,
+                reason,
+                exit_txid or "-",
+            )
+            if exit_txid:
+                try:
+                    time.sleep(0.4)
+                    det = self.client.query_orders([exit_txid])
+                    row = det.get(exit_txid) or {}
+                    if float(row.get("avg_price") or 0) > 0:
+                        px = float(row["avg_price"])
+                except Exception:
+                    log.exception("exit QueryOrders failed")
+            fee = self.engine.fee
+            notional_in = pos.fill_px * vol
+            notional_out = px * vol
+            pnl = (px - pos.fill_px) * vol - fee * (notional_in + notional_out)
+            self.engine.close_position(pos, px, reason, exit_txid=exit_txid, size=vol)
+            self.portfolio.apply_exit(pos.pair, vol, pnl=float(pnl))
+        except Exception:
+            log.exception("spot exit market failed pair=%s", pos.pair)
+
+    def advance_exit_orders(self, tickers: dict[str, TickerSnap]) -> None:
+        for pos in list(self.engine.state.open_positions):
+            if not pos.exit_maker_txid or not pos.open:
+                continue
+            ticker = tickers.get(pos.pair)
+            if ticker is None:
+                continue
+            reason = str(getattr(pos, "pending_exit_reason", "") or "timeout")
+            pack = self._spot_exit_qty(pos)
+            if pack is None:
+                continue
+            vol, _frac, meta = pack
+            mid = float(ticker.mid) if ticker.mid > 0 else float(ticker.last)
+            now = time.time()
+            if (
+                pos.exit_maker_mid_at_place > 0
+                and mid > 0
+                and self.exit_requote_bps > 0
+                and now < float(pos.exit_maker_deadline)
+            ):
+                drift_bps = abs(mid - pos.exit_maker_mid_at_place) / mid * 1e4
+                if drift_bps >= self.exit_requote_bps:
+                    self._cancel_spot_exit_maker(pos)
+                    self._place_spot_exit_maker(pos, ticker, vol, meta, reason)
+                    continue
+            if now < float(pos.exit_maker_deadline):
+                continue
+            if not self._fee_hurdle_allows_market(pos, ticker):
+                log.info("exit_mkt_fallback blocked fee_hurdle pair=%s", pos.pair)
+                self._cancel_spot_exit_maker(pos)
+                continue
+            log.info("EXIT_MKT_FALLBACK pair=%s reason=%s", pos.pair, reason)
+            self._cancel_spot_exit_maker(pos)
+            self._place_spot_exit_market(pos, ticker, vol, meta, reason)
+
     def execute_exits(
         self,
         due: list[LivePosition],
@@ -675,68 +860,16 @@ class LiveBroker:
         for pos in due:
             if not pos.open:
                 continue
-            meta = self.pair_meta.get(pos.pair)
-            if meta is None:
-                log.error("cannot exit %s — missing meta", pos.pair)
+            if pos.exit_maker_txid:
                 continue
-            frac = float(getattr(pos, "pending_exit_frac", 1.0) or 1.0)
-            frac = min(max(frac, 0.0), 1.0)
+            ticker = tickers.get(pos.pair)
+            if ticker is None:
+                continue
             reason = str(getattr(pos, "pending_exit_reason", "") or "timeout")
-            # Inventory-correct: sell actual filled base, never desired order size
-            inv = self.portfolio.inventory_qty(pos.pair)
-            base_qty = float(pos.size)
-            if inv > 0:
-                base_qty = min(base_qty, inv) if base_qty > 0 else inv
-                # Keep engine size aligned with portfolio
-                if abs(float(pos.size) - inv) > 1e-12:
-                    pos.size = inv
-                    base_qty = inv
-            qty = base_qty * frac
-            vol = round_volume(qty, meta)
-            if vol <= 0:
+            pack = self._spot_exit_qty(pos)
+            if pack is None:
                 continue
-            # Avoid dust remainder after scale-out: if leftover below lot min, sell all.
-            rem = float(base_qty) - vol
-            if 0 < rem < float(meta.ordermin or 0):
-                vol = round_volume(float(base_qty), meta)
-                frac = 1.0
-            vol_s = f"{vol:.{meta.lot_decimals}f}"
-            try:
-                if self.dry_validate_only:
-                    self.client.add_market_order(
-                        pair=pos.pair, side="sell", volume=vol_s, validate=True, userref=USERREF_EXIT
-                    )
-                    px = float(tickers[pos.pair].last) if pos.pair in tickers else pos.fill_px
-                    self.engine.close_position(
-                        pos, px, f"{reason}_validate", size=float(vol)
-                    )
-                    self.portfolio.apply_exit(pos.pair, float(vol))
-                    continue
-                result = self.client.add_market_order(
-                    pair=pos.pair, side="sell", volume=vol_s, validate=False, userref=USERREF_EXIT
-                )
-                txids = result.get("txid") or []
-                exit_txid = txids[0] if txids else ""
-                # Prefer avg from query; fall back to ticker
-                px = float(tickers[pos.pair].last) if pos.pair in tickers else pos.fill_px
-                if exit_txid:
-                    try:
-                        time.sleep(0.4)
-                        det = self.client.query_orders([exit_txid])
-                        row = det.get(exit_txid) or {}
-                        if float(row.get("avg_price") or 0) > 0:
-                            px = float(row["avg_price"])
-                    except Exception:
-                        log.exception("exit QueryOrders failed")
-                # Compute pnl slice for portfolio day tracking before close mutates
-                fee = self.engine.fee
-                notional_in = pos.fill_px * float(vol)
-                notional_out = px * float(vol)
-                pnl = (px - pos.fill_px) * float(vol) - fee * (notional_in + notional_out)
-                self.engine.close_position(
-                    pos, px, reason, exit_txid=exit_txid, size=float(vol)
-                )
-                self.portfolio.apply_exit(pos.pair, float(vol), pnl=float(pnl))
-            except Exception:
-                log.exception("exit sell failed pair=%s", pos.pair)
+            vol, _frac, meta = pack
+            self._place_spot_exit_maker(pos, ticker, vol, meta, reason)
+        self.advance_exit_orders(tickers)
         self.persist()

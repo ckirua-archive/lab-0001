@@ -66,6 +66,46 @@ def normalize_exit_mode(p: StinkParams) -> str:
     return p.exit_mode.lower().strip()
 
 
+def exit_gross_bps(fill_px: float, exit_px: float, *, long: bool) -> float:
+    """Gross edge in bps at exit price vs entry fill."""
+    if long:
+        return (float(exit_px) - float(fill_px)) / float(fill_px) * 1e4
+    return (float(fill_px) - float(exit_px)) / float(fill_px) * 1e4
+
+
+def exit_gross_meets_min(
+    p: StinkParams, fill_px: float, exit_px: float, *, long: bool
+) -> bool:
+    """True when exit gross clears ``exit_min_gross_bps`` (or knob is off). SL bypasses at call site."""
+    min_bps = p.exit_min_gross_bps
+    if min_bps is None or float(min_bps) <= 0:
+        return True
+    return exit_gross_bps(fill_px, exit_px, long=long) >= float(min_bps)
+
+
+def trail_gross_bps(fill_px: float, trail_px: float, *, long: bool) -> float:
+    """Gross edge in bps at the trail stop vs entry fill."""
+    return exit_gross_bps(fill_px, trail_px, long=long)
+
+
+def trail_gross_meets_min(
+    p: StinkParams, fill_px: float, trail_px: float, *, long: bool
+) -> bool:
+    """True when trail exit gross clears ``exit_min_gross_bps`` (or knob is off)."""
+    return exit_gross_meets_min(p, fill_px, trail_px, long=long)
+
+
+def _fee_gated_slice(
+    p: StinkParams, fill_px: float, slc: ExitSlice, *, long: bool
+) -> ExitSlice | None:
+    """Return slice when fee hurdle passes; ``sl`` always passes."""
+    if slc.reason == "sl":
+        return slc
+    if exit_gross_meets_min(p, fill_px, slc.px, long=long):
+        return slc
+    return None
+
+
 def needs_hvn_levels(p: StinkParams) -> bool:
     return normalize_exit_mode(p) in ("hvn_tp", "soft_hvn", "scale_hvn")
 
@@ -112,6 +152,9 @@ def evaluate_exit_with_fill(
     timed_out: bool,
     last: float | None = None,
     early_flatten: bool = False,
+    stop_loss_frac: float | None = None,
+    trail_arm_eligible: bool = True,
+    block_trail_fire_same_eval: bool = True,
 ) -> list[ExitSlice]:
     """Return zero or more exit slices; mutates ``book`` trail/scale state.
 
@@ -134,8 +177,9 @@ def evaluate_exit_with_fill(
     if np.isfinite(px_hi):
         book.peak_px = max(float(book.peak_px), px_hi)
 
-    if p.stop_loss is not None and p.stop_loss > 0 and np.isfinite(px_lo):
-        sl = float(fill_px) * (1.0 - float(p.stop_loss))
+    sl_frac = stop_loss_frac if stop_loss_frac is not None else p.stop_loss
+    if sl_frac is not None and sl_frac > 0 and np.isfinite(px_lo):
+        sl = float(fill_px) * (1.0 - float(sl_frac))
         if px_lo <= sl:
             return [ExitSlice(reason="sl", px=sl, size_frac=1.0)]
 
@@ -147,7 +191,10 @@ def evaluate_exit_with_fill(
     ):
         tp_fixed = float(fill_px) * (1.0 + float(p.take_profit))
         if px_hi >= tp_fixed:
-            return [ExitSlice(reason="tp", px=tp_fixed, size_frac=1.0)]
+            slc = _fee_gated_slice(
+                p, fill_px, ExitSlice(reason="tp", px=tp_fixed, size_frac=1.0), long=True
+            )
+            return [slc] if slc is not None else []
 
     if mode in ("hvn_tp", "soft_hvn", "reclaim_mid", "fixed_tp"):
         if np.isfinite(book.tp_px) and np.isfinite(px_hi) and px_hi >= book.tp_px:
@@ -157,25 +204,46 @@ def evaluate_exit_with_fill(
                 reason = "tp_mid"
             else:
                 reason = "tp_hvn"
-            return [ExitSlice(reason=reason, px=float(book.tp_px), size_frac=1.0)]
+            slc = _fee_gated_slice(
+                p, fill_px, ExitSlice(reason=reason, px=float(book.tp_px), size_frac=1.0), long=True
+            )
+            return [slc] if slc is not None else []
         if timed_out:
-            return [ExitSlice(reason="timeout", px=px_cl, size_frac=1.0)]
+            slc = _fee_gated_slice(
+                p, fill_px, ExitSlice(reason="timeout", px=px_cl, size_frac=1.0), long=True
+            )
+            return [slc] if slc is not None else []
         return []
 
     if mode == "trail_from_tp":
         out_m: list[ExitSlice] = []
-        if not book.trail_armed and np.isfinite(book.tp_px) and np.isfinite(px_hi):
+        just_armed = False
+        if (
+            trail_arm_eligible
+            and not book.trail_armed
+            and np.isfinite(book.tp_px)
+            and np.isfinite(px_hi)
+        ):
             if px_hi >= float(book.tp_px):
                 book.trail_armed = True
+                just_armed = True
                 book.peak_px = max(float(book.peak_px), float(book.tp_px), px_hi)
-        if book.trail_armed:
+        if book.trail_armed and not (just_armed and block_trail_fire_same_eval):
             trail = float(book.peak_px) * (1.0 - float(p.exit_trail_bps) * 1e-4)
             book.trail_stop = trail
             if np.isfinite(px_lo) and px_lo <= trail:
-                out_m.append(ExitSlice(reason="trail", px=float(trail), size_frac=1.0))
-                return out_m
+                slc = _fee_gated_slice(
+                    p, fill_px, ExitSlice(reason="trail", px=float(trail), size_frac=1.0), long=True
+                )
+                if slc is not None:
+                    out_m.append(slc)
+                    return out_m
         if timed_out:
-            out_m.append(ExitSlice(reason="timeout", px=px_cl, size_frac=1.0))
+            slc = _fee_gated_slice(
+                p, fill_px, ExitSlice(reason="timeout", px=px_cl, size_frac=1.0), long=True
+            )
+            if slc is not None:
+                out_m.append(slc)
             return out_m
         return out_m
 
@@ -190,13 +258,27 @@ def evaluate_exit_with_fill(
             frac = float(p.exit_scale_frac)
             book.scaled_out = True
             if frac >= 1.0 - 1e-12:
-                return [ExitSlice(reason="tp_hvn", px=float(book.tp_px), size_frac=1.0)]
-            out.append(
-                ExitSlice(reason="scale_hvn", px=float(book.tp_px), size_frac=frac)
+                slc = _fee_gated_slice(
+                    p,
+                    fill_px,
+                    ExitSlice(reason="tp_hvn", px=float(book.tp_px), size_frac=1.0),
+                    long=True,
+                )
+                return [slc] if slc is not None else []
+            slc = _fee_gated_slice(
+                p,
+                fill_px,
+                ExitSlice(reason="scale_hvn", px=float(book.tp_px), size_frac=frac),
+                long=True,
             )
+            if slc is not None:
+                out.append(slc)
         if timed_out:
-            # Close remaining open size (1.0 of whatever is left after prior slice).
-            out.append(ExitSlice(reason="timeout", px=px_cl, size_frac=1.0))
+            slc = _fee_gated_slice(
+                p, fill_px, ExitSlice(reason="timeout", px=px_cl, size_frac=1.0), long=True
+            )
+            if slc is not None:
+                out.append(slc)
         return out
 
     if mode == "trail":
@@ -215,10 +297,17 @@ def evaluate_exit_with_fill(
                 frac = float(p.exit_scale_frac)
                 book.scaled_out = True
                 if frac >= 1.0 - 1e-12:
-                    return [ExitSlice(reason="tp_partial", px=tp_px, size_frac=1.0)]
-                out_t.append(ExitSlice(reason="tp_partial", px=tp_px, size_frac=frac))
+                    slc = _fee_gated_slice(
+                        p, fill_px, ExitSlice(reason="tp_partial", px=tp_px, size_frac=1.0), long=True
+                    )
+                    return [slc] if slc is not None else []
+                slc = _fee_gated_slice(
+                    p, fill_px, ExitSlice(reason="tp_partial", px=tp_px, size_frac=frac), long=True
+                )
+                if slc is not None:
+                    out_t.append(slc)
         just_armed = False
-        if not book.trail_armed and book.peak_px >= act:
+        if trail_arm_eligible and not book.trail_armed and book.peak_px >= act:
             book.trail_armed = True
             just_armed = True
         if (
@@ -229,26 +318,52 @@ def evaluate_exit_with_fill(
             frac = float(p.exit_scale_frac)
             book.scaled_out = True
             if frac >= 1.0 - 1e-12:
-                return [ExitSlice(reason="scale_activate", px=float(act), size_frac=1.0)]
-            out_t.append(
-                ExitSlice(reason="scale_activate", px=float(act), size_frac=frac)
+                slc = _fee_gated_slice(
+                    p,
+                    fill_px,
+                    ExitSlice(reason="scale_activate", px=float(act), size_frac=1.0),
+                    long=True,
+                )
+                return [slc] if slc is not None else []
+            slc = _fee_gated_slice(
+                p,
+                fill_px,
+                ExitSlice(reason="scale_activate", px=float(act), size_frac=frac),
+                long=True,
             )
-        if book.trail_armed:
+            if slc is not None:
+                out_t.append(slc)
+        if book.trail_armed and not (just_armed and block_trail_fire_same_eval):
             trail = float(book.peak_px) * (1.0 - float(p.exit_trail_bps) * 1e-4)
             book.trail_stop = trail
             if np.isfinite(px_lo) and px_lo <= trail:
-                out_t.append(ExitSlice(reason="trail", px=float(trail), size_frac=1.0))
-                return out_t
+                slc = _fee_gated_slice(
+                    p, fill_px, ExitSlice(reason="trail", px=float(trail), size_frac=1.0), long=True
+                )
+                if slc is not None:
+                    out_t.append(slc)
+                    return out_t
         if early_flatten and not book.trail_armed:
-            out_t.append(ExitSlice(reason="early_flatten", px=px_cl, size_frac=1.0))
+            slc = _fee_gated_slice(
+                p, fill_px, ExitSlice(reason="early_flatten", px=px_cl, size_frac=1.0), long=True
+            )
+            if slc is not None:
+                out_t.append(slc)
             return out_t
         if timed_out:
-            out_t.append(ExitSlice(reason="timeout", px=px_cl, size_frac=1.0))
+            slc = _fee_gated_slice(
+                p, fill_px, ExitSlice(reason="timeout", px=px_cl, size_frac=1.0), long=True
+            )
+            if slc is not None:
+                out_t.append(slc)
             return out_t
         return out_t
 
     if timed_out:
-        return [ExitSlice(reason="timeout", px=px_cl, size_frac=1.0)]
+        slc = _fee_gated_slice(
+            p, fill_px, ExitSlice(reason="timeout", px=px_cl, size_frac=1.0), long=True
+        )
+        return [slc] if slc is not None else []
     return []
 
 
@@ -257,7 +372,11 @@ __all__ = [
     "ExitBook",
     "ExitSlice",
     "evaluate_exit_with_fill",
+    "exit_gross_bps",
+    "exit_gross_meets_min",
     "init_exit_book",
     "needs_hvn_levels",
     "normalize_exit_mode",
+    "trail_gross_bps",
+    "trail_gross_meets_min",
 ]

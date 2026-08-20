@@ -9,12 +9,15 @@ import os
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from stink_quoter.live.market import TickerSnap
 
+if TYPE_CHECKING:
+    from stink_quoter.futures.portfolio.router import SmartOrderRouter
+
 from .live_engine import FutDesiredOrder, FutLivePosition, FuturesLiveEngine
-from .rest import KrakenFuturesRest
+from .rest import KrakenFuturesRest, round_fut_price
 
 log = logging.getLogger("stink_quoter.futures.live_broker")
 
@@ -28,9 +31,20 @@ def _env_float(name: str, default: float) -> float:
     except ValueError:
         return float(default)
 
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return int(default)
+    try:
+        return int(raw)
+    except ValueError:
+        return int(default)
+
 DEFAULT_STATE = Path(__file__).resolve().parents[2] / "logs" / "stink_futures_live_state.json"
 DEFAULT_TRADES_LOG = Path(__file__).resolve().parents[2] / "logs" / "futures_trades.jsonl"
 CLI_PREFIX = "skf"
+MM_CLI_PREFIX = "skmm"
 # Wait this many detect_fills cycles for exchange exit fee before approx_timeout.
 EXIT_FEE_WAIT_CYCLES = 3
 # After this many cycles without fee, probe REST /fills by order_id / cliOrdId.
@@ -45,6 +59,11 @@ DEFAULT_FLAT_CONFIRM_GRACE_S = 20.0
 # is_healthy still True). Do not treat local entries as "gone" inside this
 # window — otherwise reconcile re-places and stacks clips (HYPE 2026-08-13).
 DEFAULT_ENTRY_GONE_GRACE_S = 45.0
+# Hard cap on PF_ resting entry limits (local + exchange); stink targets one entry.
+DEFAULT_MAX_RESTING_ORDERS = 1
+# After a cancel attempt, do not re-hit the same OID every poll. Private WS can
+# retain ghost rows while REST cancelStatus=notFound (ZEC/XRP 2026-08-20).
+DEFAULT_CANCEL_RETRY_COOLDOWN_S = 60.0
 
 
 def _symbols_with_size(positions: list[dict[str, Any]]) -> set[str]:
@@ -148,9 +167,11 @@ class FuturesLiveBroker:
         dry_run: bool = False,
         deadman_s: int = 90,
         price_replace_bps: float = 12.0,
+        router: SmartOrderRouter | None = None,
     ) -> None:
         self.client = client
         self.engine = engine
+        self._router = router
         self.state_path = Path(state_path or DEFAULT_STATE)
         self.trades_log = Path(trades_log or DEFAULT_TRADES_LOG)
         self.dry_run = dry_run
@@ -179,10 +200,29 @@ class FuturesLiveBroker:
         self.entry_gone_grace_s = max(
             1.0, _env_float("STINK_FUTURES_ENTRY_GONE_GRACE_S", DEFAULT_ENTRY_GONE_GRACE_S)
         )
+        self.max_resting_orders = max(
+            1,
+            _env_int("STINK_FUTURES_MAX_RESTING_ORDERS", DEFAULT_MAX_RESTING_ORDERS),
+        )
+        self.exit_mkt_fallback_s = max(
+            1.0, _env_float("STINK_FUTURES_EXIT_MKT_FALLBACK_S", 45.0)
+        )
+        self.exit_sl_mkt_s = max(0.0, _env_float("STINK_FUTURES_EXIT_SL_MKT_S", 3.0))
+        self.exit_requote_bps = max(0.0, _env_float("STINK_FUTURES_EXIT_REQUOTE_BPS", 5.0))
+        self.cancel_retry_cooldown_s = max(
+            1.0,
+            _env_float(
+                "STINK_FUTURES_CANCEL_RETRY_COOLDOWN_S", DEFAULT_CANCEL_RETRY_COOLDOWN_S
+            ),
+        )
         self._exchange_pos_syms: set[str] = set()
         self._exchange_order_pairs: set[str] = set()
         self._missed_exchange_counts: dict[str, int] = {}
         self._awaiting_flat_confirm: dict[str, float] = {}  # pair -> close wall ts
+        # OIDs where REST cancel returned notFound while WS still lists them.
+        self._ws_ghost_oids: set[str] = set()
+        # Last cancel attempt (monotonic) per OID — throttle orphan/stale spam.
+        self._cancel_attempt_mono: dict[str, float] = {}
         self._load_state()
 
     def _load_state(self) -> None:
@@ -199,6 +239,22 @@ class FuturesLiveBroker:
         self.engine.state.day_key = self.state.day_key
         self.engine.state.day_pnl = self.state.day_pnl
         self.engine.state.realized_pnl = self.state.realized_pnl
+        for pair, ts in (raw.get("last_exit_ts") or {}).items():
+            try:
+                self.engine.state.last_exit_ts[str(pair)] = float(ts)
+            except (TypeError, ValueError):
+                pass
+        for pair, ts in (raw.get("last_trail_exit_ts") or {}).items():
+            try:
+                self.engine.state.last_trail_exit_ts[str(pair)] = float(ts)
+            except (TypeError, ValueError):
+                pass
+        self.engine.state.last_exit_pair = str(raw.get("last_exit_pair") or "")
+        for pair, ts in (raw.get("awaiting_flat_confirm") or {}).items():
+            try:
+                self._awaiting_flat_confirm[str(pair)] = float(ts)
+            except (TypeError, ValueError):
+                pass
         for row in raw.get("open_positions") or []:
             if self.engine.open_position_for(row["pair"]):
                 continue
@@ -224,10 +280,24 @@ class FuturesLiveBroker:
                     if row.get("depth_at_arm") is not None
                     else None
                 ),
+                rv_ratio=float(row["rv_ratio"]) if row.get("rv_ratio") is not None else None,
             )
             pos = self.engine.open_position_for(row["pair"])
+            if pos and row.get("stop_loss_frac") is not None:
+                try:
+                    sl = float(row["stop_loss_frac"])
+                    pos.stop_loss_frac = None if sl <= 0 else sl
+                except (TypeError, ValueError):
+                    pass
+            elif pos and "stop_loss_frac" in row and row.get("stop_loss_frac") is None:
+                pos.stop_loss_frac = None
             if pos and row.get("exit_ts"):
                 pos.exit_ts = float(row["exit_ts"])
+            if pos and row.get("trail_arm_eligible_ts") is not None:
+                try:
+                    pos.trail_arm_eligible_ts = float(row["trail_arm_eligible_ts"])
+                except (TypeError, ValueError):
+                    pass
             if pos:
                 if row.get("exit_arm_ts"):
                     pos.exit_arm_ts = float(row["exit_arm_ts"])
@@ -236,6 +306,25 @@ class FuturesLiveBroker:
                         pos.exit_mid_at_arm = float(row["exit_mid_at_arm"])
                     except (TypeError, ValueError):
                         pass
+                for fld in (
+                    "exit_maker_oid",
+                    "exit_maker_cli",
+                    "exit_maker_deadline",
+                    "exit_maker_limit_px",
+                    "exit_maker_mid_at_place",
+                    "exit_force_market",
+                ):
+                    if fld in row and row.get(fld) is not None:
+                        val = row[fld]
+                        if fld == "exit_force_market":
+                            setattr(pos, fld, bool(val))
+                        elif fld in ("exit_maker_oid", "exit_maker_cli"):
+                            setattr(pos, fld, str(val or ""))
+                        else:
+                            try:
+                                setattr(pos, fld, float(val))
+                            except (TypeError, ValueError):
+                                pass
 
     def persist(self) -> None:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
@@ -248,6 +337,10 @@ class FuturesLiveBroker:
             "fills_cursor": self.state.fills_cursor,
             "mode": self.engine.mode,
             "dry_run": self.dry_run,
+            "last_exit_ts": dict(self.engine.state.last_exit_ts),
+            "last_trail_exit_ts": dict(self.engine.state.last_trail_exit_ts),
+            "last_exit_pair": self.engine.state.last_exit_pair,
+            "awaiting_flat_confirm": dict(self._awaiting_flat_confirm),
             "open_positions": [
                 {
                     "pair": p.pair,
@@ -272,6 +365,20 @@ class FuturesLiveBroker:
                     "exit_mid_at_arm": (
                         p.exit_mid_at_arm if math.isfinite(p.exit_mid_at_arm) else None
                     ),
+                    "stop_loss_frac": p.stop_loss_frac,
+                    "trail_arm_eligible_ts": p.trail_arm_eligible_ts,
+                    "exit_maker_oid": p.exit_maker_oid or None,
+                    "exit_maker_cli": p.exit_maker_cli or None,
+                    "exit_maker_deadline": p.exit_maker_deadline if p.exit_maker_deadline > 0 else None,
+                    "exit_maker_limit_px": (
+                        p.exit_maker_limit_px if math.isfinite(p.exit_maker_limit_px) else None
+                    ),
+                    "exit_maker_mid_at_place": (
+                        p.exit_maker_mid_at_place
+                        if math.isfinite(p.exit_maker_mid_at_place)
+                        else None
+                    ),
+                    "exit_force_market": p.exit_force_market or None,
                 }
                 for p in self.engine.state.open_positions
             ],
@@ -317,7 +424,10 @@ class FuturesLiveBroker:
             log.info("dry_run cancel_all (noop)")
             return
         try:
-            r = self.client.cancel_all_orders()
+            if self._router is not None:
+                r = self._router.cancel_all()
+            else:
+                r = self.client.cancel_all_orders()
             log.info("cancel_all: %s", r.get("cancelStatus", r.get("result")))
         except Exception:
             log.exception("cancel_all failed")
@@ -390,17 +500,131 @@ class FuturesLiveBroker:
                 # Still on exchange past grace — keep blocking (real inventory).
                 pass
 
+    @staticmethod
+    def _order_cli(o: dict[str, Any]) -> str:
+        return str(o.get("cliOrdId") or o.get("cli_ord_id") or "")
+
+    @staticmethod
+    def _cancel_status(resp: Any) -> str:
+        """Normalize Kraken/gateway cancelStatus.status (e.g. notFound)."""
+        if not isinstance(resp, dict):
+            return ""
+        cs = resp.get("cancelStatus")
+        if isinstance(cs, dict):
+            return str(cs.get("status") or "")
+        if isinstance(cs, str):
+            return cs
+        return str(resp.get("status") or "")
+
+    def _cancel_suppressed(self, order_id: str, *, now: float | None = None) -> bool:
+        """True when we already cancelled / got notFound recently for this OID."""
+        oid = str(order_id or "")
+        if not oid:
+            return False
+        if oid in self._ws_ghost_oids:
+            return True
+        ts = self._cancel_attempt_mono.get(oid)
+        if ts is None:
+            return False
+        now_m = float(now if now is not None else time.monotonic())
+        return (now_m - float(ts)) < float(self.cancel_retry_cooldown_s)
+
+    def _note_cancel_attempt(self, order_id: str, *, status: str = "") -> None:
+        oid = str(order_id or "")
+        if not oid:
+            return
+        self._cancel_attempt_mono[oid] = time.monotonic()
+        st = str(status or "").lower()
+        if st in ("notfound", "noorderstocancel"):
+            self._ws_ghost_oids.add(oid)
+
+    def _filter_ws_ghost_orders(self, orders: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not self._ws_ghost_oids:
+            return orders
+        out: list[dict[str, Any]] = []
+        for o in orders:
+            oid = str(o.get("order_id") or o.get("orderId") or "")
+            if oid and oid in self._ws_ghost_oids:
+                continue
+            out.append(o)
+        return out
+
+    def _is_mm_exchange_order(self, o: dict[str, Any]) -> bool:
+        return self._order_cli(o).startswith(MM_CLI_PREFIX)
+
+    def _is_stink_exchange_order(self, o: dict[str, Any]) -> bool:
+        """True for stink-owned rows (local book, skf cli, or untagged legacy)."""
+        oid = str(o.get("order_id") or o.get("orderId") or "")
+        if oid and oid in self.state.open_entries:
+            return True
+        if self._is_mm_exchange_order(o):
+            return False
+        # Untracked limits on pairs we already hold are MM quotes or stale book
+        # rows — stink does not rest entry while inventory is occupied.
+        sym = str(o.get("symbol") or o.get("instrument") or "")
+        if sym and self.engine.open_position_for(sym):
+            return False
+        return True
+
+    def _drop_cached_order(self, order_id: str) -> None:
+        self._cached_orders = [
+            o
+            for o in self._cached_orders
+            if str(o.get("order_id") or o.get("orderId") or "") != order_id
+        ]
+        self._refresh_exchange_order_pairs(self._cached_orders)
+
     def _refresh_exchange_order_pairs(self, orders: list[dict[str, Any]]) -> set[str]:
-        """Track PF_ symbols with resting exchange orders (blocks re-arm stack)."""
+        """Track PF_ symbols with resting stink exchange orders (blocks re-arm stack)."""
         pairs: set[str] = set()
         for o in orders:
+            if not self._is_stink_exchange_order(o):
+                continue
             sym = str(o.get("symbol") or o.get("instrument") or "")
             if sym.startswith("PF_"):
                 pairs.add(sym)
         self._exchange_order_pairs = pairs
         return pairs
 
-    def _inventory_slot_pairs(self) -> set[str]:
+    def _wrong_pair_stink_resting(self, target_pair: str | None) -> bool:
+        """Untracked stink orders on pairs other than the current signal winner."""
+        if not target_pair:
+            return False
+        tracked = set(self.state.open_entries)
+        for o in self._cached_orders:
+            if not self._is_stink_exchange_order(o):
+                continue
+            sym = str(o.get("symbol") or o.get("instrument") or "")
+            if not sym.startswith("PF_") or sym == target_pair:
+                continue
+            oid = str(o.get("order_id") or o.get("orderId") or "")
+            if oid and oid not in tracked:
+                return True
+        return False
+
+    def _resting_entries(self) -> list[dict[str, Any]]:
+        """Stink resting rows: local open_entries plus untracked exchange snapshot."""
+        rows: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for mo in self.state.open_entries.values():
+            if mo.order_id in seen:
+                continue
+            rows.append({"order_id": mo.order_id, "symbol": mo.pair})
+            seen.add(mo.order_id)
+        for o in self._cached_orders:
+            if not self._is_stink_exchange_order(o):
+                continue
+            sym = str(o.get("symbol") or o.get("instrument") or "")
+            if not sym.startswith("PF_"):
+                continue
+            oid = str(o.get("order_id") or o.get("orderId") or "")
+            if not oid or oid in seen:
+                continue
+            rows.append(o)
+            seen.add(oid)
+        return rows
+
+    def _inventory_slot_pairs(self, *, exclude_tracked_entry_pairs: bool = False) -> set[str]:
         """Conservative union of local + exchange + pending-confirm occupancy."""
         self._prune_flat_confirm()
         local = {p.pair for p in self.engine.state.open_positions}
@@ -413,11 +637,21 @@ class FuturesLiveBroker:
         }
         # Resting entry orders on exchange (even if local open_entries drifted).
         oo = set(self._exchange_order_pairs)
+        if exclude_tracked_entry_pairs:
+            tracked = {mo.pair for mo in self.state.open_entries.values()}
+            oo -= tracked
         return local | ex | flat_block | oo
 
-    def _inventory_full(self) -> bool:
+    def _inventory_full(self, *, exclude_tracked_entry_pairs: bool = False) -> bool:
         max_pos = max(1, int(self.engine.params.max_positions))
-        return len(self._inventory_slot_pairs()) >= max_pos
+        return (
+            len(
+                self._inventory_slot_pairs(
+                    exclude_tracked_entry_pairs=exclude_tracked_entry_pairs
+                )
+            )
+            >= max_pos
+        )
 
     def _attach_funding(self, pos: FutLivePosition, *, now: float | None = None) -> None:
         fn = getattr(self.client, "account_log_since", None)
@@ -588,6 +822,9 @@ class FuturesLiveBroker:
                             self._last_ws_connect_count,
                             cc,
                         )
+                        # Fresh snapshot may resurrect or clear ghosts — reset suppress.
+                        self._ws_ghost_oids.clear()
+                        self._cancel_attempt_mono.clear()
                     self._last_ws_connect_count = cc
             except Exception:
                 log.exception("private_ws_status check failed")
@@ -666,6 +903,14 @@ class FuturesLiveBroker:
             if self.engine.open_position_for(mo.pair):
                 self.state.open_entries.pop(mo.order_id, None)
                 continue
+            if self.engine.pair_rearm_blocked(mo.pair, now=time.time()):
+                log.info(
+                    "skip entry fill oid=%s pair=%s — rearm cooldown",
+                    mo.order_id,
+                    mo.pair,
+                )
+                self.state.open_entries.pop(mo.order_id, None)
+                continue
             meta = self._desired_meta.get(mo.pair)
             size = qty if qty > 0 else mo.size
             fill_px = px if px > 0 else mo.price
@@ -734,6 +979,7 @@ class FuturesLiveBroker:
         except Exception:
             log.exception("detect_fills poll failed")
             return self._cached_orders, self._cached_positions
+        orders = self._filter_ws_ghost_orders(orders)
         self._cached_orders = orders
         self._cached_positions = positions
         self._last_book_sync_mono = now
@@ -746,7 +992,6 @@ class FuturesLiveBroker:
         self._maybe_oneshot_reconnect_drain()
         self._drain_ws_fills()
         self._resolve_pending_exits()
-        # Healthy private WS → gateway serves memory (no REST). Unhealthy → gated REST.
         orders, positions = self._poll_exchange_book()
         self._refresh_exchange_order_pairs(orders)
 
@@ -773,6 +1018,13 @@ class FuturesLiveBroker:
                         matched = p
                         break
                 if matched and not self.engine.open_position_for(mo.pair):
+                    if self.engine.pair_rearm_blocked(mo.pair, now=now_wall):
+                        log.info(
+                            "skip entry reconcile oid=%s pair=%s — rearm cooldown",
+                            oid,
+                            mo.pair,
+                        )
+                        continue
                     side = str(matched.get("side") or "").lower()
                     # Kraken: side long/short
                     size = abs(float(matched.get("size") or matched.get("balance") or mo.size))
@@ -812,6 +1064,19 @@ class FuturesLiveBroker:
             px = float(p.get("price") or p.get("entryPrice") or 0.0)
             if size <= 0 or px <= 0:
                 continue
+            now_sync = time.time()
+            if sym in self._awaiting_flat_confirm:
+                age = now_sync - float(self._awaiting_flat_confirm[sym])
+                if age < float(self.flat_confirm_grace_s):
+                    log.info(
+                        "skip exchange sync fill pair=%s — awaiting flat confirm %.1fs",
+                        sym,
+                        age,
+                    )
+                    continue
+            if self.engine.pair_rearm_blocked(sym, now=now_sync):
+                log.info("skip exchange sync fill pair=%s — rearm cooldown", sym)
+                continue
             self.engine.register_fill(
                 sym,
                 side="long" if side.startswith("l") else "short",
@@ -820,7 +1085,6 @@ class FuturesLiveBroker:
                 depth=0.02,
             )
             self._missed_exchange_counts.pop(sym, None)
-            self._awaiting_flat_confirm.pop(sym, None)
 
         # Clear phantom engine positions not on exchange — but never drop a
         # just-filled local pos while the exchange snapshot is still lagging.
@@ -828,8 +1092,6 @@ class FuturesLiveBroker:
         for pos in list(self.engine.state.open_positions):
             if pos.pair in live_syms:
                 self._missed_exchange_counts.pop(pos.pair, None)
-                continue
-            if not pos.entry_order_id:
                 continue
             # still might be racing; only clear if no open entry either
             if any(o.pair == pos.pair for o in self.state.open_entries.values()):
@@ -863,128 +1125,579 @@ class FuturesLiveBroker:
 
         self.persist()
 
-    def execute_exits(self, due: list[FutLivePosition], tickers: dict[str, TickerSnap]) -> None:
-        for pos in due:
-            ticker = tickers.get(pos.pair)
-            px = float(ticker.last) if ticker else pos.fill_px
-            mid = float(ticker.mid) if ticker and ticker.mid > 0 else px
-            reason = pos.pending_exit_reason or "exit"
-            # Close: opposite market reduce-only
-            close_side = "sell" if pos.side == "long" else "buy"
-            if pos.exit_arm_ts <= 0:
-                pos.exit_arm_ts = time.time()
-                pos.exit_mid_at_arm = float(mid)
-            if self.dry_run:
-                trade = self.engine.close_position(pos, px, f"dry_{reason}")
-                self._append_trade(trade)
-                continue
-            try:
-                # Cancel resting entries first
-                self.cancel_all()
-                cli = self._cli_id()
-                resp = self.client.send_order(
-                    orderType="mkt",
-                    symbol=pos.pair,
+    def _clear_exit_maker_state(self, pos: FutLivePosition) -> None:
+        pos.exit_maker_oid = ""
+        pos.exit_maker_cli = ""
+        pos.exit_maker_deadline = 0.0
+        pos.exit_maker_limit_px = float("nan")
+        pos.exit_maker_mid_at_place = float("nan")
+        pos.exit_force_market = False
+
+    def _clear_ghost_position(self, pos: FutLivePosition, *, detail: str) -> None:
+        """Drop local book when exchange rejects reduce-only (no position to close)."""
+        log.warning(
+            "clearing ghost local pos %s — %s",
+            pos.pair,
+            detail,
+        )
+        self._clear_pending_exit(pos)
+        self._clear_exit_maker_state(pos)
+        pos.exit_order_id = ""
+        pos.exit_cli_ord_id = ""
+        pos.open = False
+        pos.size = 0.0
+        self._missed_exchange_counts.pop(pos.pair, None)
+
+    def _cancel_exit_maker(self, pos: FutLivePosition) -> None:
+        oid = str(pos.exit_maker_oid or pos.exit_order_id or "")
+        cli = str(pos.exit_maker_cli or pos.exit_cli_ord_id or "")
+        if not oid and not cli:
+            self._clear_exit_maker_state(pos)
+            return
+        if self.dry_run:
+            self._clear_exit_maker_state(pos)
+            pos.exit_order_id = ""
+            pos.exit_cli_ord_id = ""
+            return
+        try:
+            if self._router is not None:
+                self._router.cancel_order(order_id=oid or None, cli_ord_id=cli or None)
+            elif oid or cli:
+                self.client.cancel_order(order_id=oid or None, cli_ord_id=cli or None)
+        except Exception:
+            log.warning(
+                "cancel exit maker failed pair=%s oid=%s",
+                pos.pair,
+                oid or "-",
+                exc_info=True,
+            )
+        self._clear_pending_exit(pos)
+        self._clear_exit_maker_state(pos)
+        pos.exit_order_id = ""
+        pos.exit_cli_ord_id = ""
+
+    def _exit_limit_px(
+        self, pos: FutLivePosition, ticker: TickerSnap, reason: str
+    ) -> float:
+        meta = self.engine.meta.get(pos.pair)
+        tick = float(meta.tick_size) if meta and meta.tick_size > 0 else 0.01
+        bid = float(ticker.bid) if ticker.bid > 0 else float(ticker.mid)
+        ask = float(ticker.ask) if ticker.ask > 0 else float(ticker.mid)
+        if pos.side == "long":
+            px = bid - tick if reason == "sl" else bid
+        else:
+            px = ask + tick if reason == "sl" else ask
+        return round_fut_price(px, tick)
+
+    def _send_exit_order(
+        self,
+        pos: FutLivePosition,
+        *,
+        order_type: str,
+        limit_px: float | None,
+        post_only: bool,
+        cli: str,
+        mid: float,
+    ) -> dict[str, Any]:
+        close_side = "sell" if pos.side == "long" else "buy"
+        if self._router is not None:
+            from stink_quoter.futures.portfolio.router import OrderIntent
+
+            return self._router.submit(
+                OrderIntent(
+                    strategy="stink",
+                    pair=pos.pair,
                     side=close_side,
                     size=pos.size,
-                    reduceOnly="true",
-                    cliOrdId=cli,
+                    price=limit_px,
+                    order_type=order_type,
+                    post_only=post_only,
+                    reduce_only=True,
+                    cli_ord_id=cli,
+                ),
+                marks={pos.pair: mid},
+            )
+        params: dict[str, Any] = {
+            "orderType": order_type,
+            "symbol": pos.pair,
+            "side": close_side,
+            "size": pos.size,
+            "reduceOnly": "true",
+            "cliOrdId": cli,
+        }
+        if order_type == "lmt" and limit_px is not None:
+            params["limitPrice"] = limit_px
+            if post_only:
+                params["postOnly"] = "true"
+        return self.client.send_order(**params)
+
+    def _handle_exit_send_response(
+        self,
+        pos: FutLivePosition,
+        resp: dict[str, Any],
+        *,
+        reason: str,
+        cli: str,
+        px_hint: float,
+        mid: float,
+        maker: bool,
+    ) -> bool:
+        """Return True when exit path is complete (filled+closed or market sent)."""
+        if resp.get("result") == "error" or resp.get("error"):
+            err = str(resp.get("error") or "")
+            if "wouldnotreduceposition" in err.lower():
+                self._clear_ghost_position(pos, detail=err)
+                return True
+            log.error("exit router reject pair=%s error=%s", pos.pair, resp.get("error"))
+            return False
+        st = resp.get("sendStatus") or {}
+        oid = str(st.get("order_id") or "")
+        status = str(st.get("status") or "")
+        otype = "lmt" if maker else "mkt"
+        log.info(
+            "EXIT_ORDER type=%s side=%s pair=%s status=%s oid=%s reason=%s",
+            otype,
+            "sell" if pos.side == "long" else "buy",
+            pos.pair,
+            status,
+            oid,
+            reason,
+        )
+        if oid:
+            self._pending_exits[oid] = pos
+        self._pending_exits[cli] = pos
+        pos.exit_order_id = oid
+        pos.exit_cli_ord_id = cli
+        if maker:
+            pos.exit_maker_oid = oid
+            pos.exit_maker_cli = cli
+        fill_px = px_hint
+        exit_fee: float | None = None
+        exit_type = ""
+        for ev in st.get("orderEvents") or []:
+            if "price" in (ev.get("order") or {}):
+                fill_px = float(ev["order"]["price"])
+            if ev.get("type") == "EXECUTION" and "price" in ev:
+                fill_px = float(ev["price"])
+            fee_raw = ev.get("fee_paid") or ev.get("fee")
+            if fee_raw is not None:
+                try:
+                    exit_fee = float(fee_raw)
+                except (TypeError, ValueError):
+                    pass
+            if ev.get("fill_type"):
+                exit_type = str(ev["fill_type"])
+        if status in ("placed",):
+            return True
+        if status == "wouldNotReducePosition":
+            self._clear_ghost_position(pos, detail="wouldNotReducePosition")
+            return True
+        if status in ("filled", "fullyFilled", "iocFullyFilled", "marketFilled"):
+            pos.pending_exit_px = float(fill_px)
+            pos.exit_resolve_cycles = 0
+            if exit_type:
+                pos.exit_fill_type = exit_type
+            if exit_fee is not None:
+                self._close_pending_exit(
+                    pos,
+                    px=fill_px,
+                    reason=reason,
+                    exit_order_id=oid,
+                    exit_fee=exit_fee,
+                    exit_fill_type=exit_type,
+                    exit_cli_ord_id=cli,
                 )
-                st = resp.get("sendStatus") or {}
-                oid = str(st.get("order_id") or "")
-                status = str(st.get("status") or "")
-                log.info("EXIT_ORDER side=%s pair=%s status=%s oid=%s", close_side, pos.pair, status, oid)
-                if oid:
-                    self._pending_exits[oid] = pos
-                self._pending_exits[cli] = pos
-                pos.exit_order_id = oid
-                pos.exit_cli_ord_id = cli
-                if status in ("placed", "filled", "fullyFilled", "iocFullyFilled", "marketFilled"):
-                    fill_px = px
-                    exit_fee: float | None = None
-                    exit_type = ""
-                    for ev in st.get("orderEvents") or []:
-                        if "price" in (ev.get("order") or {}):
-                            fill_px = float(ev["order"]["price"])
-                        if ev.get("type") == "EXECUTION" and "price" in ev:
-                            fill_px = float(ev["price"])
-                        fee_raw = ev.get("fee_paid") or ev.get("fee")
-                        if fee_raw is not None:
-                            try:
-                                exit_fee = float(fee_raw)
-                            except (TypeError, ValueError):
-                                pass
-                        if ev.get("fill_type"):
-                            exit_type = str(ev["fill_type"])
-                    pos.pending_exit_px = float(fill_px)
-                    pos.exit_resolve_cycles = 0
-                    if exit_type:
-                        pos.exit_fill_type = exit_type
-                    if exit_fee is not None:
-                        # Exchange fee in sendorder response — close immediately.
-                        self._close_pending_exit(
-                            pos,
-                            px=fill_px,
-                            reason=reason,
-                            exit_order_id=oid,
-                            exit_fee=exit_fee,
-                            exit_fill_type=exit_type,
-                            exit_cli_ord_id=cli,
-                        )
-                    else:
-                        # Keep _pending_exits; resolve fee from fills_since / REST.
-                        log.info(
-                            "EXIT_FEE wait oid=%s pair=%s px=%.6g (exchange fee pending)",
-                            oid or "-",
-                            pos.pair,
-                            fill_px,
-                        )
-                else:
-                    log.error("exit rejected: %s", resp)
-                    if oid:
-                        self._pending_exits.pop(oid, None)
-                    self._pending_exits.pop(cli, None)
-                    pos.exit_order_id = ""
-                    pos.exit_cli_ord_id = ""
-            except Exception:
-                log.exception("exit failed pair=%s", pos.pair)
-        # Catch any exit fills that arrived via private WS while we were placing.
-        # Fee timeout resolve runs once per cycle in detect_fills (not here).
+                self._clear_exit_maker_state(pos)
+            else:
+                log.info(
+                    "EXIT_FEE wait oid=%s pair=%s px=%.6g (exchange fee pending)",
+                    oid or "-",
+                    pos.pair,
+                    fill_px,
+                )
+            return True
+        log.error("exit rejected: %s", resp)
+        if oid:
+            self._pending_exits.pop(oid, None)
+        self._pending_exits.pop(cli, None)
+        pos.exit_order_id = ""
+        pos.exit_cli_ord_id = ""
+        self._clear_exit_maker_state(pos)
+        return False
+
+    def _place_exit_maker(
+        self, pos: FutLivePosition, ticker: TickerSnap, reason: str
+    ) -> bool:
+        px = self._exit_limit_px(pos, ticker, reason)
+        mid = float(ticker.mid) if ticker.mid > 0 else px
+        cli = self._cli_id()
+        now = time.time()
+        if pos.exit_arm_ts <= 0:
+            pos.exit_arm_ts = now
+            pos.exit_mid_at_arm = mid
+        deadline_s = self.exit_sl_mkt_s if reason == "sl" else self.exit_mkt_fallback_s
+        pos.exit_maker_deadline = now + float(deadline_s)
+        pos.exit_maker_limit_px = px
+        pos.exit_maker_mid_at_place = mid
+        pos.pending_exit_reason = reason
+        if self.dry_run:
+            trade = self.engine.close_position(pos, px, f"dry_{reason}")
+            self._append_trade(trade)
+            return True
+        try:
+            self.cancel_all()
+            resp = self._send_exit_order(
+                pos,
+                order_type="lmt",
+                limit_px=px,
+                post_only=True,
+                cli=cli,
+                mid=mid,
+            )
+            return self._handle_exit_send_response(
+                pos, resp, reason=reason, cli=cli, px_hint=px, mid=mid, maker=True
+            )
+        except Exception:
+            log.exception("exit maker failed pair=%s", pos.pair)
+            return False
+
+    def _place_exit_market(
+        self, pos: FutLivePosition, ticker: TickerSnap, reason: str
+    ) -> bool:
+        px = float(ticker.last) if ticker.last > 0 else float(ticker.mid)
+        mid = float(ticker.mid) if ticker.mid > 0 else px
+        cli = self._cli_id()
+        pos.exit_force_market = True
+        pos.pending_exit_reason = reason
+        if self.dry_run:
+            trade = self.engine.close_position(pos, px, f"dry_{reason}")
+            self._append_trade(trade)
+            return True
+        try:
+            resp = self._send_exit_order(
+                pos,
+                order_type="mkt",
+                limit_px=None,
+                post_only=False,
+                cli=cli,
+                mid=mid,
+            )
+            return self._handle_exit_send_response(
+                pos, resp, reason=reason, cli=cli, px_hint=px, mid=mid, maker=False
+            )
+        except Exception:
+            log.exception("exit market failed pair=%s", pos.pair)
+            return False
+
+    def _fee_hurdle_allows_market(
+        self, pos: FutLivePosition, ticker: TickerSnap, reason: str
+    ) -> bool:
+        if reason == "sl":
+            return True
+        from stink_quoter.strategy.exit_logic import exit_gross_meets_min
+
+        px = float(ticker.last) if ticker.last > 0 else float(ticker.mid)
+        return exit_gross_meets_min(
+            self.engine.params,
+            pos.fill_px,
+            px,
+            long=(pos.side == "long"),
+        )
+
+    def _manage_resting_exit(self, pos: FutLivePosition, ticker: TickerSnap) -> None:
+        if pos.exit_force_market or not pos.open:
+            return
+        if not (pos.exit_maker_oid or pos.exit_order_id):
+            return
+        reason = pos.pending_exit_reason or "exit"
+        now = time.time()
+        mid = float(ticker.mid) if ticker.mid > 0 else float(ticker.last)
+        if (
+            pos.exit_maker_mid_at_place > 0
+            and mid > 0
+            and self.exit_requote_bps > 0
+            and now < float(pos.exit_maker_deadline)
+        ):
+            drift_bps = abs(mid - pos.exit_maker_mid_at_place) / mid * 1e4
+            if drift_bps >= self.exit_requote_bps:
+                new_px = self._exit_limit_px(pos, ticker, reason)
+                if abs(new_px - pos.exit_maker_limit_px) > 1e-12:
+                    log.info(
+                        "EXIT_REQUOTE pair=%s drift=%.1fbps old=%.6g new=%.6g",
+                        pos.pair,
+                        drift_bps,
+                        pos.exit_maker_limit_px,
+                        new_px,
+                    )
+                    self._cancel_exit_maker(pos)
+                    self._place_exit_maker(pos, ticker, reason)
+                    return
+        if now >= float(pos.exit_maker_deadline):
+            if not self._fee_hurdle_allows_market(pos, ticker, reason):
+                log.info(
+                    "exit_mkt_fallback blocked fee_hurdle pair=%s reason=%s",
+                    pos.pair,
+                    reason,
+                )
+                self._cancel_exit_maker(pos)
+                return
+            log.info(
+                "EXIT_MKT_FALLBACK pair=%s reason=%s after=%.1fs",
+                pos.pair,
+                reason,
+                now - float(pos.exit_arm_ts or now),
+            )
+            self._cancel_exit_maker(pos)
+            self._place_exit_market(pos, ticker, reason)
+
+    def advance_exit_orders(self, tickers: dict[str, TickerSnap]) -> None:
+        """Requote or market-fallback resting maker exits."""
+        for pos in list(self.engine.state.open_positions):
+            ticker = tickers.get(pos.pair)
+            if ticker is None:
+                continue
+            self._manage_resting_exit(pos, ticker)
+
+    def execute_exits(self, due: list[FutLivePosition], tickers: dict[str, TickerSnap]) -> None:
+        for pos in due:
+            if pos.exit_order_id or pos.exit_cli_ord_id:
+                continue
+            ticker = tickers.get(pos.pair)
+            if ticker is None:
+                continue
+            reason = pos.pending_exit_reason or "exit"
+            self._place_exit_maker(pos, ticker, reason)
+        self.advance_exit_orders(tickers)
         self._drain_ws_fills()
         self.persist()
+
+    def resting_summary(self, *, stink_only: bool = True) -> list[str]:
+        """Resting entry orders: local book plus untracked exchange rows (*).
+
+        When ``stink_only`` (default), MM quotes (``skmm`` cli) are excluded so
+        armed/resting logs reflect stink occupancy, not inventory-MM on shared pairs.
+        """
+        out = [
+            f"{mo.side}:{mo.pair}@{mo.price:g}"
+            for mo in self.state.open_entries.values()
+        ]
+        tracked = set(self.state.open_entries)
+        seen: set[str] = set(out)
+        for o in self._cached_orders:
+            if stink_only and self._is_mm_exchange_order(o):
+                continue
+            sym = str(o.get("symbol") or o.get("instrument") or "")
+            oid = str(o.get("order_id") or o.get("orderId") or "")
+            if not sym.startswith("PF_") or not oid or oid in tracked:
+                continue
+            side = str(o.get("side") or "").lower()
+            if side.startswith("b"):
+                side = "buy"
+            elif side.startswith("s"):
+                side = "sell"
+            px = float(
+                o.get("limitPrice") or o.get("limit_price") or o.get("price") or 0.0
+            )
+            tag = f"{side}:{sym}@{px:g}*" if px > 0 else f"{side}:{sym}*"
+            if tag not in seen:
+                out.append(tag)
+                seen.add(tag)
+        return out
+
+    def _untracked_entry_matches_desired(
+        self, o: dict[str, Any], d: FutDesiredOrder
+    ) -> bool:
+        ex_side = str(o.get("side") or "").lower()
+        if ex_side.startswith("b"):
+            ex_side = "buy"
+        elif ex_side.startswith("s"):
+            ex_side = "sell"
+        ex_size = abs(float(o.get("size") or o.get("quantity") or 0.0))
+        ex_limit = float(
+            o.get("limitPrice") or o.get("limit_price") or o.get("price") or 0.0
+        )
+        if ex_side != d.side:
+            return False
+        if ex_size > 0 and abs(d.size - ex_size) > self._size_tolerance(d.pair):
+            return False
+        if (
+            ex_limit > 0
+            and abs(d.limit - ex_limit) / ex_limit * 1e4 >= self.price_replace_bps
+        ):
+            return False
+        return True
+
+    def _cancel_stale_exchange_entries(
+        self,
+        target_pair: str | None,
+        *,
+        want: dict[str, FutDesiredOrder] | None = None,
+    ) -> int:
+        """Cancel untracked stink resting orders that should not remain live.
+
+        When the engine winner rotates (e.g. HYPE → SOL), locally cancelled
+        orders can linger on the exchange. Also cancels stale clips on the
+        current target pair (price drift / post-exit orphans). MM orders
+        (``skmm`` cli) are left alone — pair lock handles shared MM pairs.
+        """
+        tracked_oids = set(self.state.open_entries)
+        want = want or {}
+        now = time.time()
+        stale: list[tuple[str, str, str]] = []
+        for o in self._cached_orders:
+            if not self._is_stink_exchange_order(o):
+                continue
+            sym = str(o.get("symbol") or o.get("instrument") or "")
+            if not sym.startswith("PF_"):
+                continue
+            oid = str(o.get("order_id") or o.get("orderId") or "")
+            if not oid or oid in tracked_oids:
+                continue
+            d = want.get(sym)
+            if d is not None and self._untracked_entry_matches_desired(o, d):
+                continue
+            if self.engine.open_position_for(sym):
+                stale.append((oid, sym, self._order_cli(o)))
+                continue
+            if self.engine.pair_rearm_blocked(sym, now=now):
+                stale.append((oid, sym, self._order_cli(o)))
+                continue
+            if sym in self._awaiting_flat_confirm:
+                age = now - float(self._awaiting_flat_confirm[sym])
+                if age < float(self.flat_confirm_grace_s):
+                    stale.append((oid, sym, self._order_cli(o)))
+                    continue
+            if target_pair is not None and sym == target_pair and d is not None:
+                continue
+            stale.append((oid, sym, self._order_cli(o)))
+        n = 0
+        for oid, sym, cli in stale:
+            if self._cancel_suppressed(oid):
+                continue
+            log.warning(
+                "stale entry cancel oid=%s pair=%s desired=%s",
+                oid,
+                sym,
+                target_pair or "-",
+            )
+            if self._cancel_orphan_order(oid, pair=sym, cli_ord_id=cli):
+                n += 1
+        return n
 
     def reconcile_entries(self, desired: list[FutDesiredOrder]) -> None:
         if self.state.kill_latched:
             return
         want = {d.pair: d for d in desired}
         self._desired_meta = want
+        target_pair = desired[0].pair if desired else None
+
+        n_stale = self._cancel_stale_exchange_entries(target_pair, want=want)
+
+        if target_pair:
+            for oid, mo in list(self.state.open_entries.items()):
+                if mo.pair != target_pair:
+                    self._cancel_entry(oid)
 
         # Cancel entries not desired or inventory full.
         # Occupancy = conservative union of local open + exchange snapshot +
         # post-exit flat-confirm blocks (prevents phantom-clear re-arm stack).
-        if self._inventory_full() or not desired:
+        # Do not count our own tracked resting entry — that is desired occupancy,
+        # not a filled slot (LINK place→cancel loop when max_positions=1).
+        if self._inventory_full(exclude_tracked_entry_pairs=True) or not desired:
             for oid, mo in list(self.state.open_entries.items()):
                 self._cancel_entry(oid)
             return
 
-        # Cancel mismatched
+        # Cancel mismatched (side, price, or size drift from fee-hurdle mult change).
         for oid, mo in list(self.state.open_entries.items()):
             d = want.get(mo.pair)
             if d is None or d.side != mo.side:
+                self._cancel_entry(oid)
+                continue
+            if mo.size > 0 and abs(d.size - mo.size) > self._size_tolerance(mo.pair):
+                log.info(
+                    "size drift cancel oid=%s pair=%s resting=%.8g desired=%.8g",
+                    oid,
+                    mo.pair,
+                    mo.size,
+                    d.size,
+                )
                 self._cancel_entry(oid)
                 continue
             # Replace if limit drifted
             if mo.price > 0 and abs(d.limit - mo.price) / mo.price * 1e4 >= self.price_replace_bps:
                 self._cancel_entry(oid)
 
-        # Place missing (at most one global)
+        # Orphan guard: stink resting on desired pair not tracked locally.
+        tracked_oids = set(self.state.open_entries)
+        for o in self._cached_orders:
+            if not self._is_stink_exchange_order(o):
+                continue
+            sym = str(o.get("symbol") or o.get("instrument") or "")
+            if not sym.startswith("PF_"):
+                continue
+            d = want.get(sym)
+            if d is None:
+                continue
+            oid = str(o.get("order_id") or o.get("orderId") or "")
+            if not oid or oid in tracked_oids:
+                continue
+            if self._cancel_suppressed(oid):
+                continue
+            ex_side = str(o.get("side") or "").lower()
+            if ex_side.startswith("b"):
+                ex_side = "buy"
+            elif ex_side.startswith("s"):
+                ex_side = "sell"
+            ex_size = abs(float(o.get("size") or o.get("quantity") or 0.0))
+            ex_limit = float(
+                o.get("limitPrice") or o.get("limit_price") or o.get("price") or 0.0
+            )
+            cli = str(o.get("cliOrdId") or o.get("cli_ord_id") or "")
+            side_bad = ex_side != d.side
+            size_bad = ex_size > 0 and abs(d.size - ex_size) > self._size_tolerance(sym)
+            price_bad = (
+                ex_limit > 0
+                and abs(d.limit - ex_limit) / ex_limit * 1e4 >= self.price_replace_bps
+            )
+            if side_bad or size_bad or price_bad:
+                log.warning(
+                    "orphan entry cancel oid=%s pair=%s side=%s/%s size=%.8g/%.8g "
+                    "limit=%.6g/%.6g",
+                    oid,
+                    sym,
+                    ex_side,
+                    d.side,
+                    ex_size,
+                    d.size,
+                    ex_limit,
+                    d.limit,
+                )
+                self._cancel_orphan_order(oid, pair=sym, cli_ord_id=cli)
+                return
+
+        # Place missing (at most one global; hard cap on stink resting count).
+        if len(self._resting_entries()) >= self.max_resting_orders:
+            return
         if self.state.open_entries:
             return
         if not desired:
             return
+        if self._wrong_pair_stink_resting(target_pair):
+            if n_stale:
+                log.info(
+                    "defer place desired=%s — cancelled %d stale, book sync pending",
+                    target_pair,
+                    n_stale,
+                )
+            return
         if self._inventory_full():
             return
         d = desired[0]
+        now = time.time()
+        if self.engine.pair_rearm_blocked(d.pair, now=now):
+            log.info("skip entry pair=%s — rearm cooldown", d.pair)
+            return
         # Never stack onto a symbol still open on exchange / awaiting flat.
         if d.pair in self._inventory_slot_pairs():
             log.info(
@@ -995,15 +1708,102 @@ class FuturesLiveBroker:
             return
         self._place_entry(d)
 
+    def _size_tolerance(self, pair: str) -> float:
+        """One contract step at instrument ``size_decimals``."""
+        meta = self.engine.meta.get(pair)
+        if meta is None:
+            return 1e-9
+        return 10 ** (-int(meta.size_decimals))
+
+    def _cancel_orphan_order(
+        self, order_id: str, *, pair: str, cli_ord_id: str = ""
+    ) -> bool:
+        if self.dry_run:
+            log.info("dry_run cancel orphan oid=%s pair=%s", order_id, pair)
+            return True
+        if self._cancel_suppressed(order_id):
+            return False
+        try:
+            if self._router is not None:
+                resp = self._router.cancel_order(
+                    order_id=order_id, cli_ord_id=cli_ord_id or None
+                )
+            else:
+                resp = self.client.cancel_order(
+                    order_id=order_id,
+                    cli_ord_id=cli_ord_id or None,
+                )
+            status = self._cancel_status(resp)
+            self._note_cancel_attempt(order_id, status=status)
+            if status.lower() in ("notfound", "noorderstocancel"):
+                log.warning(
+                    "cancel orphan notFound oid=%s pair=%s cli=%s — WS ghost; suppress",
+                    order_id,
+                    pair,
+                    cli_ord_id or "-",
+                )
+            else:
+                log.info(
+                    "cancel orphan entry oid=%s pair=%s status=%s",
+                    order_id,
+                    pair,
+                    status or "-",
+                )
+            self._drop_cached_order(order_id)
+            return True
+        except Exception:
+            self._note_cancel_attempt(order_id)
+            log.warning(
+                "cancel orphan failed oid=%s pair=%s — exchange may still be occupied",
+                order_id,
+                pair,
+                exc_info=True,
+            )
+            return False
+
     def _cancel_entry(self, order_id: str) -> None:
-        mo = self.state.open_entries.pop(order_id, None)
-        if self.dry_run or mo is None:
+        mo = self.state.open_entries.get(order_id)
+        if mo is None:
+            return
+        if self.dry_run:
+            self.state.open_entries.pop(order_id, None)
             return
         try:
-            self.client.cancel_order(order_id=order_id)
-            log.info("cancel entry oid=%s pair=%s", order_id, mo.pair)
+            if self._router is not None:
+                resp = self._router.cancel_order(
+                    order_id=order_id,
+                    cli_ord_id=mo.cli_ord_id or None,
+                )
+            else:
+                resp = self.client.cancel_order(
+                    order_id=order_id,
+                    cli_ord_id=mo.cli_ord_id or None,
+                )
+            status = self._cancel_status(resp)
+            self._note_cancel_attempt(order_id, status=status)
+            self.state.open_entries.pop(order_id, None)
+            self._drop_cached_order(order_id)
+            if status.lower() in ("notfound", "noorderstocancel"):
+                log.warning(
+                    "cancel entry notFound oid=%s pair=%s — treating as gone",
+                    order_id,
+                    mo.pair,
+                )
+            else:
+                log.info(
+                    "cancel entry oid=%s pair=%s status=%s",
+                    order_id,
+                    mo.pair,
+                    status or "-",
+                )
         except Exception:
-            log.exception("cancel entry failed oid=%s", order_id)
+            self._note_cancel_attempt(order_id)
+            log.warning(
+                "cancel entry failed oid=%s pair=%s — retaining local tracking",
+                order_id,
+                mo.pair,
+                exc_info=True,
+            )
 
     def _place_entry(self, d: FutDesiredOrder) -> None:
         if self.dry_run:
@@ -1018,15 +1818,45 @@ class FuturesLiveBroker:
         cli = self._cli_id()
         arm_ts = time.time()
         try:
-            resp = self.client.send_order(
-                orderType="lmt",
-                symbol=d.pair,
-                side=d.side,
-                size=d.size,
-                limitPrice=d.limit,
-                postOnly="true",
-                cliOrdId=cli,
-            )
+            if self._router is not None:
+                from stink_quoter.futures.portfolio.router import OrderIntent
+
+                marks = (
+                    {d.pair: float(d.mid)}
+                    if math.isfinite(d.mid) and d.mid > 0
+                    else None
+                )
+                resp = self._router.submit(
+                    OrderIntent(
+                        strategy="stink",
+                        pair=d.pair,
+                        side=d.side,
+                        size=d.size,
+                        price=d.limit,
+                        order_type="lmt",
+                        post_only=True,
+                        reduce_only=False,
+                        cli_ord_id=cli,
+                    ),
+                    marks=marks,
+                )
+                if resp.get("result") == "error" or resp.get("error"):
+                    log.warning(
+                        "entry router reject pair=%s error=%s",
+                        d.pair,
+                        resp.get("error"),
+                    )
+                    return
+            else:
+                resp = self.client.send_order(
+                    orderType="lmt",
+                    symbol=d.pair,
+                    side=d.side,
+                    size=d.size,
+                    limitPrice=d.limit,
+                    postOnly="true",
+                    cliOrdId=cli,
+                )
             st = resp.get("sendStatus") or {}
             status = str(st.get("status") or "")
             oid = str(st.get("order_id") or "")

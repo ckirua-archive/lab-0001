@@ -37,7 +37,7 @@ from stink_quoter.strategy.sim import (
 from stink_quoter.strategy.stink import StinkParams
 
 from .exchange import PairMeta, clamp_to_exchange_mins, round_price
-from .market import RollingMarket, TickerSnap, TradeTick
+from .market import RollingMarket, TickerSnap, TradeTick, live_exit_ohlc
 
 log = logging.getLogger("stink_quoter.live.engine")
 
@@ -45,8 +45,8 @@ log = logging.getLogger("stink_quoter.live.engine")
 def vol5_lb48_lvn_params(*, equity_usd: float | None = None) -> StinkParams:
     """Research promote candidate: volume bars V=5 (USD-scaled), lb=48, lvn.
 
-    Exit: trail after +8 bps by 4 bps (else 15m timeout) — preferred under fees
-    for both spot expand and futures trail stress (was +12/−6).
+    Exit: trail after +12 bps by 6 bps (else 15m timeout) with min 8 bps gross
+    at trail stop so mkt exits clear maker+taker fees. Was +8/−4 (too tight live).
     """
     p = multipair_paper_params(equity_usd=equity_usd)
     return p.with_updates(
@@ -62,11 +62,20 @@ def vol5_lb48_lvn_params(*, equity_usd: float | None = None) -> StinkParams:
         max_positions=1,
         exit_mode="trail",
         exit_horizon_m=15,
-        exit_trail_activate_bps=8.0,
-        exit_trail_bps=4.0,
+        exit_trail_activate_bps=12.0,
+        exit_trail_bps=6.0,
+        exit_min_gross_bps=8.0,
         take_profit=None,
         stop_loss=None,
     )
+
+
+@dataclass(slots=True)
+class LiveExecPolicy:
+    """Spot live execution knobs (mirrors futures ``FuturesExecPolicy`` subset)."""
+
+    min_hold_s: float = 0.0
+    exit_trail_arm_delay_s: float = 60.0
 
 
 @dataclass(slots=True)
@@ -101,6 +110,13 @@ class LivePosition:
     ref_high_at_fill: float = float("nan")
     pending_exit_frac: float = 1.0  # size fraction requested on last due signal
     pending_exit_reason: str = ""
+    trail_arm_eligible_ts: float = 0.0
+    # Maker-first exit (live broker).
+    exit_maker_txid: str = ""
+    exit_maker_deadline: float = 0.0
+    exit_maker_limit_px: float = float("nan")
+    exit_maker_mid_at_place: float = float("nan")
+    exit_arm_ts: float = 0.0
 
 
 @dataclass
@@ -145,6 +161,7 @@ class MultipairEngine:
         pair_meta: dict[str, PairMeta] | None = None,
         fee_bps: float | None = None,
         btc_ref_pair: str = "XBTUSDC",
+        exec_policy: LiveExecPolicy | None = None,
     ) -> None:
         params.validate()
         self.params = params
@@ -152,6 +169,7 @@ class MultipairEngine:
         self.pair_meta = pair_meta or {}
         self.fee = (fee_bps if fee_bps is not None else params.fee_bps) * 1e-4
         self.btc_ref_pair = btc_ref_pair if btc_ref_pair in pairs else pairs[0]
+        self.exec_policy = exec_policy or LiveExecPolicy()
         self.markets: dict[str, RollingMarket] = {p: RollingMarket(pair=p) for p in pairs}
         self.state = MultipairState(params=params)
         self._profile_cache: dict[str, float] = {}  # pair → last limit
@@ -211,6 +229,8 @@ class MultipairEngine:
             orig_size=size,
             ref_high_at_fill=ref,
         )
+        delay = float(self.exec_policy.exit_trail_arm_delay_s)
+        pos.trail_arm_eligible_ts = now if delay <= 0.0 else now + delay
         self.state.positions.append(pos)
         log.info(
             "FILL pair=%s px=%.6g size=%.8g depth=%.4f tp=%.6g mode=%s txid=%s",
@@ -351,23 +371,46 @@ class MultipairEngine:
         """
         due: list[LivePosition] = []
         p = self.params
+        min_hold = float(self.exec_policy.min_hold_s)
+        horizon_s = float(p.exit_horizon_m) * 60.0
+        defer_cap_s = horizon_s + 1800.0
         for pos in list(self.state.open_positions):
+            if pos.exit_maker_txid or pos.exit_txid:
+                continue
+            if min_hold > 0.0 and (float(now) - float(pos.fill_ts)) < min_hold:
+                continue
             ticker = tickers.get(pos.pair)
-            last = float(ticker.last) if ticker else float("nan")
-            if not np.isfinite(last):
+            if ticker is None:
+                continue
+            hi, lo, cl = live_exit_ohlc(ticker)
+            if not (np.isfinite(hi) and np.isfinite(lo) and np.isfinite(cl)):
                 continue
             book = pos.exit_book or ExitBook(peak_px=pos.fill_px)
+            timed_out = now >= pos.exit_ts
+            trail_arm_eligible = float(now) >= float(pos.trail_arm_eligible_ts)
             slices = evaluate_exit_with_fill(
                 p,
                 book,
                 fill_px=pos.fill_px,
-                high=last,
-                low=last,
-                close=last,
-                timed_out=(now >= pos.exit_ts),
-                last=last,
+                high=hi,
+                low=lo,
+                close=cl,
+                timed_out=timed_out,
+                trail_arm_eligible=trail_arm_eligible,
+                block_trail_fire_same_eval=True,
             )
             pos.exit_book = book
+            if timed_out and not slices:
+                max_exit = float(pos.fill_ts) + defer_cap_s
+                bump = 60.0
+                if float(pos.exit_ts) + bump <= max_exit:
+                    pos.exit_ts = float(pos.exit_ts) + bump
+                    log.info(
+                        "exit_deferred fee_hurdle pair=%s exit_ts=%.0f",
+                        pos.pair,
+                        pos.exit_ts,
+                    )
+                continue
             if not slices:
                 continue
             # Live: one market sell per cycle (first slice); scale remainder next cycle.

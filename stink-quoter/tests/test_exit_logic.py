@@ -112,6 +112,55 @@ def test_trail_early_flatten_unarmed():
     assert len(slices) == 1 and slices[0].reason == "early_flatten"
 
 
+def test_live_exit_ohlc_stale_last_does_not_arm_trail():
+    """Regression: stale last trade must not arm trail when bid/ask already fell."""
+    from stink_quoter.live.market import TickerSnap, live_exit_ohlc
+
+    p = StinkParams(
+        exit_mode="trail",
+        exit_horizon_m=15,
+        exit_trail_activate_bps=8.0,
+        exit_trail_bps=4.0,
+    )
+    fill = 197.44
+    tick = TickerSnap(
+        pair="PF_TAOUSD",
+        mid=197.515,
+        bid=197.40,
+        ask=197.55,
+        last=198.455,
+        ts=0.0,
+    )
+    hi, lo, cl = live_exit_ohlc(tick)
+    book = init_exit_book(p, fill_px=fill, ref_high=200.0)
+    slices = evaluate_exit_with_fill(
+        p, book, fill_px=fill, high=hi, low=lo, close=cl, timed_out=False
+    )
+    assert slices == []
+    assert not book.trail_armed
+
+    book_stale = init_exit_book(p, fill_px=fill, ref_high=200.0)
+    evaluate_exit_with_fill(
+        p,
+        book_stale,
+        fill_px=fill,
+        high=198.455,
+        low=197.08,
+        close=197.40,
+        timed_out=False,
+    )
+    assert book_stale.trail_armed
+    assert evaluate_exit_with_fill(
+        p,
+        book_stale,
+        fill_px=fill,
+        high=198.455,
+        low=197.08,
+        close=197.08,
+        timed_out=False,
+    )
+
+
 def test_trail_partial_tp_bps():
     p = StinkParams(
         exit_mode="trail",
@@ -129,6 +178,108 @@ def test_trail_partial_tp_bps():
     assert len(slices) == 1
     assert slices[0].reason == "tp_partial"
     assert abs(slices[0].size_frac - 0.4) < 1e-12
+
+
+def test_timeout_blocked_when_gross_below_min():
+    """Timeout must defer when close gross is below exit_min_gross_bps."""
+    p = StinkParams(
+        exit_mode="trail",
+        exit_horizon_m=15,
+        exit_trail_activate_bps=20.0,
+        exit_trail_bps=6.0,
+        exit_min_gross_bps=8.0,
+    )
+    book = init_exit_book(p, fill_px=100.0, ref_high=103.0)
+    slices = evaluate_exit_with_fill(
+        p,
+        book,
+        fill_px=100.0,
+        high=100.02,
+        low=99.98,
+        close=100.01,
+        timed_out=True,
+    )
+    assert slices == []
+
+
+def test_trail_cannot_arm_before_delay():
+    p = StinkParams(
+        exit_mode="trail",
+        exit_horizon_m=15,
+        exit_trail_activate_bps=8.0,
+        exit_trail_bps=4.0,
+    )
+    book = init_exit_book(p, fill_px=100.0, ref_high=103.0)
+    slices = evaluate_exit_with_fill(
+        p,
+        book,
+        fill_px=100.0,
+        high=100.10,
+        low=100.08,
+        close=100.09,
+        timed_out=False,
+        trail_arm_eligible=False,
+    )
+    assert slices == []
+    assert not book.trail_armed
+
+
+def test_same_poll_arm_fire_blocked():
+    """Trail must not fire on the same eval that arms it."""
+    p = StinkParams(
+        exit_mode="trail",
+        exit_horizon_m=15,
+        exit_trail_activate_bps=8.0,
+        exit_trail_bps=4.0,
+        exit_min_gross_bps=0.0,
+    )
+    book = init_exit_book(p, fill_px=100.0, ref_high=103.0)
+    slices = evaluate_exit_with_fill(
+        p,
+        book,
+        fill_px=100.0,
+        high=100.10,
+        low=100.05,
+        close=100.06,
+        timed_out=False,
+        trail_arm_eligible=True,
+        block_trail_fire_same_eval=True,
+    )
+    assert book.trail_armed
+    assert slices == []
+    slices2 = evaluate_exit_with_fill(
+        p,
+        book,
+        fill_px=100.0,
+        high=100.10,
+        low=100.05,
+        close=100.06,
+        timed_out=False,
+    )
+    assert len(slices2) == 1 and slices2[0].reason == "trail"
+
+
+def test_trail_min_gross_blocks_fee_eating_short_exit():
+    """Regression: +8/-4 trail + mkt exit must not fire at ~4bps gross."""
+    from stink_quoter.futures.exit_short import evaluate_short_exit, init_short_exit_book
+
+    p = StinkParams(
+        exit_mode="trail",
+        exit_horizon_m=240,
+        exit_trail_activate_bps=8.0,
+        exit_trail_bps=4.0,
+        exit_min_gross_bps=8.0,
+    )
+    fill = 62.342
+    book = init_short_exit_book(p, fill_px=fill, ref_low=fill)
+    evaluate_short_exit(
+        p, book, fill_px=fill, high=62.305, low=62.29, close=62.298, timed_out=False
+    )
+    assert book.trail_armed
+    slices = evaluate_short_exit(
+        p, book, fill_px=fill, high=62.36, low=62.345, close=62.352, timed_out=False
+    )
+    assert slices == []
 
 
 def test_pick_hvn_above_band():

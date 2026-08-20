@@ -1,9 +1,13 @@
 [Unit]
 Description=Stink-quoter FUTURES LIVE PF_ (both, $100 risk, ≤0.4x notional, 10 names)
-After=network-online.target stink-quoter-gateway.service
+After=network-online.target stink-quoter-gateway.service stink-quoter-gateway-cpp.service
 Wants=network-online.target
-Requires=stink-quoter-gateway.service
-PartOf=stink-quoter-gateway.service
+# Either Python (stink-quoter-gateway) or C++ (stink-quoter-gateway-cpp) may own the
+# shared socket; those units Conflicts= each other. systemd cannot OR Requires, so:
+# soft-want both, PartOf both (stop live when the active gateway stops), and
+# health-gate the socket + WS before start; ExecStartPre arms deadman (see below).
+Wants=stink-quoter-gateway.service stink-quoter-gateway-cpp.service
+PartOf=stink-quoter-gateway.service stink-quoter-gateway-cpp.service
 
 [Service]
 Type=simple
@@ -17,8 +21,22 @@ Environment=STINK_FUTURES_EQUITY_USD=100
 Environment=STINK_FUTURES_MAX_DAILY_LOSS_USD=15
 Environment=STINK_FUTURES_DEADMAN_S=90
 Environment=STINK_FEE_HURDLE=1
+Environment=STINK_FUTURES_REARM_COOLDOWN_S=120
+Environment=STINK_FUTURES_MIN_REARM_GAP_S=180
+Environment=STINK_FUTURES_MAX_RESTING_ORDERS=1
+Environment=STINK_PORTFOLIO_ROUTER=1
+Environment=STINK_PORTFOLIO_MAX_NOTIONAL_USD=80
+Environment=STINK_STINK_MAX_NOTIONAL_USD=40
 Environment=STINK_GATEWAY_URL=unix:///run/user/1000/stink-quoter-gateway.sock
+Environment=STINK_GATEWAY_SHM=1
 Environment=STINK_GATEWAY_OWN_DEADMAN=1
+Environment=STINK_GATEWAY_HEALTH_TIMEOUT_S=90
+# Stop disarms deadman; do not require it pre-armed (chicken-and-egg on restart).
+Environment=STINK_GATEWAY_HEALTH_REQUIRE_DEADMAN=0
+Environment=STINK_GATEWAY_HEALTH_ARM_DEADMAN=1
+Environment=STINK_GATEWAY_HEALTH_REQUIRE_SPOT_WS=0
+ExecStartPre=/usr/bin/test -S /run/user/1000/stink-quoter-gateway.sock
+ExecStartPre=/home/dev/dev/lab/stink-quoter/deploy/wait_gateway_healthy.sh
 ExecStart=/home/dev/.venvs/dev/bin/python -m stink_quoter.futures.live_runner \
   --live \
   --mode both \

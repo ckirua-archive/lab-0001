@@ -123,6 +123,9 @@ class StinkParams:
     # Trail micro: fixed partial TP (bps favorable vs fill) then trail remainder.
     # None/0 = off. Uses exit_scale_frac for the scale-out size.
     exit_partial_tp_bps: float | None = None
+    # Trail: do not fire trail exit unless gross at trail stop is at least this many
+    # bps vs fill (covers maker+taker fees; avoids mkt exit at ~0 bps). None/0 = off.
+    exit_min_gross_bps: float | None = None
 
     # Inventory: max concurrent open lots (one lot per filled rung).
     # Default 1 = single inventory unit (shallowest touch wins if several arm).
@@ -203,6 +206,8 @@ class StinkParams:
             raise ValueError("exit_underwater_flatten_bps must be >= 0 when set")
         if self.exit_partial_tp_bps is not None and float(self.exit_partial_tp_bps) < 0:
             raise ValueError("exit_partial_tp_bps must be >= 0 when set")
+        if self.exit_min_gross_bps is not None and float(self.exit_min_gross_bps) < 0:
+            raise ValueError("exit_min_gross_bps must be >= 0 when set")
         if self.max_positions < 1:
             raise ValueError("max_positions must be >= 1")
         mode = self.placement_mode.lower().strip()

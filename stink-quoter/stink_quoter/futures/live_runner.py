@@ -113,6 +113,11 @@ def _env_float(name: str, default: float) -> float:
     return float(raw) if raw else default
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    return int(raw) if raw else default
+
+
 def _env_bool(name: str, default: bool) -> bool:
     raw = os.environ.get(name, "").strip().lower()
     if not raw:
@@ -268,13 +273,30 @@ def _cycle_wait(
 
     remain = max(0.0, adaptive - max(elapsed, float(floor_s)))
     ws_ok = ws is not None and ws.is_healthy()
-    if ws_ok and remain > 0:
-        # Wake early on ticker/trade; idle stretch only if tape is quiet.
-        woken = ws.wait(remain)
-        delay = max(elapsed, float(floor_s)) + (0.0 if woken else remain)
-        return delay
     if remain > 0:
-        time.sleep(remain)
+        try:
+            from stink_quoter.gateway import shm_binder
+
+            if shm_binder.notify_ring_available():
+                woken = shm_binder.wait_cycle_notifications(
+                    remain=remain,
+                    armed=armed,
+                    holding=holding,
+                    ws=ws,
+                    ws_ok=ws_ok,
+                )
+                delay = max(elapsed, float(floor_s)) + (0.0 if woken else remain)
+                return delay
+            if ws_ok:
+                woken = ws.wait(remain)
+                delay = max(elapsed, float(floor_s)) + (0.0 if woken else remain)
+                return delay
+            time.sleep(remain)
+        except Exception:
+            if ws_ok:
+                woken = ws.wait(remain)
+                return max(elapsed, float(floor_s)) + (0.0 if woken else remain)
+            time.sleep(remain)
     if ws is not None and not ws_ok:
         log.debug(
             "ws unhealthy; REST pacing poll=%.1fs status=%s",
@@ -288,9 +310,13 @@ def run_loop(args: argparse.Namespace) -> int:
     from stink_quoter.futures.live_broker import DEFAULT_STATE, FuturesLiveBroker
     from stink_quoter.futures.live_engine import (
         DEFAULT_LIVE_PF,
+        FuturesExecPolicy,
         FuturesLiveEngine,
         futures_live_params,
     )
+    from stink_quoter.futures.portfolio.config import portfolio_router_enabled
+    from stink_quoter.futures.portfolio.risk import PortfolioRiskEngine
+    from stink_quoter.futures.portfolio.router import PairLock, SmartOrderRouter
     from stink_quoter.futures.ws_market import FuturesWsMarketFeed
     from stink_quoter.gateway.factory import (
         gateway_enabled,
@@ -325,6 +351,21 @@ def run_loop(args: argparse.Namespace) -> int:
         return 2
 
     params = futures_live_params(equity_usd=equity)
+    exit_hz = os.environ.get("STINK_FUTURES_EXIT_HORIZON_M", "").strip()
+    if exit_hz:
+        params = params.with_updates(exit_horizon_m=int(exit_hz))
+    from stink_quoter.futures.stop_loss import parse_stop_loss_env
+
+    stop_loss_policy = parse_stop_loss_env(
+        params,
+        stop_loss_raw=os.environ.get("STINK_FUTURES_STOP_LOSS", ""),
+        pairs_json=os.environ.get("STINK_FUTURES_STOP_LOSS_PAIRS", ""),
+        vol_floor_raw=os.environ.get("STINK_FUTURES_STOP_LOSS_VOL_FLOOR", ""),
+        vol_cap_raw=os.environ.get("STINK_FUTURES_STOP_LOSS_VOL_CAP", ""),
+    )
+    # Legacy: numeric STINK_FUTURES_STOP_LOSS also sets params.stop_loss for logs/sim parity.
+    if stop_loss_policy.mode == "fixed" and stop_loss_policy.fixed_frac > 0:
+        params = params.with_updates(stop_loss=float(stop_loss_policy.fixed_frac))
     from stink_quoter.futures.fee_hurdle import (
         fee_hurdle_env_enabled,
         frozen_fee_hurdle_policy,
@@ -390,6 +431,27 @@ def run_loop(args: argparse.Namespace) -> int:
     else:
         log.info("fee_hurdle OFF (STINK_FEE_HURDLE=0)")
 
+    rearm_cooldown_s = _env_float("STINK_FUTURES_REARM_COOLDOWN_S", 120.0)
+    min_rearm_gap_s = _env_float("STINK_FUTURES_MIN_REARM_GAP_S", 120.0)
+    min_hold_s = _env_float("STINK_FUTURES_MIN_HOLD_S", 45.0)
+    exit_trail_arm_delay_s = _env_float("STINK_EXIT_TRAIL_ARM_DELAY_S", 60.0)
+    exec_policy = FuturesExecPolicy(
+        rearm_cooldown_s_after_trail=rearm_cooldown_s,
+        min_rearm_gap_s=min_rearm_gap_s,
+        min_hold_s=min_hold_s,
+        exit_trail_arm_delay_s=exit_trail_arm_delay_s,
+    )
+    log.info(
+        "exec_policy rearm_cooldown_s=%.0f min_rearm_gap_s=%.0f min_hold_s=%.0f "
+        "exit_trail_arm_delay_s=%.0f arm_cancel_mid_walk_bps=%.0f exit_min_gross_bps=%s",
+        exec_policy.rearm_cooldown_s_after_trail,
+        exec_policy.min_rearm_gap_s,
+        exec_policy.min_hold_s,
+        exec_policy.exit_trail_arm_delay_s,
+        exec_policy.arm_cancel_mid_walk_bps,
+        params.exit_min_gross_bps,
+    )
+
     log.info(
         "entry_pack sell_flow_arm=%s profile_min_depth=%.4f profile_max_depth=%.4f",
         params.sell_flow_arm,
@@ -398,7 +460,13 @@ def run_loop(args: argparse.Namespace) -> int:
     )
 
     engine = FuturesLiveEngine(
-        params, pairs, mode=args.mode, meta=meta, entry_size_mult=entry_cb
+        params,
+        pairs,
+        mode=args.mode,
+        meta=meta,
+        exec_policy=exec_policy,
+        entry_size_mult=entry_cb,
+        stop_loss_policy=stop_loss_policy,
     )
     market_client = make_futures_public()
     state_path = Path(args.state or os.environ.get("STINK_FUTURES_LIVE_STATE") or DEFAULT_STATE)
@@ -409,6 +477,38 @@ def run_loop(args: argparse.Namespace) -> int:
         dry_run=not real_orders,
         deadman_s=int(_env_float("STINK_FUTURES_DEADMAN_S", 90)),
     )
+    if portfolio_router_enabled():
+        risk = PortfolioRiskEngine(client)
+
+        def _stink_state(pair: str) -> tuple[bool, bool]:
+            has_pos = engine.open_position_for(pair) is not None
+            has_rest = any(o.pair == pair for o in broker.state.open_entries.values())
+            if has_pos or has_rest:
+                return has_pos, has_rest
+            now = time.time()
+            if pair in broker._awaiting_flat_confirm:
+                age = now - float(broker._awaiting_flat_confirm[pair])
+                if age < float(broker.flat_confirm_grace_s):
+                    return True, False
+            if engine.pair_rearm_blocked(pair, now=now):
+                return True, False
+            return False, False
+
+        broker._router = SmartOrderRouter(
+            client,
+            risk,
+            PairLock(),
+            stink_state=_stink_state,
+            dry_run=not real_orders,
+        )
+        log.info(
+            "portfolio_router ON (STINK_PORTFOLIO_ROUTER) — stink orders via SmartOrderRouter"
+        )
+    else:
+        log.info(
+            "portfolio_router OFF — direct gateway orders "
+            "(set STINK_PORTFOLIO_ROUTER=1 when MM co-runs)"
+        )
 
     quote_policy = _load_futures_poll_policy(poll_active_s=float(args.poll))
     floor_s = max(2.0, _env_float("STINK_FUTURES_POLL_FLOOR_S", 2.0))
@@ -459,8 +559,8 @@ def run_loop(args: argparse.Namespace) -> int:
         "max_daily_loss=%.2f max_pos=%d poll_active=%.1fs poll_idle=%.1fs "
         "poll_holding=%.1fs poll_floor=%.1fs flow_refresh=%.1fs "
         "ohlc_rest_fallback=%s bars_stale=%.0fs ws=%s "
-        "private_ws=%s exit_trail=+%.0f/-%.0f else %dm exit_horizon=%d "
-        "state=%s signal_note=ws_trade_bars+spot_proxy_flow",
+        "private_ws=%s exit_trail=+%.0f/-%.0f else %dm stop_loss=%s "
+        "stop_loss_policy=%s state=%s signal_note=ws_trade_bars+spot_proxy_flow",
         mode,
         args.mode,
         pairs,
@@ -480,7 +580,8 @@ def run_loop(args: argparse.Namespace) -> int:
         float(params.exit_trail_activate_bps or 0.0),
         float(params.exit_trail_bps or 0.0),
         int(params.exit_horizon_m),
-        int(params.exit_horizon_m),
+        f"{params.stop_loss:.4f}" if params.stop_loss is not None else "off",
+        stop_loss_policy.mode,
         state_path,
     )
 
@@ -505,6 +606,10 @@ def run_loop(args: argparse.Namespace) -> int:
     last_ws_log_mono = 0.0
     last_priv_ws_log_mono = 0.0
     last_ch_snapshot_mono = 0.0
+    last_md_shadow_log_mono = 0.0
+    md_shadow_on = _env_bool("STINK_MD_SHADOW", False)
+    if md_shadow_on:
+        log.info("md_shadow ON (picows remains quote source; gateway MD ring optional)")
     try:
         while True:
             cycle += 1
@@ -643,6 +748,7 @@ def run_loop(args: argparse.Namespace) -> int:
 
                 now = time.time()
                 broker.detect_fills()
+                broker.advance_exit_orders(tickers)
                 due = engine.check_exits(tickers, now=now)
                 if due:
                     broker.execute_exits(due, tickers)
@@ -658,14 +764,29 @@ def run_loop(args: argparse.Namespace) -> int:
 
                 summ = engine.state.summary()
                 mids = {p: round(tickers[p].mid, 4) for p in tickers if p in tickers}
-                armed_list = [f"{d.side}:{d.pair}@{d.limit:g}" for d in desired]
+                signal_list = [f"{d.side}:{d.pair}@{d.limit:g}" for d in desired]
+                resting_list = broker.resting_summary(stink_only=True)
+                holding_list = [
+                    f"{p.side}:{p.pair}" for p in engine.state.open_positions
+                ]
+                # ``armed`` = stink resting/holding; fall back to signal when idle.
+                # MM quotes on shared pairs are excluded from resting_list.
+                armed_list = (
+                    resting_list
+                    if resting_list
+                    else (holding_list if holding_list else signal_list)
+                )
                 log.info(
-                    "cycle=%d mode=%s md=%s armed=%s open_orders=%d open_pos=%d "
+                    "cycle=%d mode=%s md=%s armed=%s signal=%s resting=%s "
+                    "holding=%s open_orders=%d open_pos=%d "
                     "realized=%.4f day_pnl=%.4f mids=%s",
                     cycle,
                     mode,
                     md_src,
                     armed_list,
+                    signal_list,
+                    resting_list,
+                    holding_list,
                     len(broker.state.open_entries),
                     summ["open_pos"],
                     summ["realized_pnl"],
@@ -700,6 +821,16 @@ def run_loop(args: argparse.Namespace) -> int:
                         pst,
                     )
                     last_priv_ws_log_mono = cycle_started
+                if md_shadow_on and tickers:
+                    from stink_quoter.gateway.md_shadow import log_md_shadow_cycle
+
+                    last_md_shadow_log_mono = log_md_shadow_cycle(
+                        tickers,
+                        pairs=pairs,
+                        venue="futures",
+                        logger=log,
+                        last_log_mono=last_md_shadow_log_mono,
+                    )
             except KeyboardInterrupt:
                 log.info("interrupted; cancelling entries")
                 if real_orders:
