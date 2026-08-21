@@ -1,0 +1,55 @@
+[Unit]
+Description=Kraken MM runner (gateway dry default; LIVE_ORDERS=0)
+After=network-online.target kraken-gateway-cpp.service
+Wants=network-online.target
+Wants=kraken-gateway-cpp.service
+PartOf=kraken-gateway-cpp.service
+# Independent of deribit-* and masked stink-quoter-* units.
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+EnvironmentFile=-%h/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+# LIVE ORDERS STAY OFF in the base unit. Tiny-live is an operator drop-in only.
+Environment=KRAKEN_MM_LIVE_ORDERS=0
+Environment=KRAKEN_MM_LIVE=0
+Environment=KRAKEN_GATEWAY_URL=unix:///run/user/%U/kraken-gateway.sock
+Environment=KRAKEN_GATEWAY_HEALTH_TIMEOUT_S=90
+Environment=KRAKEN_GATEWAY_HEALTH_POLL_S=2
+# Stop/restart chicken-and-egg: do not require pre-armed deadman; arm after gate.
+Environment=KRAKEN_GATEWAY_HEALTH_REQUIRE_DEADMAN=0
+Environment=KRAKEN_GATEWAY_HEALTH_ARM_DEADMAN=1
+Environment=KRAKEN_GATEWAY_HEALTH_REQUIRE_FUT_WS=1
+Environment=KRAKEN_MM_ARM_DEADMAN=1
+Environment=KRAKEN_MM_DEADMAN_S=90
+# Micro risk (~$100 equity spirit; PF_/FF_ Spain catalog)
+Environment=KRAKEN_MM_EQUITY_USD=100
+Environment=KRAKEN_MM_PORTFOLIO=auto
+Environment=KRAKEN_MM_PORTFOLIO_MIN_NAMES=2
+Environment=KRAKEN_MM_PORTFOLIO_MAX_N=4
+Environment=KRAKEN_MM_CLIP_COIN=0.0002
+Environment=KRAKEN_MM_MAX_LAYERS=1
+Environment=KRAKEN_MM_MAX_POSITION_COIN=0.001
+Environment=KRAKEN_MM_MAX_NET_DELTA_COIN=0.0008
+Environment=KRAKEN_MM_QUOTE_BPS=8
+Environment=KRAKEN_MM_MAKER_FEE_BPS=2.0
+Environment=KRAKEN_MM_FEE_BUFFER_BPS=0.5
+Environment=KRAKEN_MM_POLL_S=2
+Environment=KRAKEN_MM_REQUOTE_MIN_MS=150
+Environment=KRAKEN_MM_MAX_IDLE_S=2
+Environment=KRAKEN_MM_AUTO_FLATTEN=1
+Environment=KRAKEN_MM_KILL=0
+ExecStartPre=/usr/bin/test -S /run/user/%U/kraken-gateway.sock
+ExecStartPre=/home/dev/dev/lab/quant/python/strategies/kraken_mm/deploy/wait_gateway_healthy.sh
+ExecStart=/home/dev/.venvs/dev/bin/python -m kraken_mm --live -v
+# The runner owns shutdown: SIGTERM disables mutations, quiesces, then CancelAll.
+# Do not add ExecStop CancelAll; systemd runs it before SIGTERM and races OE.
+Restart=on-failure
+RestartSec=10
+KillMode=control-group
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target
