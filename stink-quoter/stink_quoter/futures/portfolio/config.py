@@ -30,11 +30,11 @@ def portfolio_router_enabled() -> bool:
 
 
 def _rearm_gap_s() -> float:
-    raw = os.environ.get("STINK_FUTURES_MIN_REARM_GAP_S", "180").strip()
+    raw = os.environ.get("STINK_FUTURES_MIN_REARM_GAP_S", "600").strip()
     try:
         return max(0.0, float(raw))
     except ValueError:
-        return 180.0
+        return 600.0
 
 
 def _trail_rearm_cooldown_s() -> float:
@@ -43,6 +43,14 @@ def _trail_rearm_cooldown_s() -> float:
         return max(0.0, float(raw))
     except ValueError:
         return 120.0
+
+
+def _same_side_rearm_s() -> float:
+    raw = os.environ.get("STINK_FUTURES_SAME_SIDE_REARM_S", "900").strip()
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return 900.0
 
 
 def _flat_confirm_grace_s() -> float:
@@ -91,7 +99,8 @@ def stink_state_from_file(path: Path | None = None) -> StinkStateFn:
         last_trail = (raw.get("last_trail_exit_ts") or {}).get(pair)
         if last_trail is not None:
             try:
-                if (now - float(last_trail)) < _trail_rearm_cooldown_s():
+                trail_block = max(_trail_rearm_cooldown_s(), _same_side_rearm_s())
+                if (now - float(last_trail)) < trail_block:
                     return True, False
             except (TypeError, ValueError):
                 pass

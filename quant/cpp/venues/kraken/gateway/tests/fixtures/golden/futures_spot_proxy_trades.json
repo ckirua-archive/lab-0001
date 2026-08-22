@@ -1,0 +1,12 @@
+{
+  "method": "futures.spot_proxy_trades",
+  "params": {"symbol": "PF_XBTUSD", "since": null},
+  "expected_keys": ["trades", "since"],
+  "expected_trade_keys": ["price", "volume", "ts", "side"],
+  "fixture_result": {
+    "trades": [
+      {"price": 42010.0, "volume": 0.1, "ts": 1700000100.0, "side": "buy"}
+    ],
+    "since": "1700000100123456789"
+  }
+}

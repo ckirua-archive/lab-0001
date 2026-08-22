@@ -22,14 +22,15 @@ docs edits. Do **not** unmask masked `stink-quoter-*` units.
 | Unit | Role | Notes |
 |------|------|--------|
 | `kraken-mm-sim.service` | Kraken public MD + paper fills | `KRAKEN_MM_LIVE=0` only; no gateway; optional alongside gateway dry |
+| `hype-gateway-cpp` + `hype-mm-paper` | Native HYPE MD + paper join_as | `HL_DEX=native`; LIVE=0; not xyz |
 
 ## Explicitly not enabled
 
 | Venue / unit | Status |
 |--------------|--------|
-| `hip3-gateway-cpp` / any `hip3_mm` | Gateway tree under quant; **no** strategy enable |
+| `hip3-gateway-cpp` / any `hip3_mm` / xyz | Gateway tree under quant; **no** enable (xyz); use `hype-gateway-cpp` for native HYPE |
 | `okx-gateway-cpp` / any `okx_mm` | Same |
-| Binance | MD-only placeholder — no units |
+| `binance-md-cpp` | MD-only forceOrder feed (allowlisted; no OE) |
 | `stink-quoter-*` | Masked; **no** unmask |
 | Other lab strategies | Out of scope for quant allowlist |
 
@@ -42,7 +43,7 @@ Every LIVE unit runs `deploy/preflight/live_preflight.sh %n` as its last
 | Unit | Gate wired via | Post-stop verification |
 |------|----------------|------------------------|
 | `kraken-mm.service` | `kraken-mm.service.d/zzz-preflight-gate.conf` | `ExecStopPost=live_poststop.sh kraken` |
-| `deribit-mm.service` | `zzz-live-profile.conf` -> `deribit/deploy/validate_live_profile.sh` (delegates) | not wired (unit intentionally inactive) |
+| `deribit-mm.service` | `zzz-live-profile.conf` -> `deribit/deploy/validate_live_profile.sh` (delegates) | `ExecStopPost=live_poststop.sh deribit` (Step 1 live-cartea) |
 
 **Approved LIVE symbols live in the profile, not the environment.** Adding a
 traded symbol requires editing `[instruments].allow`; a `*_INSTRUMENTS` env tweak

@@ -1,0 +1,29 @@
+[Unit]
+Description=Kraken C++ gateway (futures JSON-RPC + SHM)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/cpp/venues/kraken/gateway
+EnvironmentFile=-%h/.env
+Environment=KRAKEN_GATEWAY_URL=unix:///run/user/%U/kraken-gateway.sock
+Environment=KRAKEN_GATEWAY_OWN_DEADMAN=1
+Environment=KRAKEN_GATEWAY_METRICS=1
+Environment=KRAKEN_GATEWAY_SHM=1
+Environment=KRAKEN_GATEWAY_SHM_NOTIFY=1
+Environment=KRAKEN_GATEWAY_HTTP_BACKEND=iouring
+Environment=KRAKEN_GATEWAY_FUTURES_PRIVATE_WS=1
+Environment=KRAKEN_GATEWAY_LOG_MAX_BYTES=10485760
+Environment=KRAKEN_GATEWAY_LOG_MAX_FILES=5
+ExecStartPre=/usr/bin/mkdir -p /home/dev/dev/lab/quant/logs
+ExecStart=/home/dev/dev/lab/quant/cpp/venues/kraken/gateway/build/kraken-gateway-cpp \
+  --url unix:///run/user/%U/kraken-gateway.sock \
+  --log-file /home/dev/dev/lab/quant/logs/kraken-gateway-cpp.log
+Restart=on-failure
+RestartSec=2
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

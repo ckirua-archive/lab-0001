@@ -79,3 +79,8 @@ logs/
 # Local DB dumps
 *.sql.gz
 *.dump
+
+# Local DBs / leftover compiled binaries
+*.duckdb
+*.db
+**/.backup-*/

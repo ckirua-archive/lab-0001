@@ -140,9 +140,11 @@ def _cartea_layout(tmp_path: Path) -> list:
         Environment=DERIBIT_MM_LIVE_ORDERS=1
         Environment=DERIBIT_MM_QUOTE_MODEL=join_as
         Environment=DERIBIT_MM_AS_GAMMA=0.1
-        Environment=DERIBIT_MM_MO_ALPHA=0
+        Environment=DERIBIT_MM_MO_ALPHA=1
         """,
     )
+    # Fat-AS override (historical incident). MO_ALPHA may match Step 1; the
+    # refuse signal is QUOTE_MODEL=as / AS_GAMMA=1.0 shadowing the join_as shell.
     rogue = write_unit(
         tmp_path / "deribit-mm.service.d",
         "zzzz-live-cartea.conf",
@@ -178,7 +180,7 @@ def test_incident1_effective_config_catches_the_won_override(
     assert FAIL in levels(config)
     msg = messages(config)
     assert "DERIBIT_MM_QUOTE_MODEL expected='join_as' effective='as'" in msg
-    assert "DERIBIT_MM_MO_ALPHA" in msg
+    assert "DERIBIT_MM_AS_GAMMA expected='0.1' effective='1.0'" in msg
 
 
 def test_incident1_effective_vs_intended_alpha_disagreement(
@@ -508,11 +510,19 @@ def test_healthy_package_passes_code_checks(tmp_path):
 # --------------------------------------------------------------------------- #
 
 
-def _proc(pid, cmd, live=True, unit="kraken-mm.service"):
+def _proc(pid, cmd, live=True, unit="kraken-mm.service", instruments=None):
+    env = {"KRAKEN_MM_LIVE_ORDERS": "1" if live else "0"}
+    if instruments is not None:
+        env["KRAKEN_MM_INSTRUMENTS"] = instruments
+    elif live:
+        # Default matches kraken-mm.service.conf singleton live_marker.
+        env["KRAKEN_MM_INSTRUMENTS"] = (
+            "PF_XBTUSD,FF_XBTUSD_261225,FF_XBTUSD_260925"
+        )
     return ProcInfo(
         pid=pid,
         cmdline=cmd,
-        environ={"KRAKEN_MM_LIVE_ORDERS": "1" if live else "0"},
+        environ=env,
         cgroup=f"0::/user.slice/user-1000.slice/user@1000.service/app.slice/{unit}",
     )
 
@@ -559,9 +569,18 @@ def test_incident4_leftover_single_live_runner_refuses_start(
 def test_incident4_paper_runner_does_not_trip_the_live_check(
     kraken_profile, tmp_path
 ):
-    """Paper soaks share the cmdline; only LIVE_ORDERS=1 counts as a duplicate."""
+    """Paper soaks share -m kraken_mm + INSTRUMENTS; only --live counts."""
+    paper = ProcInfo(
+        pid=4200,
+        cmdline="/home/dev/.venvs/dev/bin/python -m kraken_mm --sim --public --loop -v",
+        environ={
+            "KRAKEN_MM_LIVE_ORDERS": "0",
+            "KRAKEN_MM_INSTRUMENTS": "PF_XBTUSD,FF_XBTUSD_261225,FF_XBTUSD_260925",
+        },
+        cgroup="0::/user.slice/user-1000.slice/user@1000.service/app.slice/kraken-mm-paper.service",
+    )
     procs = [
-        _proc(4200, "/home/dev/.venvs/dev/bin/python -m kraken_mm --sim --public --loop -v", live=False),
+        paper,
         ProcInfo(4100, "kraken-gateway-cpp --url unix:///x.sock", {}, "cg"),
     ]
     gw = UnitInfo(

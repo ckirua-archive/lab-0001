@@ -1,0 +1,24 @@
+[Unit]
+Description=Deribit C++ WSS gateway (Unix JSON-RPC; lowest-latency path)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/cpp/venues/deribit/gateway
+EnvironmentFile=-/home/dev/.env
+# Prod keys in EnvironmentFile → use production WSS. LIVE ORDERS STAY OFF.
+Environment=DERIBIT_USE_PROD=1
+Environment=DERIBIT_GATEWAY_IO_URING=1
+Environment=DERIBIT_GATEWAY_SHM=1
+Environment=DERIBIT_GATEWAY_SHM_NOTIFY=1
+Environment=DERIBIT_MM_LIVE_ORDERS=0
+Environment=DERIBIT_GATEWAY_URL=unix:///tmp/deribit-gateway.sock
+ExecStart=/home/dev/dev/lab/quant/cpp/venues/deribit/gateway/build/deribit-gateway-cpp
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=45
+
+[Install]
+WantedBy=default.target

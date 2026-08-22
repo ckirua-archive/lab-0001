@@ -1,8 +1,12 @@
-"""Futures live hard stop-loss policy (vol-scaled, pair overrides).
+"""Futures live hard stop-loss + vol-scaled trail policy.
 
 Sizing uses ``risk_stop_frac`` via ``stop_frac()`` when ``stop_loss`` is unset.
 Hard exits (``evaluate_exit_with_fill`` / ``evaluate_short_exit``) only fire when
 ``stop_loss`` is set on params or frozen per-position at fill time.
+
+Trail activate/trail bps are pair-blind when fixed (+20/−10); vol mode scales
+them by ``rv_ratio`` at fill and freezes per position (same class of bug as
+fixed 1% stop on HYPE noise).
 
 Env (live_runner):
   STINK_FUTURES_STOP_LOSS=off|vol|<float>
@@ -12,6 +16,11 @@ Env (live_runner):
   STINK_FUTURES_STOP_LOSS_PAIRS='{"PF_HYPEUSD": null, "PF_XBTUSD": 0.02}'
     null / 0 — disable hard stop for that pair
     float    — fixed override for that pair (ignores vol scale)
+  STINK_FUTURES_TRAIL_MODE=vol|fixed
+    vol (live default) — activate/trail = clamp(base * rv_ratio, floor, cap)
+    fixed              — use params / STINK_FUTURES_EXIT_TRAIL_* bases as-is
+  STINK_FUTURES_TRAIL_ACTIVATE_FLOOR / _CAP (default 12 / 80)
+  STINK_FUTURES_TRAIL_BPS_FLOOR / _CAP (default 6 / 40)
 """
 
 from __future__ import annotations
@@ -26,6 +35,22 @@ import numpy as np
 from stink_quoter.strategy.stink import StinkParams
 
 
+def _clamp_scaled(base: float, rv_ratio: float, *, floor: float, cap: float) -> float:
+    """``clamp(base * rv_ratio, floor, cap)``; non-positive base → 0."""
+    base_v = float(base)
+    if base_v <= 0:
+        return 0.0
+    ratio = float(rv_ratio) if np.isfinite(rv_ratio) and rv_ratio > 0 else 1.0
+    raw = base_v * ratio
+    lo = float(floor) if floor > 0 else 0.0
+    hi = float(cap) if cap > 0 else raw
+    if hi > 0:
+        raw = min(raw, hi)
+    if lo > 0:
+        raw = max(raw, lo)
+    return float(raw)
+
+
 def vol_scaled_stop_frac(
     base_frac: float,
     rv_ratio: float,
@@ -34,18 +59,18 @@ def vol_scaled_stop_frac(
     cap: float = 0.05,
 ) -> float:
     """Widen stop in loud regimes: stop = base * rv_ratio, clamped."""
-    base = float(base_frac)
-    if base <= 0:
-        return 0.0
-    ratio = float(rv_ratio) if np.isfinite(rv_ratio) and rv_ratio > 0 else 1.0
-    raw = base * ratio
-    lo = float(floor) if floor > 0 else 0.0
-    hi = float(cap) if cap > 0 else raw
-    if hi > 0:
-        raw = min(raw, hi)
-    if lo > 0:
-        raw = max(raw, lo)
-    return float(raw)
+    return _clamp_scaled(base_frac, rv_ratio, floor=floor, cap=cap)
+
+
+def vol_scaled_bps(
+    base_bps: float,
+    rv_ratio: float,
+    *,
+    floor: float,
+    cap: float,
+) -> float:
+    """Widen trail/activate bps in loud regimes: bps = base * rv_ratio, clamped."""
+    return _clamp_scaled(base_bps, rv_ratio, floor=floor, cap=cap)
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +182,85 @@ def parse_stop_loss_env(
         mode="fixed",
         fixed_frac=fixed,
         pair_overrides=pair_overrides,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class TrailPolicy:
+    """Resolved live trail activate/trail bps policy (frozen at fill)."""
+
+    mode: str = "vol"  # vol | fixed
+    base_activate_bps: float = 20.0
+    base_trail_bps: float = 10.0
+    activate_floor: float = 12.0
+    activate_cap: float = 80.0
+    trail_floor: float = 6.0
+    trail_cap: float = 40.0
+
+    def resolve_at_fill(self, *, rv_ratio: float) -> tuple[float, float]:
+        """Return ``(activate_bps, trail_bps)`` frozen for this fill."""
+        mode = self.mode.lower().strip()
+        act_base = float(self.base_activate_bps)
+        trail_base = float(self.base_trail_bps)
+        if mode in ("fixed", "off", "none", ""):
+            return max(0.0, act_base), max(0.0, trail_base)
+        # vol (default)
+        act = vol_scaled_bps(
+            act_base,
+            rv_ratio,
+            floor=self.activate_floor,
+            cap=self.activate_cap,
+        )
+        trail = vol_scaled_bps(
+            trail_base,
+            rv_ratio,
+            floor=self.trail_floor,
+            cap=self.trail_cap,
+        )
+        return float(act), float(trail)
+
+
+def parse_trail_env(
+    params: StinkParams,
+    *,
+    trail_mode_raw: str = "",
+    activate_floor_raw: str = "",
+    activate_cap_raw: str = "",
+    trail_floor_raw: str = "",
+    trail_cap_raw: str = "",
+) -> TrailPolicy:
+    """Build trail policy from systemd/env knobs (live default = vol)."""
+    raw = trail_mode_raw.strip().lower()
+    if raw in ("fixed", "off", "none", "false"):
+        mode = "fixed"
+    elif raw in ("", "vol", "vol_scaled", "rv"):
+        mode = "vol"
+    else:
+        raise ValueError(
+            f"STINK_FUTURES_TRAIL_MODE must be vol or fixed (got {trail_mode_raw!r})"
+        )
+
+    activate_floor = 12.0
+    if activate_floor_raw.strip():
+        activate_floor = float(activate_floor_raw)
+    activate_cap = 80.0
+    if activate_cap_raw.strip():
+        activate_cap = float(activate_cap_raw)
+    trail_floor = 6.0
+    if trail_floor_raw.strip():
+        trail_floor = float(trail_floor_raw)
+    trail_cap = 40.0
+    if trail_cap_raw.strip():
+        trail_cap = float(trail_cap_raw)
+
+    return TrailPolicy(
+        mode=mode,
+        base_activate_bps=float(params.exit_trail_activate_bps),
+        base_trail_bps=float(params.exit_trail_bps),
+        activate_floor=activate_floor,
+        activate_cap=activate_cap,
+        trail_floor=trail_floor,
+        trail_cap=trail_cap,
     )
 
 

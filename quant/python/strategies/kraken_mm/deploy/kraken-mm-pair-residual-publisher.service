@@ -1,0 +1,28 @@
+[Unit]
+Description=Kraken MM pair residual epoch publisher (shadow; no OE)
+After=network-online.target kraken-gateway-cpp.service
+Wants=network-online.target
+Wants=kraken-gateway-cpp.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+EnvironmentFile=-%h/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+Environment=KRAKEN_MM_LIVE_ORDERS=0
+Environment=KRAKEN_MM_LIVE=0
+Environment=KRAKEN_GATEWAY_URL=unix:///run/user/%U/kraken-gateway.sock
+Environment=KRAKEN_MM_PAIR_EPOCH=%h/.local/state/kraken-mm/pair_residual_epoch.json
+Environment=KRAKEN_MM_PAIR_PUBLISH_S=5
+Environment=KRAKEN_MM_PAIR_POLICY=kalman_sleeve_ou
+ExecStartPre=/usr/bin/test -S /run/user/%U/kraken-gateway.sock
+ExecStart=/home/dev/.venvs/dev/bin/python -m kraken_mm.pair_residual_publisher -v
+Restart=on-failure
+RestartSec=10
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

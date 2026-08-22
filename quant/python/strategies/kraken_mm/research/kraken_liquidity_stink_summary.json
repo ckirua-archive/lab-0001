@@ -1,0 +1,291 @@
+{
+  "run_utc": "2026-08-20T23:40:52.359475+00:00",
+  "research_only": true,
+  "live_changed": false,
+  "data": {
+    "trade_count": 27693,
+    "trade_start": "2026-08-20T19:26:10.263000+00:00",
+    "trade_end": "2026-08-20T23:40:20.224000+00:00",
+    "trade_granularity": "exchange fill timestamps (millisecond ISO field)",
+    "ohlc_count": 2000,
+    "ohlc_start": "2026-08-19T14:21:00+00:00",
+    "ohlc_end": "2026-08-20T23:40:00+00:00",
+    "ohlc_granularity": "1 minute; endpoint returns latest 2,000 candles",
+    "market_snapshot": {
+      "server_time": "2026-08-20T23:40:50.305Z",
+      "bid": 73103.0,
+      "ask": 73104.0,
+      "mark": 73100.3316553201,
+      "book_bid_levels": 1608,
+      "book_ask_levels": 843,
+      "book_history_available": false
+    },
+    "historical_book": "not available from public REST; current orderbook only"
+  },
+  "replay": {
+    "decision_count": 447,
+    "replay_start": "2026-08-20T19:56:10.263000+00:00",
+    "replay_end": "2026-08-20T23:39:50.224000+00:00",
+    "replay_hours": 3.7277669444349075,
+    "quote_interval_s": 30.0,
+    "lookback_s": 3600.0,
+    "warmup_s": 1800.0,
+    "fill_model": "correct aggressor and >=1 tick strict price-through",
+    "maker_fee_bps": 2.0,
+    "clip_btc": 0.0001,
+    "max_abs_position_btc": 0.0005
+  },
+  "arms": [
+    {
+      "arm": "no_stink",
+      "quotes": 0,
+      "meaningful_quote_pct": 0.0,
+      "touches": 0,
+      "fills": 0,
+      "fill_events": 0,
+      "touch_to_fill_pct": 0.0,
+      "markout_bps": {
+        "1": {
+          "mean": null,
+          "median": null,
+          "n": 0
+        },
+        "5": {
+          "mean": null,
+          "median": null,
+          "n": 0
+        },
+        "30": {
+          "mean": null,
+          "median": null,
+          "n": 0
+        }
+      },
+      "gross_edge_30s_usd": 0,
+      "fees_usd": 0.0,
+      "gross_less_fees_30s_usd": 0.0,
+      "final_equity_usd": 0.0,
+      "max_drawdown_usd": 0.0,
+      "final_inventory_btc": 0.0,
+      "max_abs_inventory_btc": 0.0,
+      "fills_detail": []
+    },
+    {
+      "arm": "fixed_bps",
+      "quotes": 1788,
+      "meaningful_quote_pct": 9.563758389261745,
+      "touches": 2,
+      "fills": 2,
+      "fill_events": 2,
+      "touch_to_fill_pct": 100.0,
+      "markout_bps": {
+        "1": {
+          "mean": 19.670446592071457,
+          "median": 19.670446592071457,
+          "n": 2
+        },
+        "5": {
+          "mean": 26.750697473590115,
+          "median": 26.750697473590115,
+          "n": 2
+        },
+        "30": {
+          "mean": 40.633577076117746,
+          "median": 40.633577076117746,
+          "n": 2
+        }
+      },
+      "gross_edge_30s_usd": 0.05970000000000001,
+      "fees_usd": 0.00293762,
+      "gross_less_fees_30s_usd": 0.05676238000000001,
+      "final_equity_usd": 0.06396238000000132,
+      "max_drawdown_usd": 0.0406000000000013,
+      "final_inventory_btc": -0.0002,
+      "max_abs_inventory_btc": 0.0002,
+      "fills_detail": [
+        {
+          "ts": 1787268308.062,
+          "side": "sell",
+          "price": 73354.0,
+          "kind": "fixed_50bps",
+          "meaningful": false,
+          "markout_bps": {
+            "1": 15.132099135698121,
+            "5": 21.948360007634214,
+            "30": 30.80949914115113
+          }
+        },
+        {
+          "ts": 1787268384.03,
+          "side": "sell",
+          "price": 73527.0,
+          "kind": "fixed_50bps",
+          "meaningful": false,
+          "markout_bps": {
+            "1": 24.20879404844479,
+            "5": 31.553034939546016,
+            "30": 50.45765501108437
+          }
+        }
+      ]
+    },
+    {
+      "arm": "hvn",
+      "quotes": 43,
+      "meaningful_quote_pct": 100.0,
+      "touches": 0,
+      "fills": 0,
+      "fill_events": 0,
+      "touch_to_fill_pct": 0.0,
+      "markout_bps": {
+        "1": {
+          "mean": null,
+          "median": null,
+          "n": 0
+        },
+        "5": {
+          "mean": null,
+          "median": null,
+          "n": 0
+        },
+        "30": {
+          "mean": null,
+          "median": null,
+          "n": 0
+        }
+      },
+      "gross_edge_30s_usd": 0,
+      "fees_usd": 0.0,
+      "gross_less_fees_30s_usd": 0.0,
+      "final_equity_usd": 0.0,
+      "max_drawdown_usd": 0.0,
+      "final_inventory_btc": 0.0,
+      "max_abs_inventory_btc": 0.0,
+      "fills_detail": []
+    },
+    {
+      "arm": "gap_edge",
+      "quotes": 58,
+      "meaningful_quote_pct": 100.0,
+      "touches": 2,
+      "fills": 2,
+      "fill_events": 1,
+      "touch_to_fill_pct": 100.0,
+      "markout_bps": {
+        "1": {
+          "mean": 44.64899364258706,
+          "median": 44.64899364258706,
+          "n": 2
+        },
+        "5": {
+          "mean": 51.978186328830915,
+          "median": 51.978186328830915,
+          "n": 2
+        },
+        "30": {
+          "mean": 70.84407120638453,
+          "median": 70.84407120638453,
+          "n": 2
+        }
+      },
+      "gross_edge_30s_usd": 0.1044,
+      "fees_usd": 0.00294712,
+      "gross_less_fees_30s_usd": 0.10145288000000001,
+      "final_equity_usd": 0.11145287999999987,
+      "max_drawdown_usd": 0.0406000000000013,
+      "final_inventory_btc": -0.0002,
+      "max_abs_inventory_btc": 0.0002,
+      "fills_detail": [
+        {
+          "ts": 1787268384.03,
+          "side": "sell",
+          "price": 73627.0,
+          "kind": "post_gap_hvn",
+          "meaningful": true,
+          "markout_bps": {
+            "1": 37.75788773140288,
+            "5": 45.09215369361783,
+            "30": 63.97109755931927
+          }
+        },
+        {
+          "ts": 1787268384.03,
+          "side": "sell",
+          "price": 73729.0,
+          "kind": "gap_edge",
+          "meaningful": true,
+          "markout_bps": {
+            "1": 51.54009955377124,
+            "5": 58.864218964044,
+            "30": 77.71704485344979
+          }
+        }
+      ]
+    },
+    {
+      "arm": "composite",
+      "quotes": 101,
+      "meaningful_quote_pct": 100.0,
+      "touches": 2,
+      "fills": 2,
+      "fill_events": 1,
+      "touch_to_fill_pct": 100.0,
+      "markout_bps": {
+        "1": {
+          "mean": 44.64899364258706,
+          "median": 44.64899364258706,
+          "n": 2
+        },
+        "5": {
+          "mean": 51.978186328830915,
+          "median": 51.978186328830915,
+          "n": 2
+        },
+        "30": {
+          "mean": 70.84407120638453,
+          "median": 70.84407120638453,
+          "n": 2
+        }
+      },
+      "gross_edge_30s_usd": 0.1044,
+      "fees_usd": 0.00294712,
+      "gross_less_fees_30s_usd": 0.10145288000000001,
+      "final_equity_usd": 0.11145287999999987,
+      "max_drawdown_usd": 0.0406000000000013,
+      "final_inventory_btc": -0.0002,
+      "max_abs_inventory_btc": 0.0002,
+      "fills_detail": [
+        {
+          "ts": 1787268384.03,
+          "side": "sell",
+          "price": 73627.0,
+          "kind": "post_gap_hvn",
+          "meaningful": true,
+          "markout_bps": {
+            "1": 37.75788773140288,
+            "5": 45.09215369361783,
+            "30": 63.97109755931927
+          }
+        },
+        {
+          "ts": 1787268384.03,
+          "side": "sell",
+          "price": 73729.0,
+          "kind": "gap_edge",
+          "meaningful": true,
+          "markout_bps": {
+            "1": 51.54009955377124,
+            "5": 58.864218964044,
+            "30": 77.71704485344979
+          }
+        }
+      ]
+    }
+  ],
+  "verdict": {
+    "status": "CONDITIONAL",
+    "winner": "no_stink",
+    "research_candidate": "composite (gap-edge tied in this sample)",
+    "reason": "No adaptive arm produced three independent conservative fill events; multiple rungs in one wick and touches alone are not promotion evidence."
+  }
+}

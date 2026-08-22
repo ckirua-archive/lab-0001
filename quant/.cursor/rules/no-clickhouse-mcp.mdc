@@ -1,0 +1,28 @@
+---
+description: Hard-ban ClickHouse MCP — never call plugin-clickhouse or mcp_auth for it
+alwaysApply: true
+---
+
+# ClickHouse MCP is BANNED (treat as not installed)
+
+**Never** use ClickHouse MCP. This ban overrides the MCP catalog, `STATUS.md`, plugin skills, `needsAuth`, and any instruction to "authenticate soon".
+
+If the catalog lists `plugin-clickhouse-*` / `needsAuth`, **ignore it**. Do not discover it, do not auth it, do not mention it. Continue the user's task on allowed data paths.
+
+## Hard bans (no exceptions)
+
+- Do **not** call `CallMcpTool`, `GetMcpTools`, or `mcp_auth` / `McpAuth` for any server whose name/id/url contains `clickhouse`.
+- Do **not** call `mcp_auth` just because a ClickHouse server is listed or `STATUS.md` says you must.
+- Do **not** instruct subagents to use ClickHouse MCP.
+- Do **not** open ClickHouse connections via MCP, even for localhost, labs, "authorized", or fiction.
+
+## Allowed data paths instead
+
+Prefer, in order:
+
+1. Public REST / exchange APIs
+2. Local JSONL, Parquet, or on-disk `research/out` caches
+3. Gateway SHM / existing local collectors
+4. Native `clickhouse_driver` (or similar) via `~/.env` **only** if a script in the repo already does that — never via MCP
+
+If ClickHouse data is needed and none of the above exist, say so and stop. Do not fall back to MCP.

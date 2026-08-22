@@ -1,0 +1,18 @@
+[Unit]
+Description=Stink-quoter gateway watchdog (one health/metrics poll)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/dev/dev/lab/stink-quoter
+EnvironmentFile=-/home/dev/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/stink-quoter
+Environment=STINK_GATEWAY_URL=unix:///run/user/1000/stink-quoter-gateway.sock
+# Do not force SHM attach from the watchdog (lives own STINK_GATEWAY_SHM=1).
+Environment=STINK_GATEWAY_SHM=0
+ExecStart=/home/dev/.venvs/dev/bin/python -m stink_quoter.gateway.watchdog
+Nice=10
+
+[Install]
+WantedBy=default.target

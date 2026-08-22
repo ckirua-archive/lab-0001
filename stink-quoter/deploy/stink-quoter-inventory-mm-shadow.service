@@ -1,0 +1,26 @@
+[Unit]
+Description=Stink-quoter inventory MM shadow (observe only — no orders)
+Documentation=file:/home/dev/dev/lab/stink-quoter/research/INVENTORY_MM_KRAKEN.md
+After=network-online.target
+Wants=network-online.target
+# Intentionally does NOT require gateway or stink-futures-live.
+# LOCAL PROD: do NOT enable — shadow runs on another client (user override 2026-08-19).
+# Install reference only; prod host uses `deploy/disable_mm_shadow_local.sh`.
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/stink-quoter
+EnvironmentFile=-/home/dev/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/stink-quoter
+Environment=PYTHONUNBUFFERED=1
+Environment=STINK_MM_PAIRS=PF_XBTUSD,PF_ETHUSD,PF_HYPEUSD
+# Kill-switch: set STINK_MM_SHADOW_KILL=1 to exit cleanly.
+ExecStart=/home/dev/.venvs/dev/bin/python -m stink_quoter.futures.inventory_mm.shadow_runner \
+  --poll 3 \
+  --log-dir /home/dev/dev/lab/stink-quoter/logs/inventory_mm_shadow \
+  --log-file /home/dev/dev/lab/stink-quoter/logs/inventory-mm-shadow.log
+Restart=no
+KillMode=mixed
+TimeoutStopSec=20
+
+# No [Install] — prevents accidental `systemctl enable` on prod MM-live host.

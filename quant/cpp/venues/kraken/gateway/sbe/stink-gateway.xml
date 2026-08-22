@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sbe:messageSchema xmlns:sbe="http://fixprotocol.io/2016/sbe"
+                   package="stink.gateway.sbe"
+                   id="1"
+                   version="0"
+                   semanticVersion="0.2.0"
+                   description="Stink gateway local IPC messages (Phase 2 hot path)"
+                   byteOrder="littleEndian">
+    <types>
+        <composite name="messageHeader" description="SBE message header">
+            <type name="blockLength" primitiveType="uint16"/>
+            <type name="templateId" primitiveType="uint16"/>
+            <type name="schemaId" primitiveType="uint16"/>
+            <type name="version" primitiveType="uint16"/>
+        </composite>
+        <composite name="groupSizeEncoding">
+            <type name="blockLength" primitiveType="uint16"/>
+            <type name="numInGroup" primitiveType="uint16"/>
+        </composite>
+        <type name="uint8" primitiveType="uint8"/>
+        <type name="uint16" primitiveType="uint16"/>
+        <type name="uint32" primitiveType="uint32"/>
+        <type name="uint64" primitiveType="uint64"/>
+        <type name="int32" primitiveType="int32"/>
+        <type name="double" primitiveType="double"/>
+        <type name="char8" length="8" primitiveType="char" characterEncoding="ASCII"/>
+        <type name="char16" length="16" primitiveType="char" characterEncoding="ASCII"/>
+        <type name="char32" length="32" primitiveType="char" characterEncoding="ASCII"/>
+        <type name="char64" length="64" primitiveType="char" characterEncoding="ASCII"/>
+    </types>
+
+    <!-- Ping -->
+    <message name="PingReq" id="1" description="Ping request">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="timestampNs" id="2" type="uint64"/>
+    </message>
+    <message name="PingResp" id="2" description="Ping response">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="ok" id="2" type="uint8"/>
+        <field name="pad7" id="3" type="uint8" length="7"/>
+        <field name="timestampNs" id="4" type="uint64"/>
+    </message>
+
+    <!-- Futures open orders -->
+    <message name="FuturesOpenOrdersReq" id="10" description="Futures open orders request">
+        <field name="corrId" id="1" type="uint64"/>
+    </message>
+    <message name="FuturesOpenOrdersResp" id="12" description="Futures open orders response">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="status" id="2" type="uint16"/>
+        <field name="truncated" id="3" type="uint8"/>
+        <field name="pad5" id="4" type="uint8" length="5"/>
+        <group name="orders" id="5" dimensionType="groupSizeEncoding">
+            <field name="orderId" id="1" type="char64"/>
+            <field name="symbol" id="2" type="char32"/>
+            <field name="side" id="3" type="char8"/>
+            <field name="qty" id="4" type="double"/>
+            <field name="price" id="5" type="double"/>
+            <field name="cliOrdId" id="6" type="char64"/>
+        </group>
+    </message>
+
+    <!-- Spot open orders / balance -->
+    <message name="SpotOpenOrdersReq" id="20" description="Spot open orders request">
+        <field name="corrId" id="1" type="uint64"/>
+    </message>
+    <message name="SpotOpenOrdersResp" id="21" description="Spot open orders response">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="status" id="2" type="uint16"/>
+        <field name="truncated" id="3" type="uint8"/>
+        <field name="pad5" id="4" type="uint8" length="5"/>
+        <group name="orders" id="5" dimensionType="groupSizeEncoding">
+            <field name="orderId" id="1" type="char64"/>
+            <field name="pair" id="2" type="char32"/>
+            <field name="side" id="3" type="char8"/>
+            <field name="qty" id="4" type="double"/>
+            <field name="price" id="5" type="double"/>
+            <field name="cliOrdId" id="6" type="char64"/>
+        </group>
+    </message>
+    <message name="SpotBalanceReq" id="22" description="Spot balance request">
+        <field name="corrId" id="1" type="uint64"/>
+    </message>
+    <message name="SpotBalanceResp" id="23" description="Spot balance response">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="status" id="2" type="uint16"/>
+        <field name="truncated" id="3" type="uint8"/>
+        <field name="pad5" id="4" type="uint8" length="5"/>
+        <group name="balances" id="5" dimensionType="groupSizeEncoding">
+            <field name="asset" id="1" type="char16"/>
+            <field name="amount" id="2" type="double"/>
+        </group>
+    </message>
+
+    <!-- Fills drain -->
+    <message name="FuturesFillsSinceReq" id="30" description="Futures fills_since request">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="cursor" id="2" type="int32"/>
+        <field name="pad4" id="3" type="uint8" length="4"/>
+    </message>
+    <message name="FuturesFillsSinceResp" id="31" description="Futures fills_since response">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="status" id="2" type="uint16"/>
+        <field name="truncated" id="3" type="uint8"/>
+        <field name="pad1" id="4" type="uint8"/>
+        <field name="cursor" id="5" type="int32"/>
+        <group name="fills" id="6" dimensionType="groupSizeEncoding">
+            <field name="seq" id="1" type="int32"/>
+            <field name="pad4" id="2" type="uint8" length="4"/>
+            <field name="fillId" id="3" type="char64"/>
+            <field name="symbol" id="4" type="char32"/>
+            <field name="side" id="5" type="char8"/>
+            <field name="qty" id="6" type="double"/>
+            <field name="price" id="7" type="double"/>
+        </group>
+    </message>
+    <message name="SpotFillsSinceReq" id="32" description="Spot fills_since request">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="cursor" id="2" type="int32"/>
+        <field name="pad4" id="3" type="uint8" length="4"/>
+    </message>
+    <message name="SpotFillsSinceResp" id="33" description="Spot fills_since response">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="status" id="2" type="uint16"/>
+        <field name="truncated" id="3" type="uint8"/>
+        <field name="pad1" id="4" type="uint8"/>
+        <field name="cursor" id="5" type="int32"/>
+        <group name="fills" id="6" dimensionType="groupSizeEncoding">
+            <field name="seq" id="1" type="int32"/>
+            <field name="pad4" id="2" type="uint8" length="4"/>
+            <field name="fillId" id="3" type="char64"/>
+            <field name="pair" id="4" type="char32"/>
+            <field name="side" id="5" type="char8"/>
+            <field name="qty" id="6" type="double"/>
+            <field name="price" id="7" type="double"/>
+        </group>
+    </message>
+
+    <!-- Send order stubs (futures) -->
+    <message name="FuturesSendOrderReq" id="40" description="Futures send_order request stub">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="symbol" id="2" type="char32"/>
+        <field name="side" id="3" type="char8"/>
+        <field name="orderType" id="4" type="char16"/>
+        <field name="qty" id="5" type="double"/>
+        <field name="price" id="6" type="double"/>
+        <field name="cliOrdId" id="7" type="char64"/>
+    </message>
+    <message name="FuturesSendOrderResp" id="41" description="Futures send_order response stub">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="status" id="2" type="uint16"/>
+        <field name="pad6" id="3" type="uint8" length="6"/>
+        <field name="orderId" id="4" type="char64"/>
+        <field name="cliOrdId" id="5" type="char64"/>
+    </message>
+
+    <message name="ErrorResp" id="99" description="Generic error response">
+        <field name="corrId" id="1" type="uint64"/>
+        <field name="code" id="2" type="int32"/>
+        <field name="pad4" id="3" type="uint8" length="4"/>
+        <field name="message" id="4" type="char64"/>
+    </message>
+
+    <!-- Public market data (Phase 13) -->
+    <message name="MdTick" id="50" description="Public ticker snapshot">
+        <field name="venue" id="1" type="char8"/>
+        <field name="symbol" id="2" type="char32"/>
+        <field name="bid" id="3" type="double"/>
+        <field name="ask" id="4" type="double"/>
+        <field name="mid" id="5" type="double"/>
+        <field name="tsNs" id="6" type="uint64"/>
+    </message>
+</sbe:messageSchema>

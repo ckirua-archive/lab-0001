@@ -8,7 +8,8 @@ from stink_quoter.strategy.exit_logic import (
     ExitBook,
     ExitSlice,
     _fee_gated_slice,
-    exit_gross_meets_min,
+    _mark_trail_armed,
+    _trail_can_fire,
 )
 from stink_quoter.strategy.stink import StinkParams
 
@@ -41,11 +42,27 @@ def evaluate_short_exit(
     timed_out: bool,
     early_flatten: bool = False,
     stop_loss_frac: float | None = None,
+    exit_trail_activate_bps: float | None = None,
+    exit_trail_bps: float | None = None,
     trail_arm_eligible: bool = True,
     block_trail_fire_same_eval: bool = True,
+    now: float | None = None,
+    trail_min_armed_s: float = 0.0,
 ) -> list[ExitSlice]:
-    """Short inventory exit: profit when price falls; trail after −activate bps."""
+    """Short inventory exit: profit when price falls; trail after −activate bps.
+
+    ``exit_trail_activate_bps`` / ``exit_trail_bps`` override params when set
+    (live freezes vol-scaled values per fill).
+    """
     mode = p.exit_mode.lower().strip()
+    trail_act_bps = (
+        float(exit_trail_activate_bps)
+        if exit_trail_activate_bps is not None
+        else float(p.exit_trail_activate_bps)
+    )
+    trail_bps = (
+        float(exit_trail_bps) if exit_trail_bps is not None else float(p.exit_trail_bps)
+    )
     px_hi = float(high)
     px_lo = float(low)
     px_cl = float(close)
@@ -89,11 +106,17 @@ def evaluate_short_exit(
             and np.isfinite(px_lo)
         ):
             if px_lo <= float(book.tp_px):
-                book.trail_armed = True
+                _mark_trail_armed(book, now=now)
                 just_armed = True
                 book.peak_px = min(float(book.peak_px), float(book.tp_px), px_lo)
-        if book.trail_armed and not (just_armed and block_trail_fire_same_eval):
-            trail = float(book.peak_px) * (1.0 + float(p.exit_trail_bps) * 1e-4)
+        if _trail_can_fire(
+            book,
+            just_armed=just_armed,
+            block_trail_fire_same_eval=block_trail_fire_same_eval,
+            now=now,
+            trail_min_armed_s=trail_min_armed_s,
+        ):
+            trail = float(book.peak_px) * (1.0 + float(trail_bps) * 1e-4)
             book.trail_stop = trail
             if np.isfinite(px_hi) and px_hi >= trail:
                 slc = _fee_gated_slice(
@@ -113,7 +136,7 @@ def evaluate_short_exit(
 
     if mode == "trail":
         out: list[ExitSlice] = []
-        act = float(fill_px) * (1.0 - float(p.exit_trail_activate_bps) * 1e-4)
+        act = float(fill_px) * (1.0 - float(trail_act_bps) * 1e-4)
         partial_bps = p.exit_partial_tp_bps
         if (
             not book.scaled_out
@@ -137,7 +160,7 @@ def evaluate_short_exit(
                     out.append(slc)
         just_armed = False
         if trail_arm_eligible and not book.trail_armed and book.peak_px <= act:
-            book.trail_armed = True
+            _mark_trail_armed(book, now=now)
             just_armed = True
         if (
             just_armed
@@ -162,8 +185,14 @@ def evaluate_short_exit(
             )
             if slc is not None:
                 out.append(slc)
-        if book.trail_armed and not (just_armed and block_trail_fire_same_eval):
-            trail = float(book.peak_px) * (1.0 + float(p.exit_trail_bps) * 1e-4)
+        if _trail_can_fire(
+            book,
+            just_armed=just_armed,
+            block_trail_fire_same_eval=block_trail_fire_same_eval,
+            now=now,
+            trail_min_armed_s=trail_min_armed_s,
+        ):
+            trail = float(book.peak_px) * (1.0 + float(trail_bps) * 1e-4)
             book.trail_stop = trail
             if np.isfinite(px_hi) and px_hi >= trail:
                 slc = _fee_gated_slice(

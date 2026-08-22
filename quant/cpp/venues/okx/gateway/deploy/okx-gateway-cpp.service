@@ -1,0 +1,24 @@
+[Unit]
+Description=OKX C++26 ULL gateway (Unix JSON-RPC + SHM)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/cpp/venues/okx/gateway
+EnvironmentFile=-/home/dev/.env
+# LIVE ORDERS STAY OFF unless explicitly flipped in EnvironmentFile.
+Environment=OKX_LIVE_ORDERS=0
+Environment=OKX_GATEWAY_IO_URING=1
+Environment=OKX_GATEWAY_SHM=1
+Environment=OKX_GATEWAY_SHM_NOTIFY=1
+Environment=OKX_INST_IDS=BTC-USDT-SWAP
+Environment=OKX_GATEWAY_URL=unix:///tmp/okx-gateway.sock
+ExecStart=/home/dev/dev/lab/quant/cpp/venues/okx/gateway/build/okx-gateway-cpp
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=45
+
+[Install]
+WantedBy=default.target

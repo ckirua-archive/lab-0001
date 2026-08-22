@@ -1,0 +1,54 @@
+[Unit]
+Description=Kraken MM ETH public paper soak (LIVE=0, no OE/gateway)
+After=network-online.target
+Wants=network-online.target
+# Mutual exclusion with LIVE eth (same INSTRUMENTS / -m kraken_mm).
+Conflicts=kraken-mm-eth.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+EnvironmentFile=-%h/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+
+# Safety: public REST market data and local paper fills only.
+Environment=KRAKEN_MM_LIVE=0
+Environment=KRAKEN_MM_LIVE_ORDERS=0
+Environment=KRAKEN_MM_PUBLIC_MD=1
+Environment=KRAKEN_MM_LOOP=1
+Environment=KRAKEN_MM_INSTRUMENTS=PF_ETHUSD,FF_ETHUSD_260925
+Environment=KRAKEN_MM_PORTFOLIO=all
+Environment=KRAKEN_MM_PORTFOLIO_MIN_NAMES=2
+Environment=KRAKEN_MM_PORTFOLIO_MAX_N=2
+
+# $100-equity baseline-equivalent mapping from eth_tune_best.json at $2,396.80/ETH.
+Environment=KRAKEN_MM_EQUITY_USD=100
+Environment=KRAKEN_MM_CLIP_COIN=0.004
+Environment=KRAKEN_MM_MAX_NET_DELTA_COIN=0.017
+Environment=KRAKEN_MM_SOFT_NET_DELTA_FRAC=0.6
+Environment=KRAKEN_MM_MAX_POSITION_COIN=0.021
+Environment=KRAKEN_MM_QUOTE_BPS=10
+Environment=KRAKEN_MM_MAKER_FEE_BPS=2.0
+Environment=KRAKEN_MM_FEE_BUFFER_BPS=1.0
+Environment=KRAKEN_MM_BOOK_JOIN_BUFFER_BPS=0.5
+Environment=KRAKEN_MM_MAX_BOOK_SPREAD_BPS=15
+Environment=KRAKEN_MM_MAX_BOOK_SPREAD_BPS_BY_SYMBOL=PF_ETHUSD:5,FF_ETHUSD_260925:15
+
+# Baseline execution only. Toxicity/Cartea/basis are not runtime-wired.
+Environment=KRAKEN_MM_QUOTE_MODEL=join_as
+Environment=KRAKEN_MM_MAX_LAYERS=1
+Environment=KRAKEN_MM_LAYER_OFFSET_BPS=
+Environment=KRAKEN_MM_WICK_STINK=0
+
+ExecStart=/home/dev/.venvs/dev/bin/python -m kraken_mm --sim --public --loop -v
+Restart=on-failure
+RestartSec=15
+KillMode=mixed
+KillSignal=SIGTERM
+FinalKillSignal=SIGKILL
+SendSIGKILL=yes
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

@@ -1,8 +1,8 @@
 [Unit]
-Description=Stink-quoter C++26 exchange gateway (shadow / cutover)
+Description=Stink-quoter C++26 exchange gateway (cutover)
 After=network-online.target
 Wants=network-online.target
-# Do not start alongside the Python gateway on the same socket.
+# Only one gateway may own the shared Unix socket.
 Conflicts=stink-quoter-gateway.service
 
 [Service]
@@ -14,6 +14,15 @@ Environment=STINK_GATEWAY_OWN_DEADMAN=1
 Environment=STINK_FUTURES_PRIVATE_WS=1
 Environment=STINK_SPOT_PRIVATE_WS=1
 Environment=STINK_GATEWAY_METRICS=1
+Environment=STINK_GATEWAY_SHM=1
+# HTTPS REST backend: curl (default/safe) | iouring (OpenSSL+io_uring keep-alive).
+# Flip to iouring after ctest+shadow soak; kill-switch back without rebuild.
+Environment=STINK_GATEWAY_HTTP_BACKEND=curl
+# Spot WS trading (add/cancel/cancel_after) — DEFAULT OFF. Opt-in only after
+# data plane is healthy; REST remains the fallback. Never enable live by accident:
+# Environment=STINK_SPOT_WS_TRADING=1
+Environment=STINK_GATEWAY_LOG_MAX_BYTES=10485760
+Environment=STINK_GATEWAY_LOG_MAX_FILES=5
 ExecStart=/home/dev/dev/lab/stink-quoter/gateway-cpp/build/stink-gateway \
   --url unix:///run/user/1000/stink-quoter-gateway.sock \
   --log-file /home/dev/dev/lab/stink-quoter/logs/stink-gateway-cpp.log
@@ -24,3 +33,4 @@ TimeoutStopSec=45
 
 [Install]
 WantedBy=default.target
+Alias=stink-quoter-gateway.service

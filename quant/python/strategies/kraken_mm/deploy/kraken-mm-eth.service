@@ -1,0 +1,44 @@
+[Unit]
+Description=Kraken MM ETH soft LIVE (USD-first sleeve sizing; LIVE_EQUITY=1)
+After=network-online.target kraken-gateway-cpp.service
+Wants=network-online.target
+Wants=kraken-gateway-cpp.service
+# Independent of kraken-mm XBT; CANCEL_OWN_SYMBOLS on both for dual-live stop safety.
+# Same INSTRUMENTS as paper-eth — mutual exclusion so a paper soak cannot leave
+# a -m kraken_mm python that races LIVE restart / shared book.
+Conflicts=kraken-mm-paper-eth.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+EnvironmentFile=-%h/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+Environment=KRAKEN_MM_LIVE_ORDERS=0
+Environment=KRAKEN_MM_LIVE=0
+Environment=KRAKEN_GATEWAY_URL=unix:///run/user/%U/kraken-gateway.sock
+Environment=KRAKEN_GATEWAY_HEALTH_TIMEOUT_S=90
+Environment=KRAKEN_GATEWAY_HEALTH_POLL_S=2
+Environment=KRAKEN_GATEWAY_HEALTH_REQUIRE_DEADMAN=0
+Environment=KRAKEN_GATEWAY_HEALTH_ARM_DEADMAN=1
+Environment=KRAKEN_GATEWAY_HEALTH_REQUIRE_FUT_WS=1
+Environment=KRAKEN_MM_ARM_DEADMAN=1
+Environment=KRAKEN_MM_DEADMAN_S=90
+Environment=KRAKEN_MM_POLL_S=2
+Environment=KRAKEN_MM_REQUOTE_MIN_MS=150
+Environment=KRAKEN_MM_MAX_IDLE_S=2
+Environment=KRAKEN_MM_KILL=0
+ExecStartPre=/usr/bin/test -S /run/user/%U/kraken-gateway.sock
+ExecStartPre=/home/dev/dev/lab/quant/python/strategies/kraken_mm/deploy/wait_gateway_healthy.sh
+ExecStart=/home/dev/.venvs/dev/bin/python -m kraken_mm --live -v
+Restart=on-failure
+RestartSec=10
+# mixed: graceful SIGTERM to MainPID (CancelAll); SIGKILL other cgroup members.
+KillMode=mixed
+KillSignal=SIGTERM
+FinalKillSignal=SIGKILL
+SendSIGKILL=yes
+TimeoutStopSec=45
+
+[Install]
+WantedBy=default.target

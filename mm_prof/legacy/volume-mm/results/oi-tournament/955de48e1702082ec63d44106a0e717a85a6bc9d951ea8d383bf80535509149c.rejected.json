@@ -1,0 +1,354 @@
+{
+  "accepted_candidate_id": null,
+  "configuration": {
+    "bar_definition_id": null,
+    "fee_bps": 0.5,
+    "grid": {
+      "imbalance_ratios": [
+        2.0,
+        3.0
+      ],
+      "max_bar_age_ms": 86400000,
+      "max_funding_age_ms": 43200000,
+      "minimum_delta_fractions": [
+        0.25,
+        0.5
+      ],
+      "minimum_funding_rates": [
+        5e-05,
+        0.0001
+      ],
+      "minimum_oi_change_fractions": [
+        0.01,
+        0.03
+      ],
+      "minimum_stack_lengths": [
+        1,
+        2
+      ],
+      "quantity": "base",
+      "unavailable_funding_intervals": [
+        [
+          1785542400000,
+          1788220800000
+        ]
+      ]
+    },
+    "half_spread_bps": 0.5,
+    "markout_horizon_ms": 300000,
+    "min_folds": 2,
+    "min_train_decisions": 2000,
+    "test_decisions": 500
+  },
+  "cost_assumptions": {
+    "fee_bps": 0.5,
+    "half_spread_bps": 0.5,
+    "round_trip_cost_bps": 2.0
+  },
+  "coverage_exclusions": [
+    {
+      "end_time_ms_exclusive": 1788220800000,
+      "reason": "archive_not_found",
+      "start_time_ms": 1785542400000
+    }
+  ],
+  "folds": [],
+  "gates": {
+    "reason": "protocol records outcomes without return, tail, or activity acceptance gates",
+    "status": "skipped"
+  },
+  "kind": "oi_funding_candidate_tournament",
+  "locked_holdout": {
+    "end_time_ms_exclusive": 1786233600000,
+    "evaluation": {
+      "baseline_metrics": {
+        "active_observations": 0,
+        "active_rate": 0.0,
+        "cost": {
+          "mean": 0.0,
+          "sum": 0.0
+        },
+        "gross_return": {
+          "mean": 0.0,
+          "sum": 0.0
+        },
+        "net_return": {
+          "mean": 0.0,
+          "sum": 0.0
+        },
+        "observations": 1,
+        "tail": {
+          "net_q01": 0.0,
+          "net_q05": 0.0
+        }
+      },
+      "signal_metrics": {
+        "active_observations": 1,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0002,
+          "sum": 0.0002
+        },
+        "gross_return": {
+          "mean": -0.0037676297991164898,
+          "sum": -0.0037676297991164898
+        },
+        "net_return": {
+          "mean": -0.003967629799116489,
+          "sum": -0.003967629799116489
+        },
+        "observations": 1,
+        "tail": {
+          "net_q01": -0.003967629799116489,
+          "net_q05": -0.003967629799116489
+        }
+      }
+    },
+    "selection": {
+      "candidate_id": "oi-funding-delta-imbalance:ratio=2:stack=2:delta=0.25:oi=0.01:funding=5e-05:funding-age=43200000:bar-age=86400000:quantity=base",
+      "scope": "train_only",
+      "train_metrics": {
+        "active_observations": 4,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0002,
+          "sum": 0.0008
+        },
+        "gross_return": {
+          "mean": -0.0030634294175777843,
+          "sum": -0.012253717670311137
+        },
+        "net_return": {
+          "mean": -0.003263429417577784,
+          "sum": -0.013053717670311136
+        },
+        "observations": 4,
+        "tail": {
+          "net_q01": -0.005379707413937369,
+          "net_q05": -0.0053129740020782515
+        }
+      }
+    },
+    "start_time_ms": 1783641600000
+  },
+  "market": {
+    "market_type": "um",
+    "symbol": "BTCUSDT"
+  },
+  "protocol": "expanding_train_only_oos_then_locked_holdout",
+  "ranked_candidates": [
+    {
+      "candidate_id": "oi-funding-delta-imbalance:ratio=2:stack=2:delta=0.25:oi=0.01:funding=5e-05:funding-age=43200000:bar-age=86400000:quantity=base",
+      "rank": 1,
+      "train_metrics": {
+        "active_observations": 4,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0002,
+          "sum": 0.0008
+        },
+        "gross_return": {
+          "mean": -0.0030634294175777843,
+          "sum": -0.012253717670311137
+        },
+        "net_return": {
+          "mean": -0.003263429417577784,
+          "sum": -0.013053717670311136
+        },
+        "observations": 4,
+        "tail": {
+          "net_q01": -0.005379707413937369,
+          "net_q05": -0.0053129740020782515
+        }
+      }
+    },
+    {
+      "candidate_id": "oi-funding-delta-imbalance:ratio=2:stack=1:delta=0.25:oi=0.01:funding=5e-05:funding-age=43200000:bar-age=86400000:quantity=base",
+      "rank": 2,
+      "train_metrics": {
+        "active_observations": 4,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0002,
+          "sum": 0.0008
+        },
+        "gross_return": {
+          "mean": -0.003063429417577951,
+          "sum": -0.012253717670311803
+        },
+        "net_return": {
+          "mean": -0.0032634294175779505,
+          "sum": -0.013053717670311802
+        },
+        "observations": 4,
+        "tail": {
+          "net_q01": -0.0053797074139392735,
+          "net_q05": -0.005312974002079784
+        }
+      }
+    },
+    {
+      "candidate_id": "oi-funding-delta-imbalance:ratio=3:stack=1:delta=0.25:oi=0.01:funding=5e-05:funding-age=43200000:bar-age=86400000:quantity=base",
+      "rank": 3,
+      "train_metrics": {
+        "active_observations": 4,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0002,
+          "sum": 0.0008
+        },
+        "gross_return": {
+          "mean": -0.0030634294175787558,
+          "sum": -0.012253717670315023
+        },
+        "net_return": {
+          "mean": -0.0032634294175787554,
+          "sum": -0.013053717670315022
+        },
+        "observations": 4,
+        "tail": {
+          "net_q01": -0.005379707413940162,
+          "net_q05": -0.005312974002080672
+        }
+      }
+    },
+    {
+      "candidate_id": "oi-funding-delta-imbalance:ratio=3:stack=2:delta=0.25:oi=0.01:funding=5e-05:funding-age=43200000:bar-age=86400000:quantity=base",
+      "rank": 4,
+      "train_metrics": {
+        "active_observations": 4,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0002,
+          "sum": 0.0008
+        },
+        "gross_return": {
+          "mean": -0.003063429417579089,
+          "sum": -0.012253717670316355
+        },
+        "net_return": {
+          "mean": -0.0032634294175790885,
+          "sum": -0.013053717670316354
+        },
+        "observations": 4,
+        "tail": {
+          "net_q01": -0.005379707413939353,
+          "net_q05": -0.005312974002080184
+        }
+      }
+    },
+    {
+      "candidate_id": "oi-funding-delta-imbalance:ratio=2:stack=1:delta=0.5:oi=0.01:funding=5e-05:funding-age=43200000:bar-age=86400000:quantity=base",
+      "rank": 5,
+      "train_metrics": {
+        "active_observations": 2,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0002,
+          "sum": 0.0004
+        },
+        "gross_return": {
+          "mean": -0.004918334884153941,
+          "sum": -0.009836669768307882
+        },
+        "net_return": {
+          "mean": -0.005118334884153941,
+          "sum": -0.010236669768307881
+        },
+        "observations": 2,
+        "tail": {
+          "net_q01": -0.005390829649247837,
+          "net_q05": -0.005368585178627926
+        }
+      }
+    },
+    {
+      "candidate_id": "oi-funding-delta-imbalance:ratio=2:stack=2:delta=0.5:oi=0.01:funding=5e-05:funding-age=43200000:bar-age=86400000:quantity=base",
+      "rank": 6,
+      "train_metrics": {
+        "active_observations": 2,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0002,
+          "sum": 0.0004
+        },
+        "gross_return": {
+          "mean": -0.004918334884155828,
+          "sum": -0.009836669768311657
+        },
+        "net_return": {
+          "mean": -0.005118334884155828,
+          "sum": -0.010236669768311656
+        },
+        "observations": 2,
+        "tail": {
+          "net_q01": -0.005390829649248309,
+          "net_q05": -0.005368585178628515
+        }
+      }
+    },
+    {
+      "candidate_id": "oi-funding-delta-imbalance:ratio=3:stack=2:delta=0.5:oi=0.01:funding=5e-05:funding-age=43200000:bar-age=86400000:quantity=base",
+      "rank": 7,
+      "train_metrics": {
+        "active_observations": 2,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0002,
+          "sum": 0.0004
+        },
+        "gross_return": {
+          "mean": -0.0049183348841566055,
+          "sum": -0.009836669768313211
+        },
+        "net_return": {
+          "mean": -0.005118334884156605,
+          "sum": -0.01023666976831321
+        },
+        "observations": 2,
+        "tail": {
+          "net_q01": -0.005390829649248543,
+          "net_q05": -0.005368585178628793
+        }
+      }
+    },
+    {
+      "candidate_id": "oi-funding-delta-imbalance:ratio=3:stack=1:delta=0.5:oi=0.01:funding=5e-05:funding-age=43200000:bar-age=86400000:quantity=base",
+      "rank": 8,
+      "train_metrics": {
+        "active_observations": 2,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0002,
+          "sum": 0.0004
+        },
+        "gross_return": {
+          "mean": -0.0049183348841569385,
+          "sum": -0.009836669768313877
+        },
+        "net_return": {
+          "mean": -0.005118334884156938,
+          "sum": -0.010236669768313876
+        },
+        "observations": 2,
+        "tail": {
+          "net_q01": -0.00539082964924942,
+          "net_q05": -0.005368585178629625
+        }
+      }
+    }
+  ],
+  "reasons": [
+    "inadequate chronological OOS folds: not enough observations for one full train/gap/test fold"
+  ],
+  "run_id": "955de48e1702082ec63d44106a0e717a85a6bc9d951ea8d383bf80535509149c",
+  "selected_candidate_ids": [],
+  "source_run": {
+    "ancillary_duckdb_path": "/home/dev/dev/awa/data/btcusdt-2026-05-11_2026-08-08-ancillary-v2.duckdb",
+    "bar_definition_id": "time-60000ms",
+    "footprint_duckdb_path": "/home/dev/dev/awa/data/btcusdt-2026-05-11_2026-08-08-footprint-v2.duckdb",
+    "id": "btcusdt-2026-05-11_2026-08-08-footprint-v2",
+    "source_manifest_sha256": "a75a8cc7cc8d3fde0aa80a3d1a3e7e6a4119f3d7f65c7be4e9ea85d316ad3e4d"
+  },
+  "verdict": "rejected"
+}

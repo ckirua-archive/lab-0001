@@ -1,0 +1,36 @@
+# Agent W leave-behind for Wave-2 merge (do not edit the plan file from agents).
+
+## Deliverables
+- `include/hip3_gateway/hl_ws.hpp` + `src/hl_ws.cpp`
+- `include/hip3_gateway/market_cache.hpp` + `src/market_cache.cpp`
+- `tests/test_hl_md_parse.cpp` (offline)
+- `tests/test_hl_ws_smoke.cpp` (live when `HL_WS_SMOKE=1`)
+- `cmake/Hip3WsMd.cmake` + `cmake/ws_md_standalone/` (MD-only build)
+
+## Behavior
+- Venue: HIP-3 `dex=xyz`, coins `xyz:*`
+- Subscribes `l2Book` with `fast:true` + `trades` (mercat / rwa collector parity)
+- Instrument list: POST `/info` `{"type":"meta","dex":"xyz"}` (override `HL_COINS`)
+- Reconnect with exponential backoff; read-only (never `/exchange`)
+- Parses wire string px/sz into `MarketCache` BBO / book / last trade
+
+## Verify
+```bash
+cmake -S cmake/ws_md_standalone -B build-ws-md -DCMAKE_BUILD_TYPE=Release
+cmake --build build-ws-md -j
+ctest --test-dir build-ws-md --output-on-failure
+HL_WS_SMOKE=1 HL_COINS=xyz:AAPL ./build-ws-md/test_hl_ws_smoke
+```
+
+## Env
+- `HL_WS_URL` (default `wss://api.hyperliquid.xyz/ws`)
+- `HL_DEX` (default `xyz`)
+- `HL_COINS` CSV override (else meta fetch)
+- `HL_L2_FAST` (default 1)
+- `HL_WS_SMOKE=1` enables live smoke test
+- `HL_GATEWAY_IO_URING` (default 1)
+
+## Wave-2 hooks
+- Start `HlWsClient` from `main` / `GatewayHandlers::start_background`
+- Publish BBO → SHM notify/MD rings (Agent M)
+- Prefer Agent H `HlHttp::meta` for universe once keep-alive HTTP is merged

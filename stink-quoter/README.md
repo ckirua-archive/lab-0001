@@ -47,6 +47,23 @@ journalctl --user -u stink-quoter-gateway.service -u stink-quoter-live.service -
 `STINK_GATEWAY_URL` default: `unix:///run/user/$UID/stink-quoter-gateway.sock`.
 Unset it to fall back to direct Kraken clients (debug only — risks nonce races).
 
+### Gateway client + shm hot path
+
+Strategies use `stink_quoter.gateway.client.GatewayClient` (via `factory.py`).
+With the C++ gateway and shm rings up, hot reads prefer **shm+SBE**; JSON-RPC
+is the cold path and fallback.
+
+| knob | role |
+|------|------|
+| `STINK_GATEWAY_SHM` (gateway) | `1` creates POSIX req/resp rings |
+| `STINK_GATEWAY_SHM` (strategy) | unset=auto if `.so`+rings; `1`=prefer; `0`=JSON only |
+| `STINK_GATEWAY_SHM_LIB` | optional absolute path to `libstink_gateway_shm.so` |
+| `STINK_GATEWAY_SHM_LOCK` | cross-process flock for shared SPSC RPC |
+
+Live units ship `STINK_GATEWAY_SHM=1` in the unit file and
+`deploy/*.shm.drop-in.conf`. Details: [`gateway-cpp/README.md`](gateway-cpp/README.md).
+Notify push is available but default off ([`gateway-cpp/docs/SHM_NOTIFY.md`](gateway-cpp/docs/SHM_NOTIFY.md)).
+
 Stop / kill:
 
 ```bash
@@ -90,7 +107,8 @@ spot balances so Grafana can plot real portfolio value.
 | `STINK_CLICKHOUSE=0` | kill-switch |
 | `STINK_CLICKHOUSE_SNAPSHOT_S` | snapshot cadence seconds (default `45`) |
 
-Tables: `stink.futures_trades`, `stink.account_snapshots` (see `research/CLICKHOUSE.md`).
+Tables: `stink.futures_trades`, `stink.account_snapshots`, `stink.gateway_heartbeats`
+(see `research/CLICKHOUSE.md`).
 
 ```bash
 # ensure schema + backfill jsonl + smoke
@@ -98,6 +116,21 @@ $PY -m stink_quoter.futures.clickhouse --ensure-schema --backfill --smoke
 # one-shot live equity snapshot
 $PY -m stink_quoter.futures.clickhouse --ensure-schema --snapshot-now
 ```
+
+### Gateway watchdog + roll
+
+```bash
+# heartbeats → CH + journal ALERT lines (every 1 min)
+cp deploy/stink-quoter-gateway-watchdog.* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now stink-quoter-gateway-watchdog.timer
+$PY -m stink_quoter.gateway.watchdog --dry-run-alert
+
+# cutover / rollback C++ gateway (build→ctest→restart→health-gate→lives)
+deploy/gateway_roll.sh          # or: roll / rollback / build-only
+```
+
+Details: [`gateway-cpp/README.md`](gateway-cpp/README.md) (ops / watchdog section).
 
 Grafana equity (real portfolio value):
 

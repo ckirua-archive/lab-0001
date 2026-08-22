@@ -1,0 +1,28 @@
+[Unit]
+Description=Kraken MM public+paper sim (LIVE=0 — no OE, no gateway)
+After=network-online.target
+Wants=network-online.target
+# Phase B only: public REST MD + paper fills. Does NOT require/unmask stink gateway.
+# Deliberately independent of deribit-* and masked stink-quoter-* units.
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+EnvironmentFile=-%h/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+# Hard refuse live OE even if ~/.env has leftover stink/kraken live flags.
+Environment=KRAKEN_MM_LIVE=0
+Environment=KRAKEN_MM_LIVE_ORDERS=0
+Environment=KRAKEN_MM_PUBLIC_MD=1
+Environment=KRAKEN_MM_LOOP=1
+# Patterns reused from stink-quoter-shadow / deribit-mm (user unit, Type=simple,
+# EnvironmentFile, PYTHONUNBUFFERED, Restart=on-failure) — not the live gateway+MM pair.
+ExecStart=/home/dev/.venvs/dev/bin/python -m kraken_mm --sim --public --loop -v
+Restart=on-failure
+RestartSec=15
+KillMode=mixed
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

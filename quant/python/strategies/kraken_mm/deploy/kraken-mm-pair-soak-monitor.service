@@ -1,0 +1,10 @@
+[Unit]
+Description=Kraken MM pair residual soak health sample
+After=kraken-mm-pair-residual-publisher.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies/kraken_mm/research/out/btc_eth_pair_inventory
+Environment=PYTHONUNBUFFERED=1
+Environment=KRAKEN_MM_PAIR_EPOCH=%h/.local/state/kraken-mm/pair_residual_epoch.json
+ExecStart=/home/dev/.venvs/dev/bin/python monitor_pair_soak.py

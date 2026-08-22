@@ -24,8 +24,8 @@ Environment=KRAKEN_GATEWAY_HEALTH_ARM_DEADMAN=1
 Environment=KRAKEN_GATEWAY_HEALTH_REQUIRE_FUT_WS=1
 Environment=KRAKEN_MM_ARM_DEADMAN=1
 Environment=KRAKEN_MM_DEADMAN_S=90
-# Micro risk (~$100 equity spirit; PF_/FF_ Spain catalog)
-Environment=KRAKEN_MM_EQUITY_USD=100
+# Portfolio/clip knobs live in live-orders drop-in (USD-first LIVE_EQUITY).
+# Base unit stays OE-off; no fake EQUITY_USD=100 sizing source here.
 Environment=KRAKEN_MM_PORTFOLIO=auto
 Environment=KRAKEN_MM_PORTFOLIO_MIN_NAMES=2
 Environment=KRAKEN_MM_PORTFOLIO_MAX_N=4
@@ -48,8 +48,13 @@ ExecStart=/home/dev/.venvs/dev/bin/python -m kraken_mm --live -v
 # Do not add ExecStop CancelAll; systemd runs it before SIGTERM and races OE.
 Restart=on-failure
 RestartSec=10
-KillMode=control-group
-TimeoutStopSec=30
+# mixed: SIGTERM only to MainPID (graceful CancelAll), immediate SIGKILL to any
+# other cgroup members (preflight leftovers / orphans). Then SIGKILL main after timeout.
+KillMode=mixed
+KillSignal=SIGTERM
+FinalKillSignal=SIGKILL
+SendSIGKILL=yes
+TimeoutStopSec=45
 
 [Install]
 WantedBy=default.target

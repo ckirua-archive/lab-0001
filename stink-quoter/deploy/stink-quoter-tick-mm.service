@@ -1,0 +1,44 @@
+[Unit]
+Description=Stink-quoter tick MM (paper — mm_prof spec 1.1.0)
+After=network-online.target stink-quoter-gateway.service stink-quoter-gateway-cpp.service
+Wants=network-online.target
+Wants=stink-quoter-gateway.service stink-quoter-gateway-cpp.service
+PartOf=stink-quoter-gateway.service stink-quoter-gateway-cpp.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/stink-quoter
+EnvironmentFile=-/home/dev/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/stink-quoter:/home/dev/dev/lab/mm_prof
+Environment=PYTHONUNBUFFERED=1
+Environment=STINK_TICK_MM_LIVE=0
+Environment=STINK_TICK_MM_LIVE_ORDERS=0
+Environment=STINK_TICK_MM_REQUOTE_MIN_MS=500
+Environment=STINK_TICK_MM_MID_DRIFT_BPS=4
+Environment=STINK_TICK_MM_MAX_IDLE_S=5
+Environment=STINK_GATEWAY_SHM_NOTIFY=1
+Environment=STINK_TICK_MM_PAIRS=PF_XBTUSD
+Environment=STINK_MM_MAX_NOTIONAL_USD=30
+Environment=STINK_PORTFOLIO_MAX_NOTIONAL_USD=80
+Environment=STINK_PORTFOLIO_ROUTER=1
+Environment=STINK_GATEWAY_URL=unix:///run/user/1000/stink-quoter-gateway.sock
+Environment=STINK_GATEWAY_SHM=1
+Environment=STINK_GATEWAY_OWN_DEADMAN=0
+Environment=STINK_GATEWAY_HEALTH_TIMEOUT_S=90
+Environment=STINK_GATEWAY_HEALTH_REQUIRE_DEADMAN=0
+Environment=STINK_GATEWAY_HEALTH_ARM_DEADMAN=0
+Environment=STINK_GATEWAY_HEALTH_REQUIRE_SPOT_WS=0
+ExecStartPre=/usr/bin/test -S /run/user/1000/stink-quoter-gateway.sock
+ExecStartPre=/home/dev/dev/lab/stink-quoter/deploy/wait_gateway_healthy.sh
+ExecStart=/home/dev/.venvs/dev/bin/python -m stink_quoter.futures.tick_mm.runner \
+  --max-idle 5 \
+  --pair-cap 10 \
+  --log-file /home/dev/dev/lab/stink-quoter/logs/tick-mm.log
+ExecStop=/home/dev/dev/lab/stink-quoter/deploy/cancel_all_futures_on_stop.sh
+Restart=always
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

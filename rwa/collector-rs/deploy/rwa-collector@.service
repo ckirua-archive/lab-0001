@@ -1,0 +1,41 @@
+# User systemd unit template for continuous paired-tape collection (MD only).
+#
+# Install (user unit — no LIVE OE):
+#   mkdir -p ~/.config/systemd/user
+#   cp deploy/rwa-collector@.service ~/.config/systemd/user/
+#   # Ensure data dir is writable (prefer /var/rwa/raw if provisioned):
+#   mkdir -p /home/dev/var/rwa/raw
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now rwa-collector@AAPL.service
+#   # Multiple names:
+#   systemctl --user enable --now rwa-collector@NVDA.service rwa-collector@TSLA.service
+#   journalctl --user -u rwa-collector@AAPL.service -f
+#
+# Environment overrides via ~/.config/rwa-collector.env:
+#   RWA_RAW_DIR=/home/dev/var/rwa/raw
+#
+# This unit NEVER sets HIP3_KRAKEN_ARB_LIVE_ORDERS and has no order capability.
+# Clean stop finalizes open .partial → .wal.zst (collector handles SIGTERM).
+# Derive BBO (finalized segments only):
+#   ./hip3_kraken_arb/scripts/build_derived_bbo.sh /home/dev/var/rwa/raw /home/dev/var/rwa/derived AAPL_continuous
+#
+
+[Unit]
+Description=RWA paired tape collector (%i) — public MD WAL only
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=RWA_RAW_DIR=/home/dev/var/rwa/raw
+EnvironmentFile=-%h/.config/rwa-collector.env
+ExecStart=/home/dev/dev/lab/rwa/collector-rs/target/release/rwa-collector \
+  --data-dir ${RWA_RAW_DIR} \
+  --underlying %i
+Restart=on-failure
+RestartSec=5
+# Hardening: no OE path; collector is public WS only.
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

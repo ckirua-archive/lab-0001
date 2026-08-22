@@ -1,0 +1,42 @@
+# Agent W leave-behind for Wave-2 merge (do not edit the plan file from agents).
+
+## Status
+**COMPLETE** — offline parse + live public WSS smoke (`bbo-tbt`+`trades` → `market_cache`).
+Parent should mark plan todo `okx-w1-md` completed (Agent W did not edit the plan file).
+
+## Deliverables
+- `include/okx_gateway/okx_ws.hpp` (+ `okx_ws_public.hpp` aliases) + `src/okx_ws.cpp`
+- `src/okx_ws_public.cpp` — thin compatibility TU for Agent S CMakeLists
+- `include/okx_gateway/market_cache.hpp` + `src/market_cache.cpp`
+- `tests/test_okx_md_parse.cpp` (offline)
+- `tests/test_okx_ws_smoke.cpp` (live when `OKX_WS_SMOKE=1`)
+- `cmake/OkxWsMd.cmake` + `cmake/ws_md_standalone/` (MD-only build)
+
+## Behavior
+- Venue: OKX v5 public JSON WSS (`wss://ws.okx.com:8443/ws/v5/public`)
+- Default subs: `bbo-tbt` + `trades` for `OKX_INST_IDS` (default `BTC-USDT-SWAP`)
+- Optional depth: `OKX_MD_BOOK_CHANNEL=books5` (public) or `books-l2-tbt` (VIP+login — not default)
+- Reconnect with exponential backoff; read-only (never signs / never OE)
+- Parses wire string px/sz into `MarketCache` BBO / book / last trade
+- Application ping (`"ping"` / `"pong"`) every 15s
+
+## Verify
+```bash
+cmake -S cmake/ws_md_standalone -B build-ws-md -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-16
+cmake --build build-ws-md -j
+ctest --test-dir build-ws-md --output-on-failure
+OKX_WS_SMOKE=1 OKX_INST_IDS=BTC-USDT-SWAP ./build-ws-md/test_okx_ws_smoke
+```
+
+## Env
+- `OKX_WS_URL` (default prod public)
+- `OKX_INST_IDS` CSV (e.g. `BTC-USDT-SWAP,ETH-USDT-SWAP`)
+- `OKX_MD_BBO_CHANNEL` (default `bbo-tbt`)
+- `OKX_MD_BOOK_CHANNEL` (optional `books5` / `books` / `books-l2-tbt`)
+- `OKX_WS_SMOKE=1` enables live smoke test
+- `OKX_GATEWAY_IO_URING` (default 1)
+
+## Wave-2 hooks
+- Start `OkxWsPublicClient` from `main` / handlers (already wired by Agent S)
+- Publish BBO → SHM notify/MD rings (Agent M)
+- Prefer Agent H REST instruments bootstrap when present

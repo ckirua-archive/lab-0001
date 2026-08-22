@@ -115,6 +115,12 @@ class MmConfig:
     # Toxic inventory withdraw / strict flat (default off — hygiene only).
     toxic_inv_withdraw: bool = False
     strict_flat_early_soft: bool = False
+    # Inventory flip / PF+FF same-L0 churn (default off — ETH drop-in enables).
+    flip_cooldown_s: float = 0.0
+    inv_skew_loaded_mult: float = 1.0
+    pf_first: bool = False
+    ff_join_extra_bps: float = 0.0
+    ff_skip_add: bool = False
     # Mid-follow requote threshold in bps (0 = off; event loop uses this
     # when set, else legacy MID_DRIFT_BPS).
     mid_follow_requote_bps: float = 0.0
@@ -127,10 +133,24 @@ class MmConfig:
     orderflow_shadow: bool = False
     orderflow_apply_paper: bool = False
     orderflow_model_path: str = ""
-    # Binance UM liquidation clusters → fade/cascade overlay. Shadow-only;
-    # never an authorization to submit live orders.
+    # Binance UM liquidation clusters → fade/cascade overlay.
+    # Track via KRAKEN_MM_LIQ_REVERSAL / LIQ_REVERSAL. Apply needs an explicit
+    # APPLY_PAPER (sim) or APPLY_LIVE flag — LIVE_ORDERS alone never applies.
+    liq_reversal: bool = False
     liq_reversal_shadow: bool = False
     liq_reversal_apply_paper: bool = False
+    liq_reversal_apply_live: bool = False
+    # ATR / volume-profile / Bayes toxic overlays (research; default OFF).
+    atr_width: bool = False
+    volume_node_outers: bool = False
+    profile_tail_outers: bool = False
+    bayes_toxic_gate: bool = False
+    # Profile-salad normalize / imbalance overlays (research; default OFF).
+    imbalance_outers: bool = False
+    imbalance_toxic: bool = False
+    norm_atr_width: bool = False
+    # v11 high-σ step-behind (research PASS on BTC). Default OFF.
+    vol_regime_width: bool = False
 
     @classmethod
     def from_env(cls) -> MmConfig:
@@ -213,6 +233,15 @@ class MmConfig:
             inv_outer_first=_env_bool("KRAKEN_MM_INV_OUTER_FIRST", False),
             toxic_inv_withdraw=_env_bool("KRAKEN_MM_TOXIC_INV_WITHDRAW", False),
             strict_flat_early_soft=_env_bool("KRAKEN_MM_STRICT_FLAT_EARLY_SOFT", False),
+            flip_cooldown_s=max(0.0, _env_float("KRAKEN_MM_FLIP_COOLDOWN_S", 0.0)),
+            inv_skew_loaded_mult=max(
+                0.0, _env_float("KRAKEN_MM_INV_SKEW_LOADED_MULT", 1.0)
+            ),
+            pf_first=_env_bool("KRAKEN_MM_PF_FIRST", False),
+            ff_join_extra_bps=max(
+                0.0, _env_float("KRAKEN_MM_FF_JOIN_EXTRA_BPS", 0.0)
+            ),
+            ff_skip_add=_env_bool("KRAKEN_MM_FF_SKIP_ADD", False),
             mid_follow_requote_bps=max(
                 0.0, _env_float("KRAKEN_MM_MID_FOLLOW_REQUOTE_BPS", 0.0)
             ),
@@ -222,10 +251,26 @@ class MmConfig:
             orderflow_shadow=_env_bool("KRAKEN_MM_ORDERFLOW_SHADOW", False),
             orderflow_apply_paper=_env_bool("KRAKEN_MM_ORDERFLOW_APPLY_PAPER", False),
             orderflow_model_path=os.environ.get("KRAKEN_MM_ORDERFLOW_MODEL", "").strip(),
+            liq_reversal=_env_bool("KRAKEN_MM_LIQ_REVERSAL", False)
+            or _env_bool("LIQ_REVERSAL", False)
+            or _env_bool("KRAKEN_MM_LIQ_REVERSAL_APPLY_PAPER", False)
+            or _env_bool("KRAKEN_MM_LIQ_REVERSAL_APPLY_LIVE", False),
             liq_reversal_shadow=_env_bool("KRAKEN_MM_LIQ_REVERSAL_SHADOW", False),
             liq_reversal_apply_paper=_env_bool(
                 "KRAKEN_MM_LIQ_REVERSAL_APPLY_PAPER", False
             ),
+            liq_reversal_apply_live=_env_bool(
+                "KRAKEN_MM_LIQ_REVERSAL_APPLY_LIVE", False
+            ),
+            atr_width=_env_bool("KRAKEN_MM_ATR_WIDTH", False),
+            volume_node_outers=_env_bool("KRAKEN_MM_VOLUME_NODE_OUTERS", False),
+            profile_tail_outers=_env_bool("KRAKEN_MM_PROFILE_TAIL_OUTERS", False),
+            bayes_toxic_gate=_env_bool("KRAKEN_MM_BAYES_TOXIC_GATE", False),
+            imbalance_outers=_env_bool("KRAKEN_MM_IMBALANCE_OUTERS", False),
+            imbalance_toxic=_env_bool("KRAKEN_MM_IMBALANCE_TOXIC", False),
+            norm_atr_width=_env_bool("KRAKEN_MM_NORM_ATR_WIDTH", False),
+            vol_regime_width=_env_bool("KRAKEN_MM_VOL_REGIME_WIDTH", False)
+            or _env_bool("VOL_REGIME_WIDTH", False),
         )
 
     def soft_hard(self) -> tuple[float, float]:

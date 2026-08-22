@@ -28,6 +28,87 @@ def _rolling_min(a: np.ndarray, w: int) -> np.ndarray:
     return out
 
 
+def _pick_lvn_above(
+    profile: VolumeProfile, *, close: float, lo: float, hi: float
+) -> float:
+    centers = profile.bin_centers
+    idx = profile.lvn_idx
+    if idx.size == 0:
+        mask = (centers > close) & (centers >= lo) & (centers <= hi)
+        if not mask.any():
+            return float("nan")
+        thin = np.flatnonzero(mask)
+        j = thin[int(np.argmin(profile.volume[thin]))]
+        return float(centers[j])
+    cands = centers[idx]
+    ok = (cands > close) & (cands >= lo) & (cands <= hi)
+    if not ok.any():
+        return float("nan")
+    # Prefer LVN nearest to market (lowest price still above spot).
+    return float(np.min(cands[ok]))
+
+
+def _pick_poc_above(
+    profile: VolumeProfile, *, close: float, lo: float, hi: float
+) -> float:
+    from stink_quoter.strategy.profile import _poc_bin_px
+
+    poc = _poc_bin_px(profile)
+    if np.isfinite(poc) and poc > close and lo <= poc <= hi:
+        return float(poc)
+    return float("nan")
+
+
+def pick_short_stink_limit_tagged(
+    profile: VolumeProfile,
+    *,
+    close: float,
+    mode: str,
+    min_px: float,
+    max_px: float,
+    above_hvn_offset_bps: float = 5.0,
+) -> tuple[float, str]:
+    """Offer limit above market; return ``(px, placement_tag)``."""
+    if profile.bin_centers.size == 0 or not np.isfinite(close):
+        return float("nan"), ""
+    mode_l = mode.lower().strip()
+    lo = float(min_px)
+    hi = float(max_px)
+    if hi < lo:
+        return float("nan"), ""
+    centers = profile.bin_centers
+
+    if mode_l == "poc":
+        px = _pick_poc_above(profile, close=close, lo=lo, hi=hi)
+        return (px, "poc") if np.isfinite(px) else (float("nan"), "")
+
+    if mode_l in ("poc_or_lvn", "poc_lvn"):
+        px = _pick_poc_above(profile, close=close, lo=lo, hi=hi)
+        if np.isfinite(px):
+            return px, "poc"
+        px = _pick_lvn_above(profile, close=close, lo=lo, hi=hi)
+        return (px, "lvn") if np.isfinite(px) else (float("nan"), "")
+
+    if mode_l == "lvn":
+        px = _pick_lvn_above(profile, close=close, lo=lo, hi=hi)
+        return (px, "lvn") if np.isfinite(px) else (float("nan"), "")
+
+    if mode_l in ("below_hvn", "hvn", "above_hvn", "below-hvn"):
+        # For shorts: rest just *above* HVN resistance.
+        idx = profile.hvn_idx
+        if idx.size == 0:
+            return float("nan"), ""
+        hvn_px = centers[idx]
+        off = float(above_hvn_offset_bps) * 1e-4
+        limits = hvn_px * (1.0 + off)
+        ok = (limits > close) & (limits >= lo) & (limits <= hi) & (hvn_px > close)
+        if not ok.any():
+            return float("nan"), ""
+        return float(np.min(limits[ok])), "below_hvn"
+
+    raise ValueError(f"unknown short placement mode: {mode!r}")
+
+
 def pick_short_stink_limit(
     profile: VolumeProfile,
     *,
@@ -38,45 +119,15 @@ def pick_short_stink_limit(
     above_hvn_offset_bps: float = 5.0,
 ) -> float:
     """Offer limit above market inside ``[min_px, max_px]``."""
-    if profile.bin_centers.size == 0 or not np.isfinite(close):
-        return float("nan")
-    mode_l = mode.lower().strip()
-    lo = float(min_px)
-    hi = float(max_px)
-    if hi < lo:
-        return float("nan")
-    centers = profile.bin_centers
-
-    if mode_l == "lvn":
-        idx = profile.lvn_idx
-        if idx.size == 0:
-            mask = (centers > close) & (centers >= lo) & (centers <= hi)
-            if not mask.any():
-                return float("nan")
-            thin = np.flatnonzero(mask)
-            j = thin[int(np.argmin(profile.volume[thin]))]
-            return float(centers[j])
-        cands = centers[idx]
-        ok = (cands > close) & (cands >= lo) & (cands <= hi)
-        if not ok.any():
-            return float("nan")
-        # Prefer LVN nearest to market (lowest price still above spot).
-        return float(np.min(cands[ok]))
-
-    if mode_l in ("below_hvn", "hvn", "above_hvn", "below-hvn"):
-        # For shorts: rest just *above* HVN resistance.
-        idx = profile.hvn_idx
-        if idx.size == 0:
-            return float("nan")
-        hvn_px = centers[idx]
-        off = float(above_hvn_offset_bps) * 1e-4
-        limits = hvn_px * (1.0 + off)
-        ok = (limits > close) & (limits >= lo) & (limits <= hi) & (hvn_px > close)
-        if not ok.any():
-            return float("nan")
-        return float(np.min(limits[ok]))
-
-    raise ValueError(f"unknown short placement mode: {mode!r}")
+    px, _tag = pick_short_stink_limit_tagged(
+        profile,
+        close=close,
+        mode=mode,
+        min_px=min_px,
+        max_px=max_px,
+        above_hvn_offset_bps=above_hvn_offset_bps,
+    )
+    return px
 
 
 def compute_short_profile_limits(

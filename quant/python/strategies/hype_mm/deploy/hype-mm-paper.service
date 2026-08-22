@@ -1,0 +1,35 @@
+[Unit]
+Description=Native HYPE paper inventory MM (SHM join_as; LIVE_ORDERS=0)
+Documentation=file:///home/dev/dev/lab/quant/python/strategies/hype_mm/README.md
+After=network-online.target hype-gateway-cpp.service
+Wants=network-online.target
+Requires=hype-gateway-cpp.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+EnvironmentFile=-%h/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+
+# Safety — paper only. Never flip for this unit.
+Environment=HL_LIVE_ORDERS=0
+Environment=HYPE_MM_LIVE_ORDERS=0
+Environment=HYPE_MM_ALLOW_LIVE=0
+Environment=HYPE_MM_COIN=HYPE
+Environment=HYPE_MM_QUOTE_MODEL=join_as
+Environment=HYPE_MM_LOG_EVERY=25
+Environment=HYPE_MM_CLICKHOUSE=0
+Environment=HL_GATEWAY_MD_RING_NAME=hype_gateway_md
+Environment=HL_GATEWAY_SHM_NOTIFY_NAME=hype_gateway_notify
+Environment=HL_GATEWAY_SHM=1
+Environment=HL_GATEWAY_SHM_NOTIFY=1
+
+ExecStart=/home/dev/.venvs/dev/bin/python -m hype_mm
+Restart=on-failure
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

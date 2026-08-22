@@ -29,6 +29,7 @@ log = logging.getLogger("stink_quoter.futures.clickhouse")
 DEFAULT_DATABASE = "stink"
 DEFAULT_TRADES_TABLE = "futures_trades"
 DEFAULT_SNAPSHOTS_TABLE = "account_snapshots"
+DEFAULT_HEARTBEATS_TABLE = "gateway_heartbeats"
 DEFAULT_TRADES_LOG = Path(__file__).resolve().parents[2] / "logs" / "futures_trades.jsonl"
 DEFAULT_SNAPSHOT_INTERVAL_S = 45.0
 VENUE_FUTURES_FLEX = "futures_flex"
@@ -97,6 +98,32 @@ PARTITION BY toYYYYMM(ts)
 ORDER BY (venue, asset, ts)
 """
 
+DDL_GATEWAY_HEARTBEATS = """
+CREATE TABLE IF NOT EXISTS {db}.{table}
+(
+    `ts` DateTime64(3, 'UTC'),
+    `impl` LowCardinality(String) DEFAULT '',
+    `deadman_armed` UInt8 DEFAULT 0,
+    `fut_ws_healthy` UInt8 DEFAULT 0,
+    `spot_ws_healthy` UInt8 DEFAULT 0,
+    `fut_last_msg_age_s` Nullable(Float64),
+    `spot_last_msg_age_s` Nullable(Float64),
+    `http_backend` LowCardinality(String) DEFAULT '',
+    `shm_on` UInt8 DEFAULT 0,
+    `ws_reconnect_total` UInt64 DEFAULT 0,
+    `deadman_renew_fail` UInt64 DEFAULT 0,
+    `rpc_handler_error` UInt64 DEFAULT 0,
+    `shm_notify_drop` Nullable(UInt64),
+    `submit_p99_us` Nullable(Float64),
+    `uptime_s` Nullable(Float64),
+    `src` LowCardinality(String) DEFAULT 'watchdog',
+    `inserted_at` DateTime64(3, 'UTC') DEFAULT now64(3)
+)
+ENGINE = MergeTree
+PARTITION BY toYYYYMM(ts)
+ORDER BY (ts, impl)
+"""
+
 INSERT_COLUMNS = (
     "ts",
     "pair",
@@ -140,6 +167,25 @@ SNAPSHOT_INSERT_COLUMNS = (
     "src",
 )
 
+HEARTBEAT_INSERT_COLUMNS = (
+    "ts",
+    "impl",
+    "deadman_armed",
+    "fut_ws_healthy",
+    "spot_ws_healthy",
+    "fut_last_msg_age_s",
+    "spot_last_msg_age_s",
+    "http_backend",
+    "shm_on",
+    "ws_reconnect_total",
+    "deadman_renew_fail",
+    "rpc_handler_error",
+    "shm_notify_drop",
+    "submit_p99_us",
+    "uptime_s",
+    "src",
+)
+
 _ASYNC_SETTINGS = {"async_insert": 1, "wait_for_async_insert": 0}
 
 
@@ -179,6 +225,11 @@ def trades_table_fqn(database: str | None = None) -> str:
 def snapshots_table_fqn(database: str | None = None) -> str:
     db = database or database_name()
     return f"{db}.{DEFAULT_SNAPSHOTS_TABLE}"
+
+
+def heartbeats_table_fqn(database: str | None = None) -> str:
+    db = database or database_name()
+    return f"{db}.{DEFAULT_HEARTBEATS_TABLE}"
 
 
 def snapshot_interval_s() -> float:
@@ -430,6 +481,47 @@ def snapshot_to_tuple(row: dict[str, Any]) -> tuple[Any, ...] | None:
     )
 
 
+def _as_u8(value: Any) -> int:
+    if isinstance(value, bool):
+        return 1 if value else 0
+    try:
+        return 1 if int(value) else 0
+    except (TypeError, ValueError):
+        return 1 if value else 0
+
+
+def _as_u64(value: Any, default: int = 0) -> int:
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return default
+
+
+def heartbeat_to_tuple(row: dict[str, Any]) -> tuple[Any, ...] | None:
+    """Map a gateway heartbeat dict to an INSERT row, or ``None`` if unusable."""
+    dt = _ts_to_dt(row.get("ts"))
+    if dt is None:
+        return None
+    return (
+        dt.replace(tzinfo=None),
+        str(row.get("impl") or ""),
+        _as_u8(row.get("deadman_armed")),
+        _as_u8(row.get("fut_ws_healthy")),
+        _as_u8(row.get("spot_ws_healthy")),
+        _opt_float(row.get("fut_last_msg_age_s")),
+        _opt_float(row.get("spot_last_msg_age_s")),
+        str(row.get("http_backend") or ""),
+        _as_u8(row.get("shm_on")),
+        _as_u64(row.get("ws_reconnect_total")),
+        _as_u64(row.get("deadman_renew_fail")),
+        _as_u64(row.get("rpc_handler_error")),
+        (lambda v: None if v is None else _as_u64(v))(row.get("shm_notify_drop")),
+        _opt_float(row.get("submit_p99_us")),
+        _opt_float(row.get("uptime_s")),
+        str(row.get("src") or "watchdog"),
+    )
+
+
 class FuturesClickHouse:
     """Thin native-protocol client for trades + account snapshots."""
 
@@ -503,6 +595,11 @@ class FuturesClickHouse:
                     db=self.database, table=DEFAULT_SNAPSHOTS_TABLE
                 )
             )
+            bootstrap.execute(
+                DDL_GATEWAY_HEARTBEATS.format(
+                    db=self.database, table=DEFAULT_HEARTBEATS_TABLE
+                )
+            )
         finally:
             try:
                 bootstrap.disconnect()
@@ -549,6 +646,24 @@ class FuturesClickHouse:
         client = self._get_client()
         cols = ", ".join(SNAPSHOT_INSERT_COLUMNS)
         q = f"INSERT INTO {self.database}.{DEFAULT_SNAPSHOTS_TABLE} ({cols}) VALUES"
+        client.execute(q, tuples, settings=dict(_ASYNC_SETTINGS))
+        return len(tuples)
+
+    def insert_heartbeats(self, rows: Sequence[dict[str, Any]]) -> int:
+        """Insert gateway heartbeat dicts. Returns number of rows sent. Best-effort."""
+        if not rows or not self.enabled():
+            return 0
+        tuples: list[tuple[Any, ...]] = []
+        for row in rows:
+            t = heartbeat_to_tuple(row)
+            if t is not None:
+                tuples.append(t)
+        if not tuples:
+            return 0
+        self._ensure_schema_lazy()
+        client = self._get_client()
+        cols = ", ".join(HEARTBEAT_INSERT_COLUMNS)
+        q = f"INSERT INTO {self.database}.{DEFAULT_HEARTBEATS_TABLE} ({cols}) VALUES"
         client.execute(q, tuples, settings=dict(_ASYNC_SETTINGS))
         return len(tuples)
 
@@ -631,12 +746,13 @@ def get_emitter() -> FuturesClickHouse | None:
     if _emitter is None:
         _emitter = FuturesClickHouse()
         log.info(
-            "clickhouse sink on host=%s port=%s db=%s tables=%s,%s",
+            "clickhouse sink on host=%s port=%s db=%s tables=%s,%s,%s",
             _emitter.host,
             _emitter.port,
             _emitter.database,
             DEFAULT_TRADES_TABLE,
             DEFAULT_SNAPSHOTS_TABLE,
+            DEFAULT_HEARTBEATS_TABLE,
         )
     return _emitter
 
@@ -668,6 +784,19 @@ def emit_snapshots(rows: Sequence[dict[str, Any]]) -> None:
             log.debug("clickhouse inserted %s snapshot row(s) venues=%s", n, venues)
     except Exception:
         log.exception("clickhouse snapshot insert failed (ignored)")
+
+
+def emit_heartbeat(row: dict[str, Any]) -> None:
+    """Best-effort single gateway heartbeat insert. Never raises."""
+    try:
+        emitter = get_emitter()
+        if emitter is None:
+            return
+        n = emitter.insert_heartbeats([row])
+        if n:
+            log.debug("clickhouse inserted heartbeat impl=%s", row.get("impl"))
+    except Exception:
+        log.exception("clickhouse heartbeat insert failed (ignored)")
 
 
 def maybe_emit_account_snapshots(
@@ -870,9 +999,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.ensure_schema or args.backfill or args.smoke or args.snapshot_now:
         sink.ensure_schema()
         log.info(
-            "schema ok %s %s",
+            "schema ok %s %s %s",
             trades_table_fqn(sink.database),
             snapshots_table_fqn(sink.database),
+            heartbeats_table_fqn(sink.database),
         )
     if args.backfill:
         stats = backfill_jsonl(args.jsonl, emitter=sink)

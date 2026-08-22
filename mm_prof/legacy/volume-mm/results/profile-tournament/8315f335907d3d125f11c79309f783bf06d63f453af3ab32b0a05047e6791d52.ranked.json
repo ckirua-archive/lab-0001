@@ -1,0 +1,902 @@
+{
+  "configuration": {
+    "bar_definition_id": "time-60000ms",
+    "fee_bps": 0.5,
+    "half_spread_bps": 0.5,
+    "markout_horizon_ms": 300000,
+    "min_folds": 2,
+    "min_holdout_active_events": 1,
+    "min_train_decisions": 10000,
+    "minimum_holdout_net_return": 0.0,
+    "minimum_holdout_tail_return": 0.0,
+    "test_decisions": 2000
+  },
+  "cost_assumptions": {
+    "fee_bps": 0.5,
+    "half_spread_bps": 0.5,
+    "round_trip_cost_bps": 2.0
+  },
+  "folds": [
+    {
+      "fold": 0,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 198,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 198,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.00019999999999999936,
+            "sum": 0.03959999999999987
+          },
+          "gross_return": {
+            "mean": -7.345755375178473e-05,
+            "sum": -0.014544595642853375
+          },
+          "net_return": {
+            "mean": -0.00027345755375178375,
+            "sum": -0.054144595642853184
+          },
+          "observations": 198,
+          "tail": {
+            "net_q01": -0.003590304282570331,
+            "net_q05": -0.0023474930927586397
+          }
+        }
+      },
+      "selection": {
+        "candidate_id": "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 937,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.00020000000000000353,
+            "sum": 0.18740000000000331
+          },
+          "gross_return": {
+            "mean": -8.743264639984626e-05,
+            "sum": -0.08192438967665594
+          },
+          "net_return": {
+            "mean": -0.00028743264639984913,
+            "sum": -0.2693243896766586
+          },
+          "observations": 937,
+          "tail": {
+            "net_q01": -0.004234337194490307,
+            "net_q05": -0.0023685161033188515
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1782987060000,
+        "start_time_ms": 1782011520000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1782011340000,
+        "start_time_ms": 1778544120000
+      }
+    },
+    {
+      "fold": 1,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 193,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 193,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.0001999999999999994,
+            "sum": 0.038599999999999884
+          },
+          "gross_return": {
+            "mean": 2.578118040622297e-05,
+            "sum": 0.0049757678184010334
+          },
+          "net_return": {
+            "mean": -0.00017421881959377622,
+            "sum": -0.03362423218159881
+          },
+          "observations": 193,
+          "tail": {
+            "net_q01": -0.002252964375923141,
+            "net_q05": -0.0016409995263318988
+          }
+        }
+      },
+      "selection": {
+        "candidate_id": "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1135,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.0002000000000000039,
+            "sum": 0.22700000000000445
+          },
+          "gross_return": {
+            "mean": -8.499470072203464e-05,
+            "sum": -0.09646898531950931
+          },
+          "net_return": {
+            "mean": -0.00028499470072203313,
+            "sum": -0.32346898531950763
+          },
+          "observations": 1135,
+          "tail": {
+            "net_q01": -0.004132852229430541,
+            "net_q05": -0.002370852834419268
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1783672140000,
+        "start_time_ms": 1782987060000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1782986880000,
+        "start_time_ms": 1778544120000
+      }
+    },
+    {
+      "fold": 2,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 245,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 245,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.00019999999999999928,
+            "sum": 0.04899999999999982
+          },
+          "gross_return": {
+            "mean": -3.490551619450759e-05,
+            "sum": -0.008551851467654359
+          },
+          "net_return": {
+            "mean": -0.0002349055161945072,
+            "sum": -0.057551851467654264
+          },
+          "observations": 245,
+          "tail": {
+            "net_q01": -0.0030650200227250045,
+            "net_q05": -0.0020974524933846214
+          }
+        }
+      },
+      "selection": {
+        "candidate_id": "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1328,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.00020000000000000256,
+            "sum": 0.2656000000000034
+          },
+          "gross_return": {
+            "mean": -6.889549510625624e-05,
+            "sum": -0.09149321750110828
+          },
+          "net_return": {
+            "mean": -0.00026889549510625174,
+            "sum": -0.35709321750110234
+          },
+          "observations": 1328,
+          "tail": {
+            "net_q01": -0.004117050946105857,
+            "net_q05": -0.0021959951292527423
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784355540000,
+        "start_time_ms": 1783672140000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1783672080000,
+        "start_time_ms": 1778544120000
+      }
+    },
+    {
+      "fold": 3,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 198,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 198,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.00019999999999999936,
+            "sum": 0.03959999999999987
+          },
+          "gross_return": {
+            "mean": -4.634416351106391e-05,
+            "sum": -0.009176144375190654
+          },
+          "net_return": {
+            "mean": -0.00024634416351106305,
+            "sum": -0.04877614437519048
+          },
+          "observations": 198,
+          "tail": {
+            "net_q01": -0.0023960365209058643,
+            "net_q05": -0.0017645926475852
+          }
+        }
+      },
+      "selection": {
+        "candidate_id": "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1573,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.00019999999999999874,
+            "sum": 0.314599999999998
+          },
+          "gross_return": {
+            "mean": -6.360144244676582e-05,
+            "sum": -0.10004506896876264
+          },
+          "net_return": {
+            "mean": -0.0002636014424467586,
+            "sum": -0.4146450689687513
+          },
+          "observations": 1573,
+          "tail": {
+            "net_q01": -0.004095274777914772,
+            "net_q05": -0.0021837098556913626
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784951460000,
+        "start_time_ms": 1784355540000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784355180000,
+        "start_time_ms": 1778544120000
+      }
+    },
+    {
+      "fold": 4,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 178,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 178,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.0001999999999999994,
+            "sum": 0.035599999999999896
+          },
+          "gross_return": {
+            "mean": -0.000171249099248179,
+            "sum": -0.03048233966617586
+          },
+          "net_return": {
+            "mean": -0.0003712490992481782,
+            "sum": -0.06608233966617572
+          },
+          "observations": 178,
+          "tail": {
+            "net_q01": -0.0040231562601217505,
+            "net_q05": -0.0021101070965052534
+          }
+        }
+      },
+      "selection": {
+        "candidate_id": "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1771,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.0001999999999999964,
+            "sum": 0.35419999999999363
+          },
+          "gross_return": {
+            "mean": -6.167205722414077e-05,
+            "sum": -0.1092212133439533
+          },
+          "net_return": {
+            "mean": -0.0002616720572241319,
+            "sum": -0.4634212133439376
+          },
+          "observations": 1771,
+          "tail": {
+            "net_q01": -0.003960838587565019,
+            "net_q05": -0.002126641034117327
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785510720000,
+        "start_time_ms": 1784951460000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784951400000,
+        "start_time_ms": 1778544120000
+      }
+    },
+    {
+      "fold": 5,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 212,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 212,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.00019999999999999936,
+            "sum": 0.04239999999999986
+          },
+          "gross_return": {
+            "mean": -0.00015119119370333607,
+            "sum": -0.03205253306510725
+          },
+          "net_return": {
+            "mean": -0.0003511911937033367,
+            "sum": -0.07445253306510738
+          },
+          "observations": 212,
+          "tail": {
+            "net_q01": -0.0025848088839252577,
+            "net_q05": -0.001679779121688152
+          }
+        }
+      },
+      "selection": {
+        "candidate_id": "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1949,
+          "active_rate": 1.0,
+          "cost": {
+            "mean": 0.00019999999999999472,
+            "sum": 0.3897999999999897
+          },
+          "gross_return": {
+            "mean": -7.167960647005087e-05,
+            "sum": -0.13970355301012916
+          },
+          "net_return": {
+            "mean": -0.0002716796064700408,
+            "sum": -0.5295035530101095
+          },
+          "observations": 1949,
+          "tail": {
+            "net_q01": -0.004019147121967642,
+            "net_q05": -0.0021270882831888158
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1786163220000,
+        "start_time_ms": 1785510720000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785510600000,
+        "start_time_ms": 1778544120000
+      }
+    }
+  ],
+  "kind": "profile_mean_reversion_tournament",
+  "market": {
+    "market_type": "um",
+    "symbol": "BTCUSDT"
+  },
+  "materialization": {
+    "entry_price": "closed_bar_volume_weighted_cell_price",
+    "events": 68937,
+    "markout_horizon_ms": 300000
+  },
+  "parameter_grid": [
+    {
+      "minimum_delta_fraction": 0.25,
+      "minimum_extension_bps": 5.0,
+      "session_id": "asia",
+      "value_area_fraction": 0.7
+    },
+    {
+      "minimum_delta_fraction": 0.5,
+      "minimum_extension_bps": 5.0,
+      "session_id": "asia",
+      "value_area_fraction": 0.7
+    },
+    {
+      "minimum_delta_fraction": 0.25,
+      "minimum_extension_bps": 10.0,
+      "session_id": "asia",
+      "value_area_fraction": 0.7
+    },
+    {
+      "minimum_delta_fraction": 0.5,
+      "minimum_extension_bps": 10.0,
+      "session_id": "asia",
+      "value_area_fraction": 0.7
+    },
+    {
+      "minimum_delta_fraction": 0.25,
+      "minimum_extension_bps": 5.0,
+      "session_id": "london",
+      "value_area_fraction": 0.7
+    },
+    {
+      "minimum_delta_fraction": 0.5,
+      "minimum_extension_bps": 5.0,
+      "session_id": "london",
+      "value_area_fraction": 0.7
+    },
+    {
+      "minimum_delta_fraction": 0.25,
+      "minimum_extension_bps": 10.0,
+      "session_id": "london",
+      "value_area_fraction": 0.7
+    },
+    {
+      "minimum_delta_fraction": 0.5,
+      "minimum_extension_bps": 10.0,
+      "session_id": "london",
+      "value_area_fraction": 0.7
+    },
+    {
+      "minimum_delta_fraction": 0.25,
+      "minimum_extension_bps": 5.0,
+      "session_id": "new_york",
+      "value_area_fraction": 0.7
+    },
+    {
+      "minimum_delta_fraction": 0.5,
+      "minimum_extension_bps": 5.0,
+      "session_id": "new_york",
+      "value_area_fraction": 0.7
+    },
+    {
+      "minimum_delta_fraction": 0.25,
+      "minimum_extension_bps": 10.0,
+      "session_id": "new_york",
+      "value_area_fraction": 0.7
+    },
+    {
+      "minimum_delta_fraction": 0.5,
+      "minimum_extension_bps": 10.0,
+      "session_id": "new_york",
+      "value_area_fraction": 0.7
+    }
+  ],
+  "protocol": "expanding_train_only_oos_then_locked_holdout",
+  "ranked_candidates": [
+    {
+      "candidate_id": "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+      "rank": 1,
+      "train_metrics": {
+        "active_observations": 1328,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.00020000000000000256,
+          "sum": 0.2656000000000034
+        },
+        "gross_return": {
+          "mean": -6.889549510625624e-05,
+          "sum": -0.09149321750110828
+        },
+        "net_return": {
+          "mean": -0.00026889549510625174,
+          "sum": -0.35709321750110234
+        },
+        "observations": 1328,
+        "tail": {
+          "net_q01": -0.004117050946105857,
+          "net_q05": -0.0021959951292527423
+        }
+      }
+    },
+    {
+      "candidate_id": "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=5:value-area=0.7",
+      "rank": 2,
+      "train_metrics": {
+        "active_observations": 1360,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.00020000000000000196,
+          "sum": 0.2720000000000027
+        },
+        "gross_return": {
+          "mean": -7.058353396569279e-05,
+          "sum": -0.09599360619334218
+        },
+        "net_return": {
+          "mean": -0.0002705835339656871,
+          "sum": -0.3679936061933345
+        },
+        "observations": 1360,
+        "tail": {
+          "net_q01": -0.00411179673369258,
+          "net_q05": -0.002189551815680518
+        }
+      }
+    },
+    {
+      "candidate_id": "profile-mean-reversion:session=new_york:delta=0.25:extension-bps=10:value-area=0.7",
+      "rank": 3,
+      "train_metrics": {
+        "active_observations": 4434,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.00019999999999998535,
+          "sum": 0.886799999999935
+        },
+        "gross_return": {
+          "mean": -9.203325305543767e-05,
+          "sum": -0.4080754440478106
+        },
+        "net_return": {
+          "mean": -0.00029203325305542696,
+          "sum": -1.294875444047763
+        },
+        "observations": 4434,
+        "tail": {
+          "net_q01": -0.004675176937327535,
+          "net_q05": -0.0026079458729370395
+        }
+      }
+    },
+    {
+      "candidate_id": "profile-mean-reversion:session=new_york:delta=0.25:extension-bps=5:value-area=0.7",
+      "rank": 4,
+      "train_metrics": {
+        "active_observations": 4555,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.00019999999999998513,
+          "sum": 0.9109999999999323
+        },
+        "gross_return": {
+          "mean": -9.795696655643357e-05,
+          "sum": -0.4461939826645549
+        },
+        "net_return": {
+          "mean": -0.0002979569665564233,
+          "sum": -1.3571939826645083
+        },
+        "observations": 4555,
+        "tail": {
+          "net_q01": -0.004672553715176819,
+          "net_q05": -0.00259886018028107
+        }
+      }
+    },
+    {
+      "candidate_id": "profile-mean-reversion:session=asia:delta=0.25:extension-bps=5:value-area=0.7",
+      "rank": 5,
+      "train_metrics": {
+        "active_observations": 6339,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.00019999999999998312,
+          "sum": 1.267799999999893
+        },
+        "gross_return": {
+          "mean": -0.0001113127966748343,
+          "sum": -0.7056118181217746
+        },
+        "net_return": {
+          "mean": -0.0003113127966748301,
+          "sum": -1.973411818121748
+        },
+        "observations": 6339,
+        "tail": {
+          "net_q01": -0.0038837407325687696,
+          "net_q05": -0.002256453153591708
+        }
+      }
+    },
+    {
+      "candidate_id": "profile-mean-reversion:session=asia:delta=0.25:extension-bps=10:value-area=0.7",
+      "rank": 6,
+      "train_metrics": {
+        "active_observations": 6103,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0001999999999999833,
+          "sum": 1.2205999999998982
+        },
+        "gross_return": {
+          "mean": -0.00011322338431154388,
+          "sum": -0.6910023144533523
+        },
+        "net_return": {
+          "mean": -0.0003132233843115392,
+          "sum": -1.9116023144533236
+        },
+        "observations": 6103,
+        "tail": {
+          "net_q01": -0.003936074624418619,
+          "net_q05": -0.0022735007323783857
+        }
+      }
+    },
+    {
+      "candidate_id": "profile-mean-reversion:session=asia:delta=0.5:extension-bps=10:value-area=0.7",
+      "rank": 7,
+      "train_metrics": {
+        "active_observations": 2274,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.00019999999999999234,
+          "sum": 0.45479999999998255
+        },
+        "gross_return": {
+          "mean": -0.0001447996204176263,
+          "sum": -0.3292743368296822
+        },
+        "net_return": {
+          "mean": -0.0003447996204176127,
+          "sum": -0.7840743368296513
+        },
+        "observations": 2274,
+        "tail": {
+          "net_q01": -0.003299945596620226,
+          "net_q05": -0.0020282689291188146
+        }
+      }
+    },
+    {
+      "candidate_id": "profile-mean-reversion:session=asia:delta=0.5:extension-bps=5:value-area=0.7",
+      "rank": 8,
+      "train_metrics": {
+        "active_observations": 2351,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.00019999999999999185,
+          "sum": 0.47019999999998086
+        },
+        "gross_return": {
+          "mean": -0.00014729595257060497,
+          "sum": -0.3462927844934923
+        },
+        "net_return": {
+          "mean": -0.0003472959525705912,
+          "sum": -0.81649278449346
+        },
+        "observations": 2351,
+        "tail": {
+          "net_q01": -0.003304502369259632,
+          "net_q05": -0.0020215442060536825
+        }
+      }
+    },
+    {
+      "candidate_id": "profile-mean-reversion:session=london:delta=0.5:extension-bps=5:value-area=0.7",
+      "rank": 9,
+      "train_metrics": {
+        "active_observations": 1641,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.00019999999999999787,
+          "sum": 0.3281999999999965
+        },
+        "gross_return": {
+          "mean": -0.0001490038679069108,
+          "sum": -0.2445153472352406
+        },
+        "net_return": {
+          "mean": -0.0003490038679068999,
+          "sum": -0.5727153472352228
+        },
+        "observations": 1641,
+        "tail": {
+          "net_q01": -0.004000653737027937,
+          "net_q05": -0.0019851848889192113
+        }
+      }
+    },
+    {
+      "candidate_id": "profile-mean-reversion:session=london:delta=0.5:extension-bps=10:value-area=0.7",
+      "rank": 10,
+      "train_metrics": {
+        "active_observations": 1554,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.00019999999999999898,
+          "sum": 0.3107999999999984
+        },
+        "gross_return": {
+          "mean": -0.00014982658978340735,
+          "sum": -0.23283052052341502
+        },
+        "net_return": {
+          "mean": -0.0003498265897833975,
+          "sum": -0.5436305205233997
+        },
+        "observations": 1554,
+        "tail": {
+          "net_q01": -0.004092565706480526,
+          "net_q05": -0.0020269872785334707
+        }
+      }
+    },
+    {
+      "candidate_id": "profile-mean-reversion:session=london:delta=0.25:extension-bps=5:value-area=0.7",
+      "rank": 11,
+      "train_metrics": {
+        "active_observations": 5092,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.00019999999999998437,
+          "sum": 1.0183999999999205
+        },
+        "gross_return": {
+          "mean": -0.0001743802972422154,
+          "sum": -0.8879444735573608
+        },
+        "net_return": {
+          "mean": -0.0003743802972422108,
+          "sum": -1.9063444735573374
+        },
+        "observations": 5092,
+        "tail": {
+          "net_q01": -0.004802662882510913,
+          "net_q05": -0.0025954927880445177
+        }
+      }
+    },
+    {
+      "candidate_id": "profile-mean-reversion:session=london:delta=0.25:extension-bps=10:value-area=0.7",
+      "rank": 12,
+      "train_metrics": {
+        "active_observations": 4860,
+        "active_rate": 1.0,
+        "cost": {
+          "mean": 0.0001999999999999847,
+          "sum": 0.9719999999999256
+        },
+        "gross_return": {
+          "mean": -0.0001811993482967265,
+          "sum": -0.8806288327220908
+        },
+        "net_return": {
+          "mean": -0.0003811993482967219,
+          "sum": -1.8526288327220684
+        },
+        "observations": 4860,
+        "tail": {
+          "net_q01": -0.004814963538107864,
+          "net_q05": -0.0026283283115747956
+        }
+      }
+    }
+  ],
+  "run_id": "8315f335907d3d125f11c79309f783bf06d63f453af3ab32b0a05047e6791d52",
+  "selected_candidate_ids": [
+    "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+    "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+    "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+    "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+    "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7",
+    "profile-mean-reversion:session=new_york:delta=0.5:extension-bps=10:value-area=0.7"
+  ],
+  "source_run": {
+    "duckdb_path": "/home/dev/dev/awa/data/btcusdt-2026-05-11_2026-08-08-footprint-v2.duckdb",
+    "id": "btcusdt-2026-05-11_2026-08-08-footprint-v2",
+    "source_manifest_sha256": "a75a8cc7cc8d3fde0aa80a3d1a3e7e6a4119f3d7f65c7be4e9ea85d316ad3e4d"
+  }
+}

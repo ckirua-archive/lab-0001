@@ -17,15 +17,26 @@ import uuid
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from kraken_mm.config import MmConfig
+from kraken_mm.strategy.clip_pace import (
+    ClipPaceConfig,
+    ClipPaceState,
+    apply_clip_pace,
+    effective_clip_coin,
+    record_clip_pace_fill,
+)
 from kraken_mm.event_loop import MmEventLoop, MmEventLoopConfig
 from kraken_mm.gateway.client import GatewayClient, live_orders_enabled
 from kraken_mm import mid_source
 from kraken_mm.live_equity import (
     LiveEquityTracker,
     live_equity_enabled,
+)
+from kraken_mm.strategy.shared_risk_runtime import (
+    SharedRiskGate,
+    shared_risk_enabled,
 )
 from kraken_mm.markout import MarkoutLogger, markout_log_enabled
 from kraken_mm.strategy import (
@@ -47,7 +58,20 @@ from kraken_mm.strategy.inventory_toxicity import (
     ToxicInventoryConfig,
     ToxicInventoryGate,
 )
-from kraken_mm.strategy.instruments import InstrumentSpec, group_by_underlying
+from kraken_mm.strategy.instruments import (
+    InstrumentSpec,
+    group_by_underlying,
+    parse_underlying,
+)
+from kraken_mm.liq_feed import LiqReversalFeed, liq_reversal_enabled
+from kraken_mm.strategy.vol_regime_width import (
+    TrailingVol,
+    apply_vol_regime_width,
+    vol_ref_bps,
+    vol_regime_hi,
+    vol_regime_lo,
+    vol_regime_width_enabled,
+)
 from kraken_mm.strategy.portfolio import (
     futures_deltas,
     hedge_side,
@@ -55,7 +79,20 @@ from kraken_mm.strategy.portfolio import (
     soft_band_coin,
     target_flatten_sizes,
 )
-from kraken_mm.strategy.risk import FlattenConfig, kill_switch_active
+from kraken_mm.strategy.pair_residual import (
+    apply_pair_residual_intent,
+    consumer_early_soft_boost,
+    epoch_is_fresh,
+    pair_residual_enabled,
+    read_epoch,
+    with_early_soft_boost,
+)
+from kraken_mm.strategy.risk import (
+    FlattenConfig,
+    GapKillConfig,
+    MidJumpDetector,
+    kill_switch_active,
+)
 from kraken_mm.strategy.venue import (
     is_reject,
     is_terminal_reject,
@@ -275,6 +312,11 @@ def _engine_cfg(cfg: MmConfig) -> EngineConfig:
         inv_outer_first=bool(getattr(cfg, "inv_outer_first", False)),
         toxic_inv_withdraw=bool(getattr(cfg, "toxic_inv_withdraw", False)),
         strict_flat_early_soft=bool(getattr(cfg, "strict_flat_early_soft", False)),
+        flip_cooldown_s=float(getattr(cfg, "flip_cooldown_s", 0.0) or 0.0),
+        inv_skew_loaded_mult=float(getattr(cfg, "inv_skew_loaded_mult", 1.0) or 1.0),
+        pf_first=bool(getattr(cfg, "pf_first", False)),
+        ff_join_extra_bps=float(getattr(cfg, "ff_join_extra_bps", 0.0) or 0.0),
+        ff_skip_add=bool(getattr(cfg, "ff_skip_add", False)),
     )
 
 
@@ -428,6 +470,29 @@ class MarketMakerRunner:
             )
         )
         self._toxic_last_mid: dict[str, float] = {}
+        # Binance forceOrder → fade/cascade overlay (C++ SHM; default off).
+        self._liq: LiqReversalFeed | None = None
+        if liq_reversal_enabled() or bool(
+            getattr(self.cfg, "liq_reversal", False)
+        ):
+            self._liq = LiqReversalFeed()
+        # v11 vol-regime width (high-σ step-behind; fee floor kept).
+        self._vol_regime = bool(
+            vol_regime_width_enabled()
+            or getattr(self.cfg, "vol_regime_width", False)
+        )
+        self._vol_trk: dict[str, TrailingVol] = {}
+        self._vol_log_mono = 0.0
+        self._vol_quiet_s = max(
+            5.0, _env_float("KRAKEN_MM_VOL_QUIET_LOG_S", 60.0)
+        )
+        # Pair residual epoch consumer (worsen-only; backstop_clip log-only).
+        self._pair_residual = bool(pair_residual_enabled())
+        self._pair_ep = None
+        self._pair_ep_mono = 0.0
+        self._pair_log_mono = 0.0
+        self._pair_clip_log_mono = 0.0
+        self._pair_overlay_log: dict[str, float] = {}
         self._tick_eps = _env_float("KRAKEN_MM_REQUOTE_TICK_EPS", 1.0)
         self._wake_reason: str = "idle"
         # Persistent post-fill round-trip guard (definitions in strategy package).
@@ -449,6 +514,27 @@ class MarketMakerRunner:
         self._fill_memory: dict[str, list[LastFill]] = {}
         self._fill_cursor: int | None = None
         self._fill_seen: set[str] = set()
+        # B_clip_schedule anti-stack (default OFF — paper unit only).
+        self._clip_pace_cfg = ClipPaceConfig.from_env()
+        self._clip_pace_state = ClipPaceState()
+        if self._clip_pace_cfg.enabled:
+            base = float(self.cfg.clip_coin)
+            eff = effective_clip_coin(base, self._clip_pace_cfg)
+            if abs(eff - base) > 1e-15:
+                self.cfg = replace(self.cfg, clip_coin=eff)
+                self.engine = MarketMakerEngine(_engine_cfg(self.cfg))
+            log.info(
+                "clip_pace ON (B_clip_schedule) base_clip=%.6g eff_clip=%.6g "
+                "mult=%.3f band_bps=%.1f window_s=%.1f band_max_mult=%.2f "
+                "flow_trail=%s — paper/promote only; not on LIVE drop-ins",
+                base,
+                float(self.cfg.clip_coin),
+                self._clip_pace_cfg.clip_mult,
+                self._clip_pace_cfg.band_bps,
+                self._clip_pace_cfg.band_window_s,
+                self._clip_pace_cfg.band_max_mult,
+                int(self._clip_pace_cfg.flow_trail),
+            )
         self._markout: MarkoutLogger | None = None
         self._last_mids: dict[str, float] = {}
         self._antifarm_state_path = Path(
@@ -489,6 +575,32 @@ class MarketMakerRunner:
         except Exception:
             log.debug("daily_pnl tracker init skipped", exc_info=True)
 
+        self._shared_risk: SharedRiskGate | None = None
+        self._shared_risk_margin: dict[str, Any] | None = None
+        self._shared_risk_connected = True
+        self._shared_risk_pos: list[dict[str, Any]] = []
+        self._shared_risk_oo: list[dict[str, Any]] = []
+        self._shared_risk_tickers: dict[str, Any] = {}
+        # Edge-trigger keys so soft/hard/emergency/gap do not cancel-spam.
+        self._shared_risk_withdraw_key: tuple[Any, ...] | None = None
+        self._shared_risk_flatten_key: tuple[Any, ...] | None = None
+        self._shared_risk_emergency_key: tuple[Any, ...] | None = None
+        self._gap_cfg = GapKillConfig.from_env()
+        self._gap_detector = MidJumpDetector(self._gap_cfg)
+        self._gap_panic_until = 0.0
+        # Inventory flip cooldown (per underlying). Env-gated; 0 = off.
+        self._flip_cooldown_s = max(
+            0.0, float(getattr(self.cfg, "flip_cooldown_s", 0.0) or 0.0)
+        )
+        self._flip_state: dict[str, Any] = {}
+        if shared_risk_enabled():
+            unit = os.environ.get("KRAKEN_MM_UNIT", "").strip() or (
+                "kraken-mm-eth"
+                if "ETH" in (os.environ.get("KRAKEN_MM_INSTRUMENTS", "") or "").upper()
+                else "kraken-mm"
+            )
+            self._shared_risk = SharedRiskGate(unit=unit)
+
     def stop(self) -> None:
         self._stop = True
         self._events.request_stop()
@@ -498,8 +610,38 @@ class MarketMakerRunner:
             except Exception:
                 pass
 
+    def _equity_mark_mid(self) -> float | None:
+        """PF mid for USD-first sizing (last loop mid, else gateway ticker)."""
+        pf_syms: list[str] = []
+        if self._selected:
+            pf_syms = [s.symbol for s in self._selected if s.is_perp]
+            if not pf_syms:
+                pf_syms = [self._selected[0].symbol]
+            for sym in pf_syms:
+                m = float(self._last_mids.get(sym) or 0.0)
+                if m > 0.0:
+                    return m
+        if not pf_syms:
+            return None
+        try:
+            tickers = self.gw.tickers(pf_syms[:1])
+        except Exception:
+            log.warning("live_equity ticker mid failed", exc_info=True)
+            return None
+        row = tickers.get(pf_syms[0]) if isinstance(tickers, dict) else None
+        if not isinstance(row, dict):
+            return None
+        mid = float(row.get("mid") or 0.0)
+        if mid > 0.0:
+            return mid
+        bid = float(row.get("bid") or 0.0)
+        ask = float(row.get("ask") or 0.0)
+        if bid > 0.0 and ask > 0.0:
+            return 0.5 * (bid + ask)
+        return None
+
     def _apply_live_equity(self, *, force: bool = False) -> None:
-        """Refresh clip/net/pos/equity from flex portfolio_value when enabled."""
+        """Refresh clip/net/pos from real flex portfolio_value (USD-first)."""
         tracker = self._live_equity
         if tracker is None:
             return
@@ -510,12 +652,21 @@ class MarketMakerRunner:
             and (now_mono - tracker._last_mono) < tracker.refresh_s
         ):
             return
+        # Align lot decimals with the selected book (XBT=4, ETH=3).
+        if self._selected:
+            dec = int(self._selected[0].size_decimals)
+            tracker.size_decimals = dec
+            if not os.environ.get("KRAKEN_MM_MAX_CLIP_COIN", "").strip():
+                tracker.max_clip_coin = 0.006 if dec <= 3 else 0.0002
         margin = None
         try:
             margin = self.gw.flex_margin()
         except Exception:
             log.warning("live_equity flex_margin failed", exc_info=True)
-        sizing = tracker.refresh(margin, now_mono=now_mono, force=force)
+        mid = self._equity_mark_mid()
+        sizing = tracker.refresh(
+            margin, now_mono=now_mono, force=force, mid=mid
+        )
         if (
             abs(float(self.cfg.equity_usd) - sizing.equity_usd) < 1e-9
             and abs(float(self.cfg.clip_coin) - sizing.clip_coin) < 1e-15
@@ -523,14 +674,99 @@ class MarketMakerRunner:
             and abs(float(self.cfg.max_position_coin) - sizing.max_position_coin) < 1e-15
         ):
             return
+        paced_clip = float(sizing.clip_coin)
+        if self._clip_pace_cfg.enabled:
+            paced_clip = effective_clip_coin(paced_clip, self._clip_pace_cfg)
         self.cfg = replace(
             self.cfg,
             equity_usd=float(sizing.equity_usd),
-            clip_coin=float(sizing.clip_coin),
+            clip_coin=paced_clip,
             max_net_delta_coin=float(sizing.max_net_delta_coin),
             max_position_coin=float(sizing.max_position_coin),
         )
         self.engine.config = _engine_cfg(self.cfg)
+
+    def _refresh_pair_residual_epoch(self) -> Any:
+        """Read shared pair residual epoch at most ~1Hz; None when disabled/stale."""
+        if not self._pair_residual:
+            return None
+        now_m = time.monotonic()
+        if self._pair_ep is not None and (now_m - self._pair_ep_mono) < 1.0:
+            return self._pair_ep if epoch_is_fresh(self._pair_ep) else None
+        self._pair_ep_mono = now_m
+        try:
+            ep = read_epoch()
+        except Exception:
+            log.debug("pair_residual read_epoch failed", exc_info=True)
+            ep = None
+        self._pair_ep = ep
+        if ep is None or not epoch_is_fresh(ep):
+            return None
+        now_m2 = time.monotonic()
+        if (now_m2 - self._pair_log_mono) >= 30.0:
+            self._pair_log_mono = now_m2
+            age = time.time() - float(ep.ts_unix)
+            xbt = ep.units.get("XBT")
+            eth = ep.units.get("ETH")
+            log.info(
+                "pair_residual epoch=%d age_s=%.1f r=%.2f Br=%.1f beta=%.3f "
+                "kappa=%.3f backstop=%d XBT_skew_bps=%.2f ETH_skew_bps=%.2f "
+                "live_orders=%s (clip OE disabled)",
+                int(ep.epoch),
+                age,
+                float(ep.residual_usd),
+                float(ep.Br_usd),
+                float(ep.beta),
+                float(ep.kappa_ou),
+                int(bool(ep.backstop_clip)),
+                float(getattr(xbt, "portfolio_skew_bps", 0.0) or 0.0),
+                float(getattr(eth, "portfolio_skew_bps", 0.0) or 0.0),
+                0 if self.dry_run else 1,
+            )
+        if ep.backstop_clip and (now_m2 - self._pair_clip_log_mono) >= 15.0:
+            self._pair_clip_log_mono = now_m2
+            log.info(
+                "pair_residual backstop_clip shadow-only target_usd=%.2f r=%.2f "
+                "(no OE; LIVE_ORDERS must stay 0 for soak)",
+                float(ep.backstop_target_usd),
+                float(ep.residual_usd),
+            )
+        return ep
+
+    def _apply_pair_residual_overlay(
+        self, intent: Any, *, underlying: str, ep: Any
+    ) -> Any:
+        """Worsen-only skew overlay from epoch; never acts on backstop_clip."""
+        if ep is None:
+            return intent
+        try:
+            intent, lean = apply_pair_residual_intent(intent, ep, underlying)
+        except Exception:
+            log.debug(
+                "pair_residual overlay failed und=%s", underlying, exc_info=True
+            )
+            return intent
+        if abs(lean) >= 0.05:
+            now_m = time.monotonic()
+            last = float(self._pair_overlay_log.get(str(underlying), 0.0) or 0.0)
+            if (now_m - last) >= 15.0:
+                self._pair_overlay_log[str(underlying)] = now_m
+                unit = (ep.units or {}).get(str(underlying).upper())
+                prefer = (
+                    getattr(unit, "prefer_side", None) if unit is not None else None
+                )
+                if prefer is None and isinstance(unit, Mapping):
+                    prefer = unit.get("prefer_side")
+                log.info(
+                    "pair_residual overlay und=%s lean_bps=%+.2f skew_bps=%s "
+                    "prefer=%s reason=%s",
+                    underlying,
+                    lean,
+                    getattr(intent, "skew_bps", None),
+                    prefer or "flat",
+                    getattr(intent, "reason", ""),
+                )
+        return intent
 
     def _select_portfolio(self) -> list[InstrumentSpec]:
         catalog = self.cfg.instrument_catalog()
@@ -584,20 +820,36 @@ class MarketMakerRunner:
 
     def _cancel_on_stop(self) -> None:
         try:
+            cancel_own = _env_bool("KRAKEN_MM_CANCEL_OWN_SYMBOLS", False)
             if self.dry_run:
-                log.info("cancel_all on stop skipped dry_run=1")
+                log.info(
+                    "cancel_on_stop skipped dry_run=1 cancel_own=%s",
+                    cancel_own,
+                )
+            elif cancel_own:
+                # Dual-live: cancel only this unit's symbols; leave sibling book + deadman.
+                for sym in self.cfg.symbols:
+                    result = self.gw.cancel_all_orders(symbol=str(sym))
+                    log.info("cancel_own on stop symbol=%s: %s", sym, result)
             else:
                 result = self.gw.cancel_all_orders()
                 log.info("cancel_all on stop: %s", result)
-            if self._arm_deadman:
+            # Shared deadman stays armed when cancel_own (sibling MM still live).
+            if self._arm_deadman and not cancel_own:
                 try:
                     self.gw.disarm_deadman()
                 except Exception:
                     log.debug("disarm_deadman on stop failed", exc_info=True)
         except Exception:
-            log.warning("cancel_all on stop failed", exc_info=True)
+            log.warning("cancel_on_stop failed", exc_info=True)
 
     def _cancel_book_once(self, reason: str) -> None:
+        """Cancel resting orders for this unit only (symbol-scoped).
+
+        Dual-live safe default: never ``cancel_all`` account-wide (that wiped
+        the sibling underlying in the Sept ETH hard-flatten incident). Opt into
+        account-wide wipe only with ``KRAKEN_MM_CANCEL_ALL_ACCOUNT=1``.
+        """
         now = time.monotonic()
         if (
             reason == self._book_cancel_reason
@@ -606,14 +858,235 @@ class MarketMakerRunner:
             return
         self._book_cancel_mono = now
         self._book_cancel_reason = reason
+        account_wide = _env_bool("KRAKEN_MM_CANCEL_ALL_ACCOUNT", False)
         if self.dry_run:
-            log.warning("cancel_all once reason=%s dry_run=1", reason)
+            log.warning(
+                "cancel_book once reason=%s dry_run=1 account_wide=%s",
+                reason,
+                account_wide,
+            )
             return
         try:
-            result = self.gw.cancel_all_orders()
-            log.warning("cancel_all once reason=%s result=%s", reason, result)
+            if account_wide:
+                result = self.gw.cancel_all_orders()
+                log.warning("cancel_all once reason=%s result=%s", reason, result)
+                return
+            for sym in self.cfg.symbols:
+                result = self.gw.cancel_all_orders(symbol=str(sym))
+                log.warning(
+                    "cancel_own once reason=%s symbol=%s result=%s",
+                    reason,
+                    sym,
+                    result,
+                )
         except Exception:
-            log.warning("cancel_all failed reason=%s", reason, exc_info=True)
+            log.warning("cancel_book failed reason=%s", reason, exc_info=True)
+
+    def _local_lot_coin(self) -> float:
+        clip = float(getattr(self.cfg, "clip_coin", 0.0) or 0.0)
+        if clip > 0.0:
+            return clip
+        return 1e-12
+
+    def _flatten_local_nets(
+        self,
+        sizes: dict[str, float],
+        *,
+        reason: str,
+        soft: float | None = None,
+        hard: float | None = None,
+    ) -> None:
+        """RO flatten each local underlying with |net| > lot (reuse _auto_flatten)."""
+        soft_v, hard_v = self.cfg.soft_hard()
+        soft_use = float(soft if soft is not None else soft_v)
+        hard_use = float(hard if hard is not None else hard_v)
+        lot = self._local_lot_coin()
+        for und, insts in group_by_underlying(self._selected).items():
+            names = [i.symbol for i in insts]
+            net = float(sum(float(sizes.get(n, 0.0)) for n in names))
+            if abs(net) <= lot:
+                continue
+            self._auto_flatten(
+                names,
+                {n: float(sizes.get(n, 0.0)) for n in names},
+                reason=reason,
+                soft=soft_use if soft_use > 0 else soft_band_coin(hard_use),
+                hard=hard_use,
+                underlying=und,
+            )
+
+    def _cancel_withdraw_add_sides(
+        self,
+        withdraw: Mapping[str, str],
+        *,
+        epoch: int,
+        mode: str,
+    ) -> int:
+        """Cancel resting orders on this unit matching shared_risk add-sides."""
+        local_syms = {i.symbol for i in self._selected}
+        cancelled = 0
+        sides_hit: dict[str, str] = {}
+        syms_hit: list[str] = []
+        for order in self._shared_risk_oo:
+            if not isinstance(order, dict):
+                continue
+            sym = str(order.get("symbol") or order.get("instrument") or "")
+            if not sym or sym not in local_syms:
+                continue
+            und = parse_underlying(sym)
+            if und is None:
+                continue
+            want = withdraw.get(und)
+            if not want:
+                continue
+            side = _order_side(order)
+            if side != str(want).lower():
+                continue
+            try:
+                self._cancel_order(order)
+            except Exception:
+                log.warning(
+                    "shared_risk_withdraw cancel failed %s %s",
+                    side,
+                    sym,
+                    exc_info=True,
+                )
+                continue
+            cancelled += 1
+            sides_hit[und] = str(want)
+            if sym not in syms_hit:
+                syms_hit.append(sym)
+        if cancelled or sides_hit:
+            log.warning(
+                "shared_risk_withdraw side=%s symbols=%s epoch=%d mode=%s n=%d",
+                sides_hit or dict(withdraw),
+                ",".join(syms_hit) if syms_hit else "-",
+                int(epoch),
+                mode,
+                cancelled,
+            )
+        return cancelled
+
+    @staticmethod
+    def _shared_risk_hard_flatten(decision: Any) -> bool:
+        """True when close_only / hard / drawdown should kick inventory flatten."""
+        if decision is None:
+            return False
+        mode = str(getattr(decision, "mode", "") or "")
+        reasons = tuple(getattr(decision, "reasons", ()) or ())
+        has_dd = "drawdown_hard" in reasons
+        if has_dd and not _env_bool("KRAKEN_MM_SHARED_DD_FLATTEN", True):
+            # DD flatten explicitly off — still allow other hard if enabled.
+            pass
+        elif has_dd and _env_bool("KRAKEN_MM_SHARED_DD_FLATTEN", True):
+            return True
+        if mode == "close_only" and _env_bool("KRAKEN_MM_SHARED_HARD_FLATTEN", True):
+            return True
+        hard_reason = any(
+            r == "margin_hard" or str(r).endswith("_hard") for r in reasons
+        )
+        if hard_reason and _env_bool("KRAKEN_MM_SHARED_HARD_FLATTEN", True):
+            return True
+        return False
+
+    def _apply_shared_risk_book_actions(
+        self,
+        snap: Any,
+        sizes: dict[str, float],
+        *,
+        soft: float,
+        hard: float,
+    ) -> bool:
+        """Act on shared_risk decision. Returns True if poll should stop quoting."""
+        decision = getattr(snap, "decision", None)
+        if decision is None:
+            return False
+        epoch = int(getattr(snap, "epoch", 0) or 0)
+        mode = str(decision.mode)
+        withdraw = dict(getattr(decision, "withdraw_add_sides", {}) or {})
+
+        if decision.cancel_all:
+            emerg_key = (epoch, mode, "emergency")
+            self._cancel_book_once("shared_risk_emergency")
+            if emerg_key != self._shared_risk_emergency_key:
+                self._shared_risk_emergency_key = emerg_key
+                self._flatten_local_nets(
+                    sizes, reason="shared_risk_emergency", soft=soft, hard=hard
+                )
+            return True
+
+        if mode in ("soft", "close_only") and withdraw:
+            wkey = (epoch, mode, tuple(sorted((k, v) for k, v in withdraw.items())))
+            if wkey != self._shared_risk_withdraw_key:
+                self._shared_risk_withdraw_key = wkey
+                self._cancel_withdraw_add_sides(withdraw, epoch=epoch, mode=mode)
+
+        if self._shared_risk_hard_flatten(decision):
+            fkey = (epoch, mode, "hard_flatten")
+            if fkey != self._shared_risk_flatten_key:
+                self._shared_risk_flatten_key = fkey
+                self._cancel_book_once("shared_risk_hard")
+                self._flatten_local_nets(
+                    sizes, reason="shared_risk_hard", soft=soft, hard=hard
+                )
+        return False
+
+    def _observe_gap_kill(
+        self,
+        sizes: dict[str, float],
+        *,
+        soft: float,
+        hard: float,
+    ) -> bool:
+        """Mid-jump detector → cancel_all + flatten + quote latch. True = stop."""
+        now = time.monotonic()
+        if now < self._gap_panic_until:
+            self._cancel_book_once("gap_kill_latch")
+            return True
+        if not self._gap_cfg.enabled:
+            return False
+        pf_syms = preferred_pf_symbols(self._selected)
+        tripped: list[tuple[str, float]] = []
+        for und, sym in pf_syms.items():
+            mid = float(self._last_mids.get(sym) or 0.0)
+            if mid <= 0.0:
+                continue
+            gap = self._gap_detector.observe(sym, mid, now_mono=now)
+            if gap is not None:
+                tripped.append((sym, float(gap)))
+        if not tripped:
+            return False
+        sym, gap_bps = max(tripped, key=lambda x: x[1])
+        self._gap_panic_until = now + float(self._gap_cfg.latch_s)
+        log.warning(
+            "gap_kill symbol=%s gap_bps=%.1f threshold=%.1f window_s=%.1f "
+            "latch_s=%.1f — cancel_all+flatten",
+            sym,
+            gap_bps,
+            self._gap_cfg.gap_bps,
+            self._gap_cfg.window_s,
+            self._gap_cfg.latch_s,
+        )
+        self._cancel_book_once("gap_kill")
+        self._flatten_local_nets(sizes, reason="gap_kill", soft=soft, hard=hard)
+        return True
+
+    def _emergency_flatten_from_gate(self, *, reason: str) -> None:
+        """Kick flatten after emergency cancel_all when local net ≠ 0."""
+        symbols = [s.symbol for s in self._selected]
+        if not symbols:
+            return
+        sizes = futures_deltas(self._shared_risk_pos, names=symbols)
+        soft, hard = self.cfg.soft_hard()
+        gate = self._shared_risk
+        epoch = 0
+        if gate is not None and gate._last is not None:
+            epoch = int(gate._last.epoch)
+        key = (epoch, reason)
+        if key == self._shared_risk_emergency_key:
+            return
+        self._shared_risk_emergency_key = key
+        self._flatten_local_nets(sizes, reason=reason, soft=soft, hard=hard)
 
     def _unsafe_fill_for_order(
         self,
@@ -745,6 +1218,46 @@ class MarketMakerRunner:
             log.warning("venue_grid_snap %s %s %s", side, symbol, note)
         return snapped, out_px, note or "sub-lot size"
 
+
+    def _shared_risk_allows(
+        self,
+        *,
+        symbol: str,
+        side: str,
+        size: float,
+        reduce_only: bool,
+        replace_order_id: str | None = None,
+    ) -> tuple[bool, str]:
+        """Account-level SharedRiskAggregator OE gate (no-op when disabled)."""
+        gate = self._shared_risk
+        if gate is None:
+            return True, ""
+        try:
+            ok, reason, decision = gate.permits(
+                symbol=symbol,
+                side=side,
+                size=float(size),
+                reduce_only=bool(reduce_only),
+                positions=self._shared_risk_pos,
+                open_orders=self._shared_risk_oo,
+                tickers=self._shared_risk_tickers or {},
+                margin=self._shared_risk_margin,
+                connected=bool(self._shared_risk_connected),
+                last_mids=self._last_mids,
+                replace_order_id=replace_order_id,
+            )
+        except Exception:
+            log.exception("shared_risk permits failed — fail closed")
+            return False, "shared_risk:error"
+        if decision is not None and decision.cancel_all:
+            try:
+                self._cancel_book_once("shared_risk_emergency")
+                self._emergency_flatten_from_gate(reason="shared_risk_emergency")
+            except Exception:
+                log.exception("shared_risk emergency cancel/flatten failed")
+            return False, reason
+        return ok, ("" if ok else reason)
+
     def _send(
         self,
         *,
@@ -767,6 +1280,22 @@ class MarketMakerRunner:
         )
         if not allowed:
             return {"sendStatus": {"status": f"blocked:{reason}"}}
+        ok_sr, reason_sr = self._shared_risk_allows(
+            symbol=symbol,
+            side=side,
+            size=float(size),
+            reduce_only=bool(reduce_only),
+        )
+        if not ok_sr:
+            log.warning(
+                "shared_risk_block send %s %s size=%.8g source=%s reason=%s",
+                side,
+                symbol,
+                size,
+                source,
+                reason_sr,
+            )
+            return {"sendStatus": {"status": f"blocked:{reason_sr}"}}
         size, price, snap_note = self._snap_to_venue_grid(
             symbol=symbol, side=side, size=size, price=price
         )
@@ -852,6 +1381,23 @@ class MarketMakerRunner:
             if reason == "antifarm":
                 self._cancel_order(order)
             return {"editStatus": {"status": f"blocked:{reason}"}}
+        ok_sr, reason_sr = self._shared_risk_allows(
+            symbol=symbol,
+            side=side,
+            size=float(size),
+            reduce_only=bool(reduce_only),
+            replace_order_id=_order_id(order) or None,
+        )
+        if not ok_sr:
+            log.warning(
+                "shared_risk_block edit %s %s size=%.8g source=%s reason=%s",
+                side,
+                symbol,
+                size,
+                source,
+                reason_sr,
+            )
+            return {"editStatus": {"status": f"blocked:{reason_sr}"}}
         oid = _order_id(order)
         cli = str(order.get("cliOrdId") or order.get("cli_ord_id") or "")
         if self.dry_run:
@@ -1099,6 +1645,41 @@ class MarketMakerRunner:
             )
         return False
 
+
+    def _flatten_passive_price(self, symbol: str, side: str) -> float | None:
+        """Join-touch post-only price for a reduce-only flatten limit.
+
+        Sell joins the ask; buy joins the bid. Falls back to last mid ± one tick
+        when BBO is missing. Returns None if we cannot price safely (caller must
+        not silently escalate to mkt unless ``FLATTEN_MKT=1``).
+        """
+        bid = ask = None
+        row = None
+        tickers = getattr(self, "_shared_risk_tickers", None) or {}
+        if isinstance(tickers, dict):
+            row = tickers.get(symbol)
+        if isinstance(row, dict):
+            bid, ask = _bbo(row)
+        mid = float(self._last_mids.get(symbol) or 0.0)
+        meta = self._meta.get(symbol)
+        tick = float(getattr(meta, "tick_size", 0.0) or 0.0) if meta is not None else 0.0
+        if tick <= 0.0:
+            tick = 1.0
+        side_l = str(side).lower()
+        if side_l == "sell":
+            if ask is not None and float(ask) > 0.0:
+                return float(ask)
+            if mid > 0.0:
+                return tick_ceil(mid, tick)
+            return None
+        if side_l == "buy":
+            if bid is not None and float(bid) > 0.0:
+                return float(bid)
+            if mid > 0.0:
+                return tick_floor(mid, tick)
+            return None
+        return None
+
     def _auto_flatten(
         self,
         names: list[str],
@@ -1129,11 +1710,18 @@ class MarketMakerRunner:
         self._flatten_mono = now
 
         net = float(sum(sizes.get(n, 0.0) for n in names))
+        # Clip-sized step per cooldown (not soft*0.5 of full net in one shot).
+        clip = max(0.0, float(getattr(self.cfg, "clip_coin", 0.0) or 0.0))
+        clip_budget = clip * float(getattr(self._flatten_cfg, "clip_mult", 1.0) or 1.0)
+        if clip_budget > 0.0:
+            target_abs_net = max(0.0, abs(net) - clip_budget)
+        else:
+            target_abs_net = max(0.0, soft * 0.5)
         targets = target_flatten_sizes(
             names,
             sizes,
-            target_abs_net=soft * 0.5,
-            min_clip=self.cfg.clip_coin,
+            target_abs_net=target_abs_net,
+            min_clip=clip if clip > 0.0 else 1e-6,
         )
         if not targets:
             log.warning(
@@ -1166,14 +1754,32 @@ class MarketMakerRunner:
                     )
                 continue
             size = plan.size
+            use_mkt = bool(getattr(self._flatten_cfg, "use_mkt", False))
+            price: float | None = None
+            order_type = "mkt"
+            if not use_mkt:
+                price = self._flatten_passive_price(name, side)
+                if price is None or float(price) <= 0.0:
+                    log.warning(
+                        "flatten skip no passive px %s %s size=%.8g reason=%s "
+                        "(set KRAKEN_MM_FLATTEN_MKT=1 for emergency taker)",
+                        side,
+                        name,
+                        size,
+                        reason,
+                    )
+                    continue
+                order_type = "lmt"
             try:
                 res = self._send(
                     symbol=name,
                     side=side,
                     size=size,
-                    price=None,
-                    order_type="mkt",
+                    price=price,
+                    order_type=order_type,
+                    post_only=(order_type == "lmt"),
                     reduce_only=True,
+                    source="flatten",
                 )
             except Exception as e:
                 log.warning("flatten send failed %s %s size=%.8g: %s", side, name, size, e)
@@ -1692,10 +2298,9 @@ class MarketMakerRunner:
         source: str = "fills",
         wall_ts: float | None = None,
         provisional: bool = False,
+        size: float | None = None,
     ) -> bool:
         """Record a maker/taker fill for antifarm (our kmm clips only)."""
-        if not self._antifarm.enabled:
-            return False
         sym = str(symbol or "")
         if not sym or (self._selected and sym not in self._meta):
             return False
@@ -1712,6 +2317,21 @@ class MarketMakerRunner:
             return False
         if px <= 0:
             return False
+        if self._clip_pace_cfg.enabled and not provisional:
+            try:
+                sz = abs(float(size)) if size is not None else float(self.cfg.clip_coin)
+            except (TypeError, ValueError):
+                sz = float(self.cfg.clip_coin)
+            record_clip_pace_fill(
+                self._clip_pace_state,
+                side=sd,
+                price=px,
+                size=sz,
+                ts=float(wall_ts or time.time()),
+                reduce_only=False,
+            )
+        if not self._antifarm.enabled:
+            return bool(self._clip_pace_cfg.enabled)
         fid = str(fill_id or "")
         if fid:
             if fid in self._fill_seen:
@@ -1774,7 +2394,7 @@ class MarketMakerRunner:
 
     def _ingest_fills(self) -> int:
         """Pull gateway fills_since and arm antifarm on new kmm fills."""
-        if not self._antifarm.enabled:
+        if not self._antifarm.enabled and not self._clip_pace_cfg.enabled:
             return 0
         try:
             payload = self.gw.fills_since(self._fill_cursor)
@@ -2066,6 +2686,12 @@ class MarketMakerRunner:
 
         self._apply_live_equity()
         self._ingest_fills()
+        if self._liq is not None:
+            try:
+                self._liq.poll()
+            except Exception:
+                # Optional overlay: never abort the whole requote cycle.
+                log.warning("liq_reversal poll failed", exc_info=True)
 
         symbols = [s.symbol for s in self._selected]
         tickers = mid_source.resolve_tickers(symbols, rest_tickers=self.gw.tickers)
@@ -2101,6 +2727,64 @@ class MarketMakerRunner:
             sym = str(o.get("symbol") or o.get("instrument") or "")
             if sym:
                 oo_by_sym.setdefault(sym, []).append(o)
+
+        self._shared_risk_pos = list(pos_list)
+        self._shared_risk_oo = list(all_oo)
+        self._shared_risk_tickers = dict(tickers) if isinstance(tickers, dict) else {}
+        if self._shared_risk is not None:
+            # Account-level risk needs BOTH underlyings' marks even when this
+            # runner only quotes one sleeve — otherwise stale_mark latches.
+            need = [s for s in ("PF_XBTUSD", "PF_ETHUSD") if s not in self._shared_risk_tickers]
+            if need:
+                try:
+                    extra = self.gw.tickers(need) or {}
+                    if isinstance(extra, dict):
+                        self._shared_risk_tickers.update(extra)
+                        for sym, row in extra.items():
+                            if not isinstance(row, dict):
+                                continue
+                            mid_v = float(row.get("mid") or 0.0)
+                            if mid_v <= 0.0:
+                                bid = float(row.get("bid") or 0.0)
+                                ask = float(row.get("ask") or 0.0)
+                                if bid > 0.0 and ask > 0.0:
+                                    mid_v = 0.5 * (bid + ask)
+                            if mid_v > 0.0:
+                                self._last_mids[str(sym)] = mid_v
+                except Exception:
+                    log.debug("shared_risk cross marks fetch failed", exc_info=True)
+            try:
+                margin = self.gw.flex_margin()
+                self._shared_risk_margin = dict(margin) if isinstance(margin, dict) else None
+            except Exception:
+                log.debug("shared_risk flex_margin failed", exc_info=True)
+            try:
+                health = self.gw.health()
+                self._shared_risk_connected = bool(
+                    isinstance(health, dict) and health.get("ok", True)
+                )
+            except Exception:
+                self._shared_risk_connected = False
+            try:
+                snap = self._shared_risk.refresh(
+                    positions=self._shared_risk_pos,
+                    open_orders=self._shared_risk_oo,
+                    tickers=self._shared_risk_tickers,
+                    margin=self._shared_risk_margin,
+                    connected=self._shared_risk_connected,
+                    last_mids=self._last_mids,
+                )
+                if self._apply_shared_risk_book_actions(
+                    snap, sizes, soft=soft, hard=hard
+                ):
+                    return
+            except Exception:
+                log.exception("shared_risk refresh failed")
+
+        if self._observe_gap_kill(sizes, soft=soft, hard=hard):
+            return
+
+        pair_ep = self._refresh_pair_residual_epoch()
 
         quoted = 0
         skipped = 0
@@ -2161,6 +2845,25 @@ class MarketMakerRunner:
                 return
             names = [i.symbol for i in insts]
             net = float(sum(sizes.get(n, 0.0) for n in names))
+            flip_block_side = None
+            if self._flip_cooldown_s > 0.0:
+                from kraken_mm.strategy.inventory_churn import (
+                    FlipCooldownState,
+                    active_flip_block_side,
+                    update_flip_cooldown,
+                )
+
+                st = self._flip_state.get(und) or FlipCooldownState()
+                st = update_flip_cooldown(
+                    st,
+                    net=net,
+                    now=time.monotonic(),
+                    cooldown_s=self._flip_cooldown_s,
+                )
+                self._flip_state[und] = st
+                flip_block_side = active_flip_block_side(
+                    st, now=time.monotonic()
+                )
             degraded = False
             if hard > 0 and abs(net) >= hard:
                 self._auto_flatten(
@@ -2186,6 +2889,24 @@ class MarketMakerRunner:
             spot = float(spots.get(und, 0.0))
             equity_coin = (self.cfg.equity_usd / spot) if spot > 0 else None
             n_inst = len(insts)
+            liq_decision = None
+            if self._liq is not None:
+                mid_und: float | None = None
+                pf = pf_symbols.get(und)
+                if pf and pf in self._last_mids and self._last_mids[pf] > 0:
+                    mid_und = float(self._last_mids[pf])
+                elif spot > 0:
+                    mid_und = float(spot)
+                try:
+                    liq_decision = self._liq.evaluate(
+                        und, now=time.time(), mid=mid_und
+                    )
+                    self._liq.maybe_log(und, liq_decision)
+                except Exception:
+                    log.warning(
+                        "liq_reversal evaluate failed und=%s", und, exc_info=True
+                    )
+                    liq_decision = None
 
             for inst in insts:
                 if self._stop:
@@ -2311,20 +3032,137 @@ class MarketMakerRunner:
                                     markout_bps=mo,
                                 )
                         self._toxic_last_mid[inst.symbol] = float(mid_gate)
-                    intent = self.engine.compute_quotes(
-                        meta,
-                        bid=bid,
-                        ask=ask,
-                        spot=spot,
-                        position_size=sizes.get(inst.symbol, 0.0),
-                        n_instruments=n_inst,
-                        portfolio_net_delta=net,
-                        equity_coin=equity_coin,
-                        stink_bid_px=stink_bid,
-                        stink_ask_px=stink_ask,
-                        degrade_hard_band=degraded,
-                        toxic_active=self._toxic_inv.active,
+                    cfg0 = self.engine.config
+                    boost = (
+                        consumer_early_soft_boost(pair_ep, und)
+                        if pair_ep is not None
+                        else 0.0
                     )
+                    if boost > 0.0:
+                        self.engine.config = with_early_soft_boost(cfg0, boost)
+                    try:
+                        intent = self.engine.compute_quotes(
+                            meta,
+                            bid=bid,
+                            ask=ask,
+                            spot=spot,
+                            position_size=sizes.get(inst.symbol, 0.0),
+                            n_instruments=n_inst,
+                            portfolio_net_delta=net,
+                            equity_coin=equity_coin,
+                            stink_bid_px=stink_bid,
+                            stink_ask_px=stink_ask,
+                            degrade_hard_band=degraded,
+                            toxic_active=self._toxic_inv.active,
+                        )
+                    finally:
+                        if boost > 0.0:
+                            self.engine.config = cfg0
+                    if pair_ep is not None:
+                        intent = self._apply_pair_residual_overlay(
+                            intent, underlying=und, ep=pair_ep
+                        )
+                    if liq_decision is not None and self._liq is not None:
+                        try:
+                            intent, liq_note = self._liq.apply_intent(
+                                intent, liq_decision
+                            )
+                            if liq_note:
+                                log.info(
+                                    "liq_reversal apply symbol=%s und=%s "
+                                    "regime=%s note=%s",
+                                    inst.symbol,
+                                    und,
+                                    liq_decision.regime,
+                                    liq_note,
+                                )
+                        except Exception:
+                            log.warning(
+                                "liq_reversal apply failed symbol=%s und=%s",
+                                inst.symbol,
+                                und,
+                                exc_info=True,
+                            )
+                    if self._vol_regime and mid_gate and float(mid_gate) > 0:
+                        try:
+                            trk = self._vol_trk.get(inst.symbol)
+                            if trk is None:
+                                trk = TrailingVol()
+                                self._vol_trk[inst.symbol] = trk
+                            now_vol = time.time()
+                            trk.push(now_vol, float(mid_gate))
+                            sigma = trk.sigma_bps_per_sqrt_min()
+                            intent, vmeta = apply_vol_regime_width(
+                                intent,
+                                sigma=sigma,
+                                mid=float(mid_gate),
+                                tick=float(meta.tick_size),
+                            )
+                            widened = int(vmeta.get("vol_widen", 0) or 0) > 0
+                            if widened:
+                                log.info(
+                                    "vol_regime widen symbol=%s sigma=%.3f "
+                                    "ratio=%.3f ref=%.2f hi=%.2f lo=%.2f "
+                                    "widen_n=%s reason=%s",
+                                    inst.symbol,
+                                    float(vmeta.get("sigma_bps", 0.0) or 0.0),
+                                    float(vmeta.get("vol_ratio", 0.0) or 0.0),
+                                    vol_ref_bps(),
+                                    vol_regime_hi(),
+                                    vol_regime_lo(),
+                                    int(vmeta.get("vol_widen", 0) or 0),
+                                    intent.reason,
+                                )
+                            elif (
+                                now_vol - self._vol_log_mono >= self._vol_quiet_s
+                            ):
+                                self._vol_log_mono = now_vol
+                                log.info(
+                                    "vol_regime status symbol=%s sigma=%s "
+                                    "ratio=%s ref=%.2f hi=%.2f lo=%.2f",
+                                    inst.symbol,
+                                    (
+                                        f"{float(vmeta['sigma_bps']):.3f}"
+                                        if "sigma_bps" in vmeta
+                                        else "warmup"
+                                    ),
+                                    (
+                                        f"{float(vmeta['vol_ratio']):.3f}"
+                                        if "vol_ratio" in vmeta
+                                        else "n/a"
+                                    ),
+                                    vol_ref_bps(),
+                                    vol_regime_hi(),
+                                    vol_regime_lo(),
+                                )
+                        except Exception:
+                            log.warning(
+                                "vol_regime apply failed symbol=%s",
+                                inst.symbol,
+                                exc_info=True,
+                            )
+                    if flip_block_side:
+                        from kraken_mm.strategy.inventory_churn import apply_flip_block
+
+                        intent = apply_flip_block(intent, flip_block_side)
+                    if self._clip_pace_cfg.enabled and mid_gate and float(mid_gate) > 0:
+                        intent, pace_note = apply_clip_pace(
+                            intent,
+                            self._clip_pace_state,
+                            cfg=self._clip_pace_cfg,
+                            mid=float(mid_gate),
+                            tick=float(meta.tick_size),
+                            clip_coin=float(self.cfg.clip_coin),
+                            now=time.time(),
+                        )
+                        if pace_note:
+                            log.info(
+                                "clip_pace symbol=%s mid=%.4f %s reason=%s",
+                                inst.symbol,
+                                float(mid_gate),
+                                pace_note,
+                                intent.reason,
+                            )
                     if degraded:
                         # Over the hard band the only admissible order is one
                         # that provably reduces exposure.
@@ -2470,13 +3308,37 @@ class MarketMakerRunner:
         except Exception:
             log.debug("shm attach skipped", exc_info=True)
 
+        if self._liq is not None:
+            self._liq.start()
+
+        # Skip historical fills_since catchup on attach. Replaying the full
+        # private_ws buffer arms antifarm + ClickHouse/markout per fill and can
+        # block the first requote for many minutes (0 resting quotes).
+        try:
+            health = self.gw.health()
+            pw = health.get("private_ws") if isinstance(health, dict) else None
+            fc = (pw or {}).get("fill_cursor") if isinstance(pw, dict) else None
+            if fc is not None:
+                self._fill_cursor = int(fc)
+                log.info(
+                    "fill_cursor seeded from gateway health cursor=%d "
+                    "(skip historical catchup)",
+                    self._fill_cursor,
+                )
+        except Exception:
+            log.debug("fill_cursor seed skipped", exc_info=True)
+
+        eq_sz = self._live_equity.current() if self._live_equity is not None else None
         log.info(
             "kraken-mm starting live_orders=%s dry_run=%s gateway=%s symbols=%s "
             "quote_model=%s fee_floor_bps=%.2f antifarm=%s cooldown_s=%.1f "
             "min_edge_bps=%.2f ban_ticks=%d max_layers=%d layer_offset_bps=%s "
             "min_layer_sep_bps=%.1f l0_inv_widen_bps=%.1f early_soft_frac=%.2f "
             "max_same_side_non_ro=%d equity_usd=%.2f max_net=%.6g clip=%.6g "
-            "poll_s=%.3f shm_notify=%s shm_md=%s requote_min_ms=%.0f max_idle_s=%.2f",
+            "equity_mode=%s sleeve_usd=%.2f clip_usd=%.2f hard_usd=%.2f mid=%.2f "
+            "poll_s=%.3f shm_notify=%s shm_md=%s requote_min_ms=%.0f max_idle_s=%.2f "
+            "liq_reversal=%s liq_src=%s vol_regime=%s "
+            "vol_ref=%.2f vol_hi=%.2f vol_lo=%.2f pair_residual=%s clip_pace=%s",
             live_orders_enabled(),
             self.dry_run,
             self.gw.url,
@@ -2496,11 +3358,24 @@ class MarketMakerRunner:
             float(self.cfg.equity_usd),
             float(self.cfg.max_net_delta_coin),
             float(self.cfg.clip_coin),
+            getattr(eq_sz, "mode", "off") if eq_sz is not None else "off",
+            float(getattr(eq_sz, "sleeve_usd", 0.0) or 0.0) if eq_sz else 0.0,
+            float(getattr(eq_sz, "clip_usd", 0.0) or 0.0) if eq_sz else 0.0,
+            float(getattr(eq_sz, "hard_net_usd", 0.0) or 0.0) if eq_sz else 0.0,
+            float(getattr(eq_sz, "mid", 0.0) or 0.0) if eq_sz else 0.0,
             float(self._poll_s),
             shm_notify,
             shm_md,
             float(self._events.config.requote_min_ms),
             float(self._events.config.max_idle_s),
+            int(self._liq is not None),
+            getattr(self._liq, "source", "off") if self._liq else "off",
+            int(self._vol_regime),
+            vol_ref_bps() if self._vol_regime else 0.0,
+            vol_regime_hi() if self._vol_regime else 0.0,
+            vol_regime_lo() if self._vol_regime else 0.0,
+            int(self._pair_residual),
+            int(self._clip_pace_cfg.enabled),
         )
         if not self.dry_run:
             log.warning("KRAKEN_MM_LIVE_ORDERS=1 — real futures OE enabled")
@@ -2580,6 +3455,11 @@ class MarketMakerRunner:
                 shm_binder.close_md_client()
             except Exception:
                 pass
+            if self._liq is not None:
+                try:
+                    self._liq.stop()
+                except Exception:
+                    pass
             try:
                 self.gw.close()
             except Exception:

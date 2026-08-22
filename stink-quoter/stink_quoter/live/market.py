@@ -38,6 +38,22 @@ class TickerSnap:
     ts: float
 
 
+def live_exit_ohlc(ticker: TickerSnap) -> tuple[float, float, float]:
+    """Bid/ask/mid OHLC proxy for live trail evaluation.
+
+    Do not use ``ticker.last`` alone for peak/trail — it can lag ``mid`` during
+    fast moves and arm trail on a ghost spike (then market-exit below fill).
+    """
+    mid = float(ticker.mid)
+    bid = float(ticker.bid) if float(ticker.bid) > 0 else mid
+    ask = float(ticker.ask) if float(ticker.ask) > 0 else mid
+    if bid > 0 and ask > 0 and bid > ask:
+        bid, ask = ask, bid
+    high = ask if ask > 0 else mid
+    low = bid if bid > 0 else mid
+    return high, low, mid
+
+
 @dataclass(slots=True)
 class TradeTick:
     price: float

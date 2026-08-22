@@ -1,0 +1,88 @@
+{
+  "add_order_request": {
+    "method": "add_order",
+    "params": {
+      "order_type": "limit",
+      "side": "buy",
+      "limit_price": 26500.4,
+      "order_userref": 100054,
+      "order_qty": 1.2,
+      "symbol": "BTC/USD",
+      "token": "REDACTED"
+    },
+    "req_id": 123456789
+  },
+  "add_order_response": {
+    "method": "add_order",
+    "req_id": 123456789,
+    "result": {
+      "order_id": "AA5JGQ-SBMRC-SCJ7J7",
+      "order_userref": 100054
+    },
+    "success": true,
+    "time_in": "2023-09-21T14:15:07.197274Z",
+    "time_out": "2023-09-21T14:15:07.205301Z"
+  },
+  "cancel_order_request": {
+    "method": "cancel_order",
+    "params": {
+      "order_id": ["OM5CRX-N2HAL-GFGWE9", "OLUMT4-UTEGU-ZYM7E9"],
+      "token": "REDACTED"
+    },
+    "req_id": 123456789
+  },
+  "cancel_order_response": {
+    "method": "cancel_order",
+    "req_id": 123456789,
+    "result": {
+      "order_id": "OLUMT4-UTEGU-ZYM7E9"
+    },
+    "success": true,
+    "time_in": "2023-09-21T14:36:57.428972Z",
+    "time_out": "2023-09-21T14:36:57.437952Z"
+  },
+  "cancel_all_request": {
+    "method": "cancel_all",
+    "params": {
+      "token": "REDACTED"
+    },
+    "req_id": 1234567890
+  },
+  "cancel_all_response": {
+    "method": "cancel_all",
+    "req_id": 1234567890,
+    "result": {
+      "count": 1
+    },
+    "success": true,
+    "time_in": "2023-09-26T13:09:48.463201Z",
+    "time_out": "2023-09-26T13:09:48.471419Z"
+  },
+  "cancel_all_orders_after_request": {
+    "method": "cancel_all_orders_after",
+    "params": {
+      "timeout": 100,
+      "token": "REDACTED"
+    },
+    "req_id": 1234567890
+  },
+  "cancel_all_orders_after_response": {
+    "method": "cancel_all_orders_after",
+    "req_id": 1234567890,
+    "result": {
+      "currentTime": "2023-09-21T15:49:29Z",
+      "triggerTime": "2023-09-21T15:51:09Z"
+    },
+    "success": true,
+    "time_in": "2023-09-21T15:49:28.627900Z",
+    "time_out": "2023-09-21T15:49:28.649057Z"
+  },
+  "add_order_error": {
+    "error": "EOrder:Insufficient funds",
+    "method": "add_order",
+    "req_id": 123456789,
+    "success": false,
+    "time_in": "2023-09-21T14:15:07.197274Z",
+    "time_out": "2023-09-21T14:15:07.205301Z"
+  }
+}

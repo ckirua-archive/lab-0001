@@ -1,0 +1,27 @@
+[Unit]
+Description=Kraken MM read-only Binance UM liquidation-cluster shadow
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+Environment=KRAKEN_MM_LIVE=0
+Environment=KRAKEN_MM_LIVE_ORDERS=0
+Environment=LIVE_ORDERS=0
+Environment=KRAKEN_MM_LIQ_REVERSAL_SHADOW=1
+ExecStart=/home/dev/.venvs/dev/bin/python -m kraken_mm.shadow_liq_reversal --output /home/dev/dev/lab/quant/python/strategies/kraken_mm/research/out/kraken_liq_reversal_shadow.jsonl
+Restart=on-failure
+RestartSec=15
+KillMode=mixed
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/dev/dev/lab/quant/python/strategies/kraken_mm/research
+
+[Install]
+WantedBy=default.target

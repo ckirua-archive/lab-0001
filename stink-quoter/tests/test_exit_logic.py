@@ -186,8 +186,8 @@ def test_timeout_blocked_when_gross_below_min():
         exit_mode="trail",
         exit_horizon_m=15,
         exit_trail_activate_bps=20.0,
-        exit_trail_bps=6.0,
-        exit_min_gross_bps=8.0,
+        exit_trail_bps=10.0,
+        exit_min_gross_bps=18.0,
     )
     book = init_exit_book(p, fill_px=100.0, ref_high=103.0)
     slices = evaluate_exit_with_fill(
@@ -257,6 +257,112 @@ def test_same_poll_arm_fire_blocked():
         timed_out=False,
     )
     assert len(slices2) == 1 and slices2[0].reason == "trail"
+
+
+def test_trail_min_armed_s_blocks_fire_until_armed_age():
+    """Armed trail must not fire until trail_min_armed_s elapses."""
+    p = StinkParams(
+        exit_mode="trail",
+        exit_horizon_m=15,
+        exit_trail_activate_bps=8.0,
+        exit_trail_bps=4.0,
+        exit_min_gross_bps=0.0,
+    )
+    t0 = 1_000_000.0
+    book = init_exit_book(p, fill_px=100.0, ref_high=103.0)
+    arm = evaluate_exit_with_fill(
+        p,
+        book,
+        fill_px=100.0,
+        high=100.10,
+        low=100.05,
+        close=100.06,
+        timed_out=False,
+        trail_arm_eligible=True,
+        block_trail_fire_same_eval=True,
+        now=t0,
+        trail_min_armed_s=60.0,
+    )
+    assert book.trail_armed and arm == []
+    assert book.trail_armed_ts == t0
+    early = evaluate_exit_with_fill(
+        p,
+        book,
+        fill_px=100.0,
+        high=100.10,
+        low=100.05,
+        close=100.06,
+        timed_out=False,
+        now=t0 + 30.0,
+        trail_min_armed_s=60.0,
+    )
+    assert early == []
+    late = evaluate_exit_with_fill(
+        p,
+        book,
+        fill_px=100.0,
+        high=100.10,
+        low=100.05,
+        close=100.06,
+        timed_out=False,
+        now=t0 + 60.0,
+        trail_min_armed_s=60.0,
+    )
+    assert len(late) == 1 and late[0].reason == "trail"
+
+
+def test_short_trail_min_armed_s_blocks_fire_until_armed_age():
+    from stink_quoter.futures.exit_short import evaluate_short_exit, init_short_exit_book
+
+    p = StinkParams(
+        exit_mode="trail",
+        exit_horizon_m=15,
+        exit_trail_activate_bps=8.0,
+        exit_trail_bps=4.0,
+        exit_min_gross_bps=0.0,
+    )
+    t0 = 1_000_000.0
+    fill = 100.0
+    book = init_short_exit_book(p, fill_px=fill, ref_low=fill)
+    arm = evaluate_short_exit(
+        p,
+        book,
+        fill_px=fill,
+        high=99.96,
+        low=99.90,
+        close=99.92,
+        timed_out=False,
+        trail_arm_eligible=True,
+        block_trail_fire_same_eval=True,
+        now=t0,
+        trail_min_armed_s=60.0,
+    )
+    assert book.trail_armed and arm == []
+    # Adverse bounce through trail stop, but armed age not met.
+    early = evaluate_short_exit(
+        p,
+        book,
+        fill_px=fill,
+        high=99.98,
+        low=99.90,
+        close=99.95,
+        timed_out=False,
+        now=t0 + 5.0,
+        trail_min_armed_s=60.0,
+    )
+    assert early == []
+    late = evaluate_short_exit(
+        p,
+        book,
+        fill_px=fill,
+        high=99.98,
+        low=99.90,
+        close=99.95,
+        timed_out=False,
+        now=t0 + 60.0,
+        trail_min_armed_s=60.0,
+    )
+    assert len(late) == 1 and late[0].reason == "trail"
 
 
 def test_trail_min_gross_blocks_fee_eating_short_exit():

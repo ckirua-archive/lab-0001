@@ -1,0 +1,37 @@
+# Agent H leave-behind for Wave-2 merge (do not edit the plan file from agents).
+
+## Status: COMPLETE (`okx-w1-oe`)
+
+## Deliverables
+- `include/okx_gateway/http_iouring.hpp` + `src/http_iouring.cpp` (io_uring TLS keep-alive + curl fallback)
+- `include/okx_gateway/okx_rest.hpp` + `src/okx_rest.cpp` — `GET /api/v5/public/instruments`, `GET /api/v5/public/time`
+- `include/okx_gateway/okx_ws_private.hpp` + `src/okx_ws_private.cpp` — private WSS login via `okx_auth`; dry place/amend/cancel
+- Unix RPC: `place` / `amend` / `cancel` / `instruments` / `time`; `health` exposes `ws_logged_in` / `live_orders`
+- `tests/test_okx_rest_dry.cpp` (offline; optional `OKX_REST_SMOKE=1` for live REST only)
+
+## Safety
+- `OKX_LIVE_ORDERS=0` default — dry builds WS op JSON, never posts
+- `OKX_WS_PRIVATE_CONNECT=0` skips private socket (offline tests)
+- Secrets never logged
+
+## Env
+- `OKX_API_KEY` / `OKX_API_SECRET` / `OKX_API_PASSPHRASE`
+- `OKX_REST_URL` (default `https://www.okx.com`)
+- `OKX_WS_PRIVATE_URL` (default `wss://ws.okx.com:8443/ws/v5/private`)
+- `OKX_GATEWAY_HTTP_BACKEND=iouring|curl` (default iouring)
+- `OKX_LIVE_ORDERS=0`
+
+## CMake
+Root already lists `src/okx_ws_private.cpp`, `src/okx_rest.cpp`, `src/http_iouring.cpp`.
+Ensure `src/okx_ws.cpp` (Agent W) is in the library; `okx_ws_public.cpp` is an empty alias TU.
+`test_okx_rest_dry` is gated by `EXISTS tests/test_okx_rest_dry.cpp`.
+
+## Verify
+```bash
+cmake -S /home/dev/dev/lab/okx/gateway-cpp -B /home/dev/dev/lab/okx/gateway-cpp/build-h \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-16
+cmake --build /home/dev/dev/lab/okx/gateway-cpp/build-h -j
+ctest --test-dir /home/dev/dev/lab/okx/gateway-cpp/build-h -R 'test_okx_rest_dry|test_handlers_ping|test_okx_auth' --output-on-failure
+```
+
+No soak in Agent H. LIVE stays 0.

@@ -1,0 +1,17 @@
+# cpp/venues/hip3
+
+**Code lives here:** [`gateway/`](gateway/)
+
+- Links shared [`../../core`](../../core) (`libull`) + HL wire (`hl_ws` / `hl_http` / `hl_sign`)
+- Unit reference: `gateway/deploy/hip3-gateway-cpp.service` (**not** enabled)
+- Socket: `unix:///tmp/hip3-gateway.sock`
+- Build: `gateway/build/hip3-gateway-cpp` + `libhip3_gateway_shm.so`
+- Python binder sketch: `lab/hip3/hip3_mm/shm_binder.py` → `quant/python/core/ull_shm.py`
+- Legacy stub: [`lab/hip3/gateway-cpp`](../../../../hip3/gateway-cpp)
+
+## Native HYPE (production path)
+
+Use **`hype-gateway-cpp.service`** (`HL_DEX=native`, `HL_COINS=HYPE`, rings `hype_gateway_*`).
+Keep **`hip3-gateway-cpp.service` disabled** (xyz lab reference only).
+Paper MM: `python/strategies/hype_mm` / `hype-mm-paper.service`.
+See `gateway/deploy/README_HYPE.md`.

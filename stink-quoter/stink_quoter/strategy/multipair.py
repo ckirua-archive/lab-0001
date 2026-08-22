@@ -15,7 +15,7 @@ and would crush alt sizing; ``max_notional`` / risk budgets remain.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import numpy as np
 
@@ -33,6 +33,9 @@ from .sim import (
     rung_armed,
 )
 from .stink import StinkParams, paper_params
+
+# Optional research arm filter: ctx → size multiplier (0=skip, 0.5=half, 1=full).
+EntrySizeMultFn = Callable[[Mapping[str, Any]], float]
 
 
 DEFAULT_PAIRS: tuple[str, ...] = (
@@ -210,19 +213,67 @@ def prepare_pair(
     )
 
 
+def spot_arm_context_features(
+    st: PairState,
+    *,
+    j: int,
+    depth: float,
+    mid: float,
+    ref: float,
+) -> dict[str, Any]:
+    """Causal arm-time features for spot fee-hurdle / EV filters (long-only)."""
+    feat = st.feat
+    k = max(0, int(j) - 1)  # completed-bar parity with futures live fee hurdle
+    flow_share = float(feat.sell_share5[k]) if k < len(feat.sell_share5) else 0.0
+    flow_ratio = float(feat.sell_ratio[k]) if k < len(feat.sell_ratio) else 0.0
+    flow_vol = float(feat.flow_vol5[k]) if k < len(feat.flow_vol5) else 0.0
+    rv = float(feat.rv[k]) if np.isfinite(feat.rv[k]) else float("nan")
+    rv_thr = float(feat.rv_thr)
+    rv_ratio = float(rv / rv_thr) if (np.isfinite(rv) and rv_thr > 0) else float("nan")
+    hour = int(feat.hours[k]) if k < len(feat.hours) else 0
+    dd = float((ref - mid) / ref) if ref > 0 else float("nan")
+    return {
+        "pair": st.pair,
+        "side": "long",
+        "depth": float(depth),
+        "mid": float(mid),
+        "ref": float(ref),
+        "rv": rv,
+        "rv_thr": rv_thr,
+        "rv_ratio": rv_ratio,
+        "hour": hour,
+        "us_hour": int(14 <= hour < 21),
+        "flow_share": flow_share,
+        "flow_ratio": flow_ratio,
+        "log_flow_ratio": float(np.log1p(max(flow_ratio, 0.0))),
+        "flow_vol": flow_vol,
+        "log_flow_vol": float(np.log1p(max(flow_vol, 0.0))),
+        "dd": dd,
+        "j": int(j),
+        "side_short": 0.0,
+    }
+
+
 def run_multipair_backtest(
     pair_states: Sequence[PairState],
     params: StinkParams | None = None,
     *,
     max_positions_global: int | None = None,
     fill_mode: str = "bar_low",
+    entry_size_mult: EntrySizeMultFn | None = None,
 ) -> MultipairResult:
-    """Walk the union of pair timestamps with a shared open-position book."""
+    """Walk the union of pair timestamps with a shared open-position book.
+
+    ``entry_size_mult`` (optional): research arm filter. Called with
+    :func:`spot_arm_context_features` at the fill bar; return 0 to skip,
+    0.5 for half size, 1 for full. Default ``None`` preserves live/sim parity.
+    """
     p = params or multipair_paper_params()
     p.validate()
     fill_mode = fill_mode.lower().strip()
     if fill_mode not in FILL_MODES:
         raise ValueError(f"unknown fill_mode: {fill_mode!r}; expected one of {FILL_MODES}")
+    size_mult_fn = entry_size_mult
     states = list(pair_states)
     if not states:
         empty = MultipairResult(
@@ -362,6 +413,14 @@ def run_multipair_backtest(
 
                 def _append_lot(limit: float, depth: float, sf: float) -> bool:
                     nonlocal open_risk, next_entry_id
+                    sm = 1.0
+                    if size_mult_fn is not None:
+                        ctx = spot_arm_context_features(
+                            st, j=j, depth=float(depth), mid=mid, ref=float(ref)
+                        )
+                        sm = float(size_mult_fn(ctx))
+                        if not np.isfinite(sm) or sm <= 0.0:
+                            return False
                     dec = compute_size(
                         p,
                         limit_px=limit,
@@ -374,7 +433,8 @@ def run_multipair_backtest(
                         n_open=len(open_pos),
                         open_risk_usd=open_risk,
                     )
-                    if dec.size <= 0:
+                    qty = float(dec.size) * float(sm)
+                    if qty <= 0:
                         return False
                     book = init_exit_book(
                         p,
@@ -388,11 +448,11 @@ def run_multipair_backtest(
                             fill_i=j,
                             fill_ts=tsi,
                             fill_px=float(limit),
-                            size=dec.size,
+                            size=qty,
                             depth=depth,
                             exit_ts=tsi + exit_secs,
                             exit_book=book,
-                            orig_size=dec.size,
+                            orig_size=qty,
                             entry_id=next_entry_id,
                         )
                     )

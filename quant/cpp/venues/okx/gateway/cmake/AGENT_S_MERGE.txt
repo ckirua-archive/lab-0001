@@ -1,0 +1,36 @@
+# Agent S leave-behind (Wave 1 scaffold) — do not edit the plan file from agents.
+
+## Status: COMPLETE (`okx-w1-scaffold`)
+
+## Tree
+`dev/lab/okx/gateway-cpp/`
+
+## Deliverables (Agent S)
+- CMake C++26 (`g++-16`), liburing, OpenSSL, nlohmann_json
+- `io_uring_reactor` + `tls_socket` + `ws_frame`
+- Unix JSON-RPC `ping` / `health` (+ dry place/cancel/amend)
+- `okx-gateway-cpp` binary
+- Offline ctest: `test_io_uring_reactor`, `test_rpc_codec`, `test_handlers_ping`, `test_ws_frame`
+- Defaults: `OKX_GATEWAY_IO_URING=1`, `OKX_LIVE_ORDERS=0`
+
+## Peer merge (already present in tree during Wave-1)
+- Agent A: `okx_auth`, `test_okx_auth`
+- Agent W: `okx_ws` / `market_cache`, `test_okx_md_parse`, `test_okx_ws_smoke` (offline skip)
+- Agent H: private/REST/http stubs still in place until full OE
+- Agent M: SHM rings + `libokx_gateway_shm.so`, `test_shm_rings`
+
+## Build / verify
+```bash
+cmake -S /home/dev/dev/lab/okx/gateway-cpp -B /home/dev/dev/lab/okx/gateway-cpp/build \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-16
+cmake --build /home/dev/dev/lab/okx/gateway-cpp/build -j
+ctest --test-dir /home/dev/dev/lab/okx/gateway-cpp/build --output-on-failure
+```
+
+## Binary
+`/home/dev/dev/lab/okx/gateway-cpp/build/okx-gateway-cpp`
+
+## Socket
+`OKX_GATEWAY_URL=unix:///tmp/okx-gateway.sock` (default)
+
+Patterns from hip3/deribit only — not a Kraken fork. No end-to-end soak in Agent S.

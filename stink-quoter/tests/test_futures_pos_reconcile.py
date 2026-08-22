@@ -321,6 +321,11 @@ def test_would_not_reduce_clears_ghost_position(tmp_path: Path):
     from stink_quoter.live.market import TickerSnap
 
     client, engine, broker = _broker(tmp_path)
+    engine.exec_policy = FuturesExecPolicy(
+        min_rearm_gap_s=600.0,
+        same_side_rearm_s=900.0,
+        rearm_cooldown_s_after_trail=120.0,
+    )
     pos = engine.register_fill(
         "PF_LINKUSD",
         side="short",
@@ -360,6 +365,16 @@ def test_would_not_reduce_clears_ghost_position(tmp_path: Path):
     assert pos.open is False
     assert pos.size == 0.0
     assert len(client.send_calls) == 1
+    # XRP bug: ghost clear must stamp rearm clocks or same-side reopens immediately.
+    assert engine.state.last_exit_ts.get("PF_LINKUSD") is not None
+    assert engine.state.last_exit_side.get("PF_LINKUSD") == "short"
+    assert "trail" in str(engine.state.last_exit_reason.get("PF_LINKUSD") or "").lower()
+    assert engine.state.last_trail_exit_ts.get("PF_LINKUSD") is not None
+    assert engine.pair_rearm_blocked("PF_LINKUSD", now=time.time()) is True
+    assert (
+        engine.entry_rearm_block_reason("PF_LINKUSD", side="sell", now=time.time() + 601.0)
+        == "same_side_rearm"
+    )
 
 
 def test_stale_exchange_entry_cancelled_when_signal_rotates(tmp_path: Path):
@@ -641,6 +656,8 @@ def test_pair_rearm_blocked_after_any_exit(tmp_path: Path):
     assert engine.state.last_exit_ts.get(pair) == now
     assert engine.state.last_trail_exit_ts.get(pair) == now
     assert engine.state.last_exit_pair == pair
+    assert engine.state.last_exit_side.get(pair) == "short"
+    assert engine.state.last_exit_reason.get(pair) == "trail"
     assert engine.pair_rearm_blocked(pair, now=now + 30.0) is True
     assert engine.pair_rearm_blocked(pair, now=now + 121.0) is False
 
@@ -664,8 +681,172 @@ def test_pair_rearm_blocked_after_any_exit(tmp_path: Path):
     )
     engine2.close_position(pos2, 8.90, "sl", now=now + 10.0)
     assert pair not in engine2.state.last_trail_exit_ts
+    assert engine2.state.last_exit_side.get(pair) == "short"
+    assert engine2.state.last_exit_reason.get(pair) == "sl"
     assert engine2.pair_rearm_blocked(pair, now=now + 11.0) is True
     assert engine2.pair_rearm_blocked(pair, now=now + 131.0) is False
+
+
+def test_same_side_rearm_after_trail_blocks_same_direction(tmp_path: Path):
+    """Trail exit → same side blocked for same_side_rearm_s; opposite allowed after gap."""
+    pair = "PF_XRPUSD"
+    engine = FuturesLiveEngine(
+        futures_live_params(equity_usd=100.0),
+        [pair],
+        mode="both",
+        exec_policy=FuturesExecPolicy(
+            min_rearm_gap_s=600.0,
+            same_side_rearm_s=900.0,
+            rearm_cooldown_s_after_trail=120.0,
+        ),
+    )
+    now = 2_000_000.0
+    pos = engine.register_fill(
+        pair,
+        side="short",
+        fill_px=1.1848,
+        size=16.0,
+        depth=0.02,
+        entry_order_id="xrp1",
+        now=now - 66.0,
+    )
+    engine.close_position(pos, 1.1835, "trail", now=now)
+    assert engine.state.last_exit_side[pair] == "short"
+    assert engine.state.last_exit_reason[pair] == "trail"
+
+    # Within min gap: any side blocked.
+    assert engine.pair_rearm_blocked(pair, now=now + 60.0) is True
+    assert (
+        engine.entry_rearm_block_reason(pair, side="sell", now=now + 60.0)
+        == "rearm_cooldown"
+    )
+
+    # After min gap, before same-side window: same short blocked, long ok.
+    t_mid = now + 601.0
+    assert engine.pair_rearm_blocked(pair, now=t_mid) is False
+    assert engine.same_side_rearm_blocked(pair, side="short", now=t_mid) is True
+    assert engine.same_side_rearm_blocked(pair, side="long", now=t_mid) is False
+    assert (
+        engine.entry_rearm_block_reason(pair, side="sell", now=t_mid) == "same_side_rearm"
+    )
+    assert engine.entry_rearm_block_reason(pair, side="buy", now=t_mid) is None
+
+    # After same-side window: both ok.
+    t_clear = now + 901.0
+    assert engine.same_side_rearm_blocked(pair, side="short", now=t_clear) is False
+    assert engine.entry_rearm_block_reason(pair, side="sell", now=t_clear) is None
+
+
+def test_same_side_rearm_legacy_trail_clock_blocks_both(tmp_path: Path):
+    """Pre-persist trail clock without side/reason still blocks same-dir reopen."""
+    pair = "PF_XRPUSD"
+    engine = FuturesLiveEngine(
+        futures_live_params(equity_usd=100.0),
+        [pair],
+        mode="both",
+        exec_policy=FuturesExecPolicy(min_rearm_gap_s=600.0, same_side_rearm_s=900.0),
+    )
+    now = 4_000_000.0
+    engine.state.last_trail_exit_ts[pair] = now
+    engine.state.last_exit_ts[pair] = now
+    # No last_exit_side / last_exit_reason — legacy file.
+    t = now + 700.0
+    assert engine.same_side_rearm_blocked(pair, side="short", now=t) is True
+    assert engine.same_side_rearm_blocked(pair, side="long", now=t) is True
+    assert engine.entry_rearm_block_reason(pair, side="sell", now=t) == "same_side_rearm"
+
+
+def test_same_side_rearm_persists_across_broker_restart(tmp_path: Path):
+    """last_exit_side / reason / ts survive persist → load."""
+    pair = "PF_XRPUSD"
+    state_path = tmp_path / "state.json"
+    engine = FuturesLiveEngine(
+        futures_live_params(equity_usd=100.0),
+        [pair],
+        mode="both",
+        exec_policy=FuturesExecPolicy(
+            min_rearm_gap_s=600.0,
+            same_side_rearm_s=900.0,
+        ),
+    )
+    client = _FakeFutClient()
+    broker = FuturesLiveBroker(
+        client,
+        engine,
+        state_path=state_path,
+        dry_run=True,
+        deadman_s=0,
+    )
+    now = 3_000_000.0
+    pos = engine.register_fill(
+        pair,
+        side="short",
+        fill_px=1.1851,
+        size=33.0,
+        depth=0.02,
+        now=now - 30.0,
+    )
+    engine.close_position(pos, 1.1840, "trail", now=now)
+    broker.persist()
+
+    engine2 = FuturesLiveEngine(
+        futures_live_params(equity_usd=100.0),
+        [pair],
+        mode="both",
+        exec_policy=FuturesExecPolicy(
+            min_rearm_gap_s=600.0,
+            same_side_rearm_s=900.0,
+        ),
+    )
+    FuturesLiveBroker(
+        _FakeFutClient(),
+        engine2,
+        state_path=state_path,
+        dry_run=True,
+        deadman_s=0,
+    )
+    assert engine2.state.last_exit_ts.get(pair) == now
+    assert engine2.state.last_exit_side.get(pair) == "short"
+    assert engine2.state.last_exit_reason.get(pair) == "trail"
+    assert (
+        engine2.entry_rearm_block_reason(pair, side="sell", now=now + 700.0)
+        == "same_side_rearm"
+    )
+
+
+def test_place_path_skips_same_side_rearm_after_trail(tmp_path: Path, caplog):
+    """reconcile_entries place path must honor entry_rearm_block_reason."""
+    import logging
+
+    client, engine, broker = _broker(tmp_path, pair="PF_XRPUSD")
+    engine.exec_policy = FuturesExecPolicy(
+        min_rearm_gap_s=10.0,
+        same_side_rearm_s=900.0,
+    )
+    now = time.time()
+    engine.stamp_exit_rearm("PF_XRPUSD", side="short", reason="trail", now=now - 30.0)
+    # min gap cleared (10s), same-side window still active
+    desired = [
+        FutDesiredOrder(
+            pair="PF_XRPUSD",
+            side="sell",
+            depth=0.02,
+            limit=1.1851,
+            size=33.0,
+            ref=1.18,
+            risk_usd=1.0,
+            sizing="test",
+            mid=1.181,
+            placement="fixed_depth",
+        )
+    ]
+    with caplog.at_level(logging.INFO):
+        broker.reconcile_entries(desired)
+    assert client.send_calls == []
+    assert not broker.state.open_entries
+    assert any(
+        "skip entry pair=PF_XRPUSD reason=same_side_rearm" in r.message for r in caplog.records
+    )
 
 
 def test_maker_exit_before_market_fallback(tmp_path: Path):
@@ -707,8 +888,13 @@ def test_min_hold_blocks_immediate_trail_exit(tmp_path: Path):
     from stink_quoter.live.market import TickerSnap
 
     pair = "PF_HYPEUSD"
+    params = futures_live_params(equity_usd=100.0).with_updates(
+        exit_min_gross_bps=0.0,
+        exit_trail_activate_bps=12.0,
+        exit_trail_bps=6.0,
+    )
     engine = FuturesLiveEngine(
-        futures_live_params(equity_usd=100.0),
+        params,
         [pair],
         mode="both",
         exec_policy=FuturesExecPolicy(min_hold_s=45.0, exit_trail_arm_delay_s=0.0),
@@ -741,9 +927,59 @@ def test_min_hold_blocks_immediate_trail_exit(tmp_path: Path):
     assert due_late[0] is pos
 
 
+def test_trail_min_armed_s_blocks_engine_exit(tmp_path: Path):
+    """Engine must not trail-exit until trail has been armed for trail_min_armed_s."""
+    from stink_quoter.live.market import TickerSnap
+
+    pair = "PF_XRPUSD"
+    params = futures_live_params(equity_usd=100.0).with_updates(
+        exit_min_gross_bps=0.0,
+        exit_trail_activate_bps=12.0,
+        exit_trail_bps=6.0,
+    )
+    engine = FuturesLiveEngine(
+        params,
+        [pair],
+        mode="both",
+        exec_policy=FuturesExecPolicy(
+            min_hold_s=0.0,
+            exit_trail_arm_delay_s=0.0,
+            trail_min_armed_s=60.0,
+        ),
+    )
+    fill_ts = 1_000_000.0
+    pos = engine.register_fill(
+        pair,
+        side="short",
+        fill_px=1.1851,
+        size=33.0,
+        depth=0.02,
+        now=fill_ts,
+    )
+    # Favorable trough already past activate; ask through trail stop.
+    tick = TickerSnap(
+        pair=pair,
+        mid=1.1830,
+        bid=1.1825,
+        ask=1.1845,
+        last=1.1830,
+        ts=fill_ts + 1.0,
+    )
+    due_arm = engine.check_exits({pair: tick}, now=fill_ts + 1.0)
+    assert due_arm == []
+    assert pos.exit_book is not None and pos.exit_book.trail_armed
+    due_early = engine.check_exits({pair: tick}, now=fill_ts + 30.0)
+    assert due_early == []
+    due_late = engine.check_exits({pair: tick}, now=fill_ts + 61.0)
+    assert len(due_late) == 1 and due_late[0] is pos
+
+
 def test_futures_live_params_exit_min_gross_wired():
     p = futures_live_params(equity_usd=100.0)
-    assert p.exit_min_gross_bps == 8.0
+    assert p.exit_min_gross_bps == 18.0
+    assert p.exit_trail_activate_bps == 20.0
+    assert p.exit_trail_bps == 10.0
+    assert p.placement_mode == "poc_or_lvn"
 
 
 def test_reconcile_cancels_on_size_drift(tmp_path: Path):

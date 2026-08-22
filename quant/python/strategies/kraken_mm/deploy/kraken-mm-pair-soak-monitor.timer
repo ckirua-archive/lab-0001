@@ -1,0 +1,12 @@
+[Unit]
+Description=Hourly pair residual soak health sample
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1h
+AccuracySec=1min
+Persistent=true
+Unit=kraken-mm-pair-soak-monitor.service
+
+[Install]
+WantedBy=timers.target

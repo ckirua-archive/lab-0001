@@ -1,0 +1,24 @@
+[Unit]
+Description=HIP-3 / Hyperliquid C++26 ULL gateway (Unix JSON-RPC + SHM)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/cpp/venues/hip3/gateway
+EnvironmentFile=-/home/dev/.env
+# LIVE ORDERS STAY OFF unless explicitly flipped in EnvironmentFile.
+Environment=HL_LIVE_ORDERS=0
+Environment=HL_GATEWAY_IO_URING=1
+Environment=HL_GATEWAY_SHM=1
+Environment=HL_GATEWAY_SHM_NOTIFY=1
+Environment=HL_DEX=xyz
+Environment=HL_GATEWAY_URL=unix:///tmp/hip3-gateway.sock
+ExecStart=/home/dev/dev/lab/quant/cpp/venues/hip3/gateway/build/hip3-gateway-cpp
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=45
+
+[Install]
+WantedBy=default.target

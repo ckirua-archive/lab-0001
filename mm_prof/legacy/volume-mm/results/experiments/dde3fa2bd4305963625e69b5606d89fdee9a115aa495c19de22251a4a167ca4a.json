@@ -1,0 +1,4344 @@
+{
+  "baseline": {
+    "description": "zero signal and zero inventory",
+    "id": "zero_signal_zero_inventory"
+  },
+  "configuration": {
+    "bar_sizes_ms": [
+      60000,
+      300000
+    ],
+    "fee_bps": [
+      0.5,
+      1.0
+    ],
+    "half_spread_bps": [
+      0.5,
+      1.0
+    ],
+    "holding_horizons_bars": [
+      1,
+      3
+    ],
+    "min_coverage_ms": 1209600000,
+    "min_folds": 2,
+    "min_oos_active_samples": 100,
+    "min_train_bars": 2000,
+    "minimum_oos_lower_tail": -0.01,
+    "minimum_oos_mean_net_return": 0.0,
+    "test_bars": 1000,
+    "vwap_deviation_thresholds": [
+      1.0,
+      1.5
+    ],
+    "vwap_window_bars": 20
+  },
+  "data": {
+    "bar_count": 43200,
+    "bar_reducer_run_id": "btcusdt-2026-07-10_2026-08-08-direct-bars-v1",
+    "coverage_ms": 2592000000,
+    "duckdb_path": "/home/dev/dev/awa/data/btcusdt-2026-07-10_2026-08-08-direct-minute-bars.duckdb",
+    "end_time_ms_exclusive": 1786233600000,
+    "minimum_calendar_days": 14,
+    "minute_interval_ms": 60000,
+    "raw_trade_count": 74459346,
+    "start_time_ms": 1783641600000,
+    "storage": "duckdb_research_bars"
+  },
+  "folds": [
+    {
+      "fold": 0,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 197,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 85,
+          "active_rate": 0.43147208121827413,
+          "cost": {
+            "mean": 8.629441624365483e-05,
+            "sum": 0.017
+          },
+          "gross_return": {
+            "mean": -8.830321005618193e-05,
+            "sum": -0.01739573238106784
+          },
+          "markout": {
+            "mean_active": -0.00020465567507138636,
+            "median_active": -0.0001060175895654103
+          },
+          "net_return": {
+            "mean": -0.00017459762629983672,
+            "sum": -0.034395732381067835
+          },
+          "observations": 197,
+          "tail": {
+            "net_q01": -0.003356060030954864,
+            "net_q05": -0.0020639447854606586
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "3231e9a6c20769ce57408d0ff3e66a14f2f297d6549cc0b0a6cf81e42fd74e2a",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 3,
+          "vwap_deviation_threshold": 1.0,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 164,
+          "active_rate": 0.41309823677581864,
+          "cost": {
+            "mean": 8.261964735516371e-05,
+            "sum": 0.032799999999999996
+          },
+          "gross_return": {
+            "mean": 0.000124909229171866,
+            "sum": 0.049588963981230805
+          },
+          "markout": {
+            "mean_active": 0.00030237173159287077,
+            "median_active": 0.0002928931693602088
+          },
+          "net_return": {
+            "mean": 4.228958181670227e-05,
+            "sum": 0.016788963981230802
+          },
+          "observations": 397,
+          "tail": {
+            "net_q01": -0.005047981913967763,
+            "net_q05": -0.0011277994633378085
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1783821780000,
+        "start_time_ms": 1783761780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1783761600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 1,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 197,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 69,
+          "active_rate": 0.350253807106599,
+          "cost": {
+            "mean": 7.00507614213198e-05,
+            "sum": 0.0138
+          },
+          "gross_return": {
+            "mean": -1.3940406150166732e-05,
+            "sum": -0.002746260011582846
+          },
+          "markout": {
+            "mean_active": -3.9800869733084724e-05,
+            "median_active": -2.0320628251191408e-05
+          },
+          "net_return": {
+            "mean": -8.399116757148654e-05,
+            "sum": -0.01654626001158285
+          },
+          "observations": 197,
+          "tail": {
+            "net_q01": -0.0025190409752196574,
+            "net_q05": -0.0012843584463247512
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "3231e9a6c20769ce57408d0ff3e66a14f2f297d6549cc0b0a6cf81e42fd74e2a",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 3,
+          "vwap_deviation_threshold": 1.0,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 248,
+          "active_rate": 0.4154103852596315,
+          "cost": {
+            "mean": 8.30820770519263e-05,
+            "sum": 0.0496
+          },
+          "gross_return": {
+            "mean": 5.253480469352617e-05,
+            "sum": 0.03136327840203512
+          },
+          "markout": {
+            "mean_active": 0.00012646483226627064,
+            "median_active": 0.00017387936616952704
+          },
+          "net_return": {
+            "mean": -3.054727235840012e-05,
+            "sum": -0.018236721597964873
+          },
+          "observations": 597,
+          "tail": {
+            "net_q01": -0.004619992942317794,
+            "net_q05": -0.0012663412538645557
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1783881780000,
+        "start_time_ms": 1783821780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1783821600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 2,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 997,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 214,
+          "active_rate": 0.21464393179538616,
+          "cost": {
+            "mean": 4.292878635907724e-05,
+            "sum": 0.042800000000000005
+          },
+          "gross_return": {
+            "mean": -8.35770182859069e-06,
+            "sum": -0.008332628723104918
+          },
+          "markout": {
+            "mean_active": -3.8937517397686534e-05,
+            "median_active": 5.092559856817447e-05
+          },
+          "net_return": {
+            "mean": -5.128648818766793e-05,
+            "sum": -0.05113262872310492
+          },
+          "observations": 997,
+          "tail": {
+            "net_q01": -0.0019308797092744577,
+            "net_q05": -0.0006390134942050761
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "442429a0f9d51bf73079e9aff1c4a06d5ad3bd8fcb2a4306d7be38e74361a94b",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 3,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 997,
+          "active_rate": 0.24943707780835628,
+          "cost": {
+            "mean": 4.988741556167126e-05,
+            "sum": 0.19940000000000002
+          },
+          "gross_return": {
+            "mean": 1.3257280065433608e-05,
+            "sum": 0.05298934842153813
+          },
+          "markout": {
+            "mean_active": 5.3148794805955995e-05,
+            "median_active": 4.065142342524197e-05
+          },
+          "net_return": {
+            "mean": -3.663013549623764e-05,
+            "sum": -0.14641065157846186
+          },
+          "observations": 3997,
+          "tail": {
+            "net_q01": -0.0011709007090285883,
+            "net_q05": -0.0005443687747029855
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1783941780000,
+        "start_time_ms": 1783881780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1783881600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 3,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 997,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 254,
+          "active_rate": 0.2547642928786359,
+          "cost": {
+            "mean": 5.095285857572718e-05,
+            "sum": 0.0508
+          },
+          "gross_return": {
+            "mean": -8.398822812859093e-06,
+            "sum": -0.008373626344420515
+          },
+          "markout": {
+            "mean_active": -3.296703285204927e-05,
+            "median_active": -6.448735729613908e-05
+          },
+          "net_return": {
+            "mean": -5.935168138858627e-05,
+            "sum": -0.05917362634442051
+          },
+          "observations": 997,
+          "tail": {
+            "net_q01": -0.0015969773711126843,
+            "net_q05": -0.0008770821328652142
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "442429a0f9d51bf73079e9aff1c4a06d5ad3bd8fcb2a4306d7be38e74361a94b",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 3,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1213,
+          "active_rate": 0.24274564738843307,
+          "cost": {
+            "mean": 4.854912947768662e-05,
+            "sum": 0.24260000000000004
+          },
+          "gross_return": {
+            "mean": 8.936393453260024e-06,
+            "sum": 0.04465515808594034
+          },
+          "markout": {
+            "mean_active": 3.681381540473235e-05,
+            "median_active": 4.078495348946998e-05
+          },
+          "net_return": {
+            "mean": -3.961273602442659e-05,
+            "sum": -0.19794484191405967
+          },
+          "observations": 4997,
+          "tail": {
+            "net_q01": -0.0012471445024798953,
+            "net_q05": -0.0005485576854373562
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784001780000,
+        "start_time_ms": 1783941780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1783941600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 4,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 997,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 236,
+          "active_rate": 0.23671013039117353,
+          "cost": {
+            "mean": 4.734202607823471e-05,
+            "sum": 0.047200000000000006
+          },
+          "gross_return": {
+            "mean": -7.277385124963911e-06,
+            "sum": -0.007255552969589019
+          },
+          "markout": {
+            "mean_active": -3.0743868515207703e-05,
+            "median_active": -3.965041905473754e-06
+          },
+          "net_return": {
+            "mean": -5.461941120319862e-05,
+            "sum": -0.054455552969589024
+          },
+          "observations": 997,
+          "tail": {
+            "net_q01": -0.0014864737321698927,
+            "net_q05": -0.0007389973078730126
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "442429a0f9d51bf73079e9aff1c4a06d5ad3bd8fcb2a4306d7be38e74361a94b",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 3,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1466,
+          "active_rate": 0.24445556111389027,
+          "cost": {
+            "mean": 4.889111222277806e-05,
+            "sum": 0.2932
+          },
+          "gross_return": {
+            "mean": 6.106736273524212e-06,
+            "sum": 0.036622097432324696
+          },
+          "markout": {
+            "mean_active": 2.498096687061712e-05,
+            "median_active": 3.1970613879162e-05
+          },
+          "net_return": {
+            "mean": -4.278437594925385e-05,
+            "sum": -0.2565779025676753
+          },
+          "observations": 5997,
+          "tail": {
+            "net_q01": -0.0013581619065497462,
+            "net_q05": -0.0005960835398250318
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784061780000,
+        "start_time_ms": 1784001780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784001600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 5,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 997,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 285,
+          "active_rate": 0.2858575727181545,
+          "cost": {
+            "mean": 5.71715145436309e-05,
+            "sum": 0.05700000000000001
+          },
+          "gross_return": {
+            "mean": -1.2339190864238673e-05,
+            "sum": -0.012302173291645957
+          },
+          "markout": {
+            "mean_active": -4.316552032156476e-05,
+            "median_active": -9.278704445447872e-06
+          },
+          "net_return": {
+            "mean": -6.951070540786956e-05,
+            "sum": -0.06930217329164595
+          },
+          "observations": 997,
+          "tail": {
+            "net_q01": -0.0015206046040564657,
+            "net_q05": -0.0007427282195196391
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "442429a0f9d51bf73079e9aff1c4a06d5ad3bd8fcb2a4306d7be38e74361a94b",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 3,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1701,
+          "active_rate": 0.2431041875089324,
+          "cost": {
+            "mean": 4.862083750178649e-05,
+            "sum": 0.34020000000000006
+          },
+          "gross_return": {
+            "mean": 4.107736604121066e-06,
+            "sum": 0.0287418330190351
+          },
+          "markout": {
+            "mean_active": 1.68970211752117e-05,
+            "median_active": 2.9693995561519415e-05
+          },
+          "net_return": {
+            "mean": -4.4513100897665425e-05,
+            "sum": -0.31145816698096496
+          },
+          "observations": 6997,
+          "tail": {
+            "net_q01": -0.0014000459658531782,
+            "net_q05": -0.0006105710171755427
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784121780000,
+        "start_time_ms": 1784061780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784061600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 6,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 997,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 235,
+          "active_rate": 0.23570712136409228,
+          "cost": {
+            "mean": 4.714142427281846e-05,
+            "sum": 0.047
+          },
+          "gross_return": {
+            "mean": 9.867060380067403e-06,
+            "sum": 0.009837459198927201
+          },
+          "markout": {
+            "mean_active": 4.186152850607319e-05,
+            "median_active": 4.7865285470072294e-05
+          },
+          "net_return": {
+            "mean": -3.727436389275105e-05,
+            "sum": -0.0371625408010728
+          },
+          "observations": 997,
+          "tail": {
+            "net_q01": -0.0016369631957191054,
+            "net_q05": -0.00060418942571252
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "442429a0f9d51bf73079e9aff1c4a06d5ad3bd8fcb2a4306d7be38e74361a94b",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 3,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1987,
+          "active_rate": 0.2484681755658372,
+          "cost": {
+            "mean": 4.969363511316744e-05,
+            "sum": 0.39740000000000003
+          },
+          "gross_return": {
+            "mean": 2.231480663500287e-06,
+            "sum": 0.017845150866011794
+          },
+          "markout": {
+            "mean_active": 8.980951618526318e-06,
+            "median_active": 2.2357145822882174e-05
+          },
+          "net_return": {
+            "mean": -4.746215444966715e-05,
+            "sum": -0.3795548491339882
+          },
+          "observations": 7997,
+          "tail": {
+            "net_q01": -0.0014302718767956568,
+            "net_q05": -0.0006294756231319807
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784181780000,
+        "start_time_ms": 1784121780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784121600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 7,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 35,
+          "active_rate": 0.17587939698492464,
+          "cost": {
+            "mean": 3.517587939698493e-05,
+            "sum": 0.007000000000000001
+          },
+          "gross_return": {
+            "mean": -3.811846242344336e-06,
+            "sum": -0.0007585574022265229
+          },
+          "markout": {
+            "mean_active": -2.167306863504351e-05,
+            "median_active": 4.634371277956184e-06
+          },
+          "net_return": {
+            "mean": -3.898772563932927e-05,
+            "sum": -0.007758557402226524
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0013841246478250623,
+            "net_q05": -0.0007433413476917281
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 337,
+          "active_rate": 0.18732629238465814,
+          "cost": {
+            "mean": 3.746525847693163e-05,
+            "sum": 0.0674
+          },
+          "gross_return": {
+            "mean": -7.5173807459262595e-06,
+            "sum": -0.01352376796192134
+          },
+          "markout": {
+            "mean_active": -4.0129875257926826e-05,
+            "median_active": 5.7240099009758794e-05
+          },
+          "net_return": {
+            "mean": -4.4982639222857884e-05,
+            "sum": -0.08092376796192133
+          },
+          "observations": 1799,
+          "tail": {
+            "net_q01": -0.001649323447938129,
+            "net_q05": -0.0005739386480182682
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784241780000,
+        "start_time_ms": 1784181780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784181600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 8,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 49,
+          "active_rate": 0.24623115577889448,
+          "cost": {
+            "mean": 4.9246231155778894e-05,
+            "sum": 0.0098
+          },
+          "gross_return": {
+            "mean": 2.4546895776702057e-05,
+            "sum": 0.0048848322595637095
+          },
+          "markout": {
+            "mean_active": 9.96904542768104e-05,
+            "median_active": 5.945982315402887e-05
+          },
+          "net_return": {
+            "mean": -2.469933537907684e-05,
+            "sum": -0.004915167740436291
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0022468831742110226,
+            "net_q05": -0.0007989321171834704
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 372,
+          "active_rate": 0.18609304652326164,
+          "cost": {
+            "mean": 3.721860930465232e-05,
+            "sum": 0.0744
+          },
+          "gross_return": {
+            "mean": -7.144735049598731e-06,
+            "sum": -0.014282325364147863
+          },
+          "markout": {
+            "mean_active": -3.8393347753085656e-05,
+            "median_active": 4.972637585631823e-05
+          },
+          "net_return": {
+            "mean": -4.436334435425106e-05,
+            "sum": -0.08868232536414787
+          },
+          "observations": 1999,
+          "tail": {
+            "net_q01": -0.001649323447938129,
+            "net_q05": -0.0005962764882806002
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784301780000,
+        "start_time_ms": 1784241780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784241600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 9,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 31,
+          "active_rate": 0.15577889447236182,
+          "cost": {
+            "mean": 3.1155778894472366e-05,
+            "sum": 0.006200000000000001
+          },
+          "gross_return": {
+            "mean": 6.798225097819154e-06,
+            "sum": 0.0013528467944660116
+          },
+          "markout": {
+            "mean_active": 4.3640219176322954e-05,
+            "median_active": 0.0001031409546163875
+          },
+          "net_return": {
+            "mean": -2.4357553796653203e-05,
+            "sum": -0.004847153205533987
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0010392914515141925,
+            "net_q05": -0.00025534180950796936
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 421,
+          "active_rate": 0.1914506593906321,
+          "cost": {
+            "mean": 3.829013187812643e-05,
+            "sum": 0.08420000000000001
+          },
+          "gross_return": {
+            "mean": -4.273530288578515e-06,
+            "sum": -0.009397493104584154
+          },
+          "markout": {
+            "mean_active": -2.2321836352931482e-05,
+            "median_active": 5.0993445024571926e-05
+          },
+          "net_return": {
+            "mean": -4.2563662166704944e-05,
+            "sum": -0.09359749310458416
+          },
+          "observations": 2199,
+          "tail": {
+            "net_q01": -0.0017352636305669588,
+            "net_q05": -0.000642463521818881
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784361780000,
+        "start_time_ms": 1784301780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784301600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 10,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 33,
+          "active_rate": 0.1658291457286432,
+          "cost": {
+            "mean": 3.3165829145728643e-05,
+            "sum": 0.0066
+          },
+          "gross_return": {
+            "mean": -5.9946467299250105e-06,
+            "sum": -0.0011929346992550771
+          },
+          "markout": {
+            "mean_active": -3.614953634106294e-05,
+            "median_active": -6.251934192147424e-05
+          },
+          "net_return": {
+            "mean": -3.916047587565366e-05,
+            "sum": -0.007792934699255078
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0012036663543640723,
+            "net_q05": -0.0004690801117662733
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 452,
+          "active_rate": 0.18841183826594415,
+          "cost": {
+            "mean": 3.7682367653188834e-05,
+            "sum": 0.09040000000000001
+          },
+          "gross_return": {
+            "mean": -3.3533331847095216e-06,
+            "sum": -0.008044646310118142
+          },
+          "markout": {
+            "mean_active": -1.7797890066633057e-05,
+            "median_active": 5.284427553137183e-05
+          },
+          "net_return": {
+            "mean": -4.103570083789835e-05,
+            "sum": -0.09844464631011815
+          },
+          "observations": 2399,
+          "tail": {
+            "net_q01": -0.0017123573885362475,
+            "net_q05": -0.0005901451739909744
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784421780000,
+        "start_time_ms": 1784361780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784361600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 11,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 35,
+          "active_rate": 0.17587939698492464,
+          "cost": {
+            "mean": 3.517587939698493e-05,
+            "sum": 0.007
+          },
+          "gross_return": {
+            "mean": 2.4349534405390407e-05,
+            "sum": 0.004845557346672691
+          },
+          "markout": {
+            "mean_active": 0.00013844449561921973,
+            "median_active": 0.00019745423959127706
+          },
+          "net_return": {
+            "mean": -1.0826344991594519e-05,
+            "sum": -0.0021544426533273093
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0008959018519811178,
+            "net_q05": -0.0003038082470626533
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 485,
+          "active_rate": 0.18661023470565602,
+          "cost": {
+            "mean": 3.7322046941131205e-05,
+            "sum": 0.097
+          },
+          "gross_return": {
+            "mean": -3.5542828046838087e-06,
+            "sum": -0.009237581009373219
+          },
+          "markout": {
+            "mean_active": -1.9046558782212823e-05,
+            "median_active": 4.0268934530462985e-05
+          },
+          "net_return": {
+            "mean": -4.087632974581502e-05,
+            "sum": -0.10623758100937322
+          },
+          "observations": 2599,
+          "tail": {
+            "net_q01": -0.0017123573885362475,
+            "net_q05": -0.0005731469730899661
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784481780000,
+        "start_time_ms": 1784421780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784421600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 12,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 26,
+          "active_rate": 0.1306532663316583,
+          "cost": {
+            "mean": 2.6130653266331657e-05,
+            "sum": 0.0052
+          },
+          "gross_return": {
+            "mean": -1.8045769454793326e-05,
+            "sum": -0.003591108121503872
+          },
+          "markout": {
+            "mean_active": -0.00013811954313476432,
+            "median_active": 8.410544277470677e-06
+          },
+          "net_return": {
+            "mean": -4.417642272112498e-05,
+            "sum": -0.008791108121503872
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0025174819670182778,
+            "net_q05": -0.0002872168653889726
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 520,
+          "active_rate": 0.18578063594140765,
+          "cost": {
+            "mean": 3.7156127188281535e-05,
+            "sum": 0.10400000000000001
+          },
+          "gross_return": {
+            "mean": -1.569140286781182e-06,
+            "sum": -0.004392023662700528
+          },
+          "markout": {
+            "mean_active": -8.44619935134717e-06,
+            "median_active": 5.284427553137183e-05
+          },
+          "net_return": {
+            "mean": -3.8725267475062714e-05,
+            "sum": -0.10839202366270054
+          },
+          "observations": 2799,
+          "tail": {
+            "net_q01": -0.001649323447938129,
+            "net_q05": -0.0005586186919229628
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784541780000,
+        "start_time_ms": 1784481780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784481600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 13,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 47,
+          "active_rate": 0.23618090452261306,
+          "cost": {
+            "mean": 4.7236180904522604e-05,
+            "sum": 0.009399999999999999
+          },
+          "gross_return": {
+            "mean": 3.92727094685819e-05,
+            "sum": 0.007815269184247797
+          },
+          "markout": {
+            "mean_active": 0.00016628232306910206,
+            "median_active": 0.00024588186776852705
+          },
+          "net_return": {
+            "mean": -7.963471435940727e-06,
+            "sum": -0.0015847308157522048
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0013668266734535982,
+            "net_q05": -0.0008083197753598224
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 546,
+          "active_rate": 0.18206068689563187,
+          "cost": {
+            "mean": 3.6412137379126375e-05,
+            "sum": 0.10919999999999999
+          },
+          "gross_return": {
+            "mean": -2.6619312384809605e-06,
+            "sum": -0.0079831317842044
+          },
+          "markout": {
+            "mean_active": -1.4621120483890844e-05,
+            "median_active": 5.284427553137183e-05
+          },
+          "net_return": {
+            "mean": -3.9074068617607336e-05,
+            "sum": -0.1171831317842044
+          },
+          "observations": 2999,
+          "tail": {
+            "net_q01": -0.0016922287167311899,
+            "net_q05": -0.0005444838398283133
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784601780000,
+        "start_time_ms": 1784541780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784541600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 14,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 32,
+          "active_rate": 0.16080402010050251,
+          "cost": {
+            "mean": 3.21608040201005e-05,
+            "sum": 0.0064
+          },
+          "gross_return": {
+            "mean": 6.474801391084792e-05,
+            "sum": 0.012884854768258736
+          },
+          "markout": {
+            "mean_active": 0.0004026517115080855,
+            "median_active": 1.8085310359516882e-05
+          },
+          "net_return": {
+            "mean": 3.258720989074741e-05,
+            "sum": 0.006484854768258735
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0008732278656635637,
+            "net_q05": -0.0003064347176954472
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 593,
+          "active_rate": 0.18537042825883088,
+          "cost": {
+            "mean": 3.707408565176618e-05,
+            "sum": 0.11860000000000001
+          },
+          "gross_return": {
+            "mean": -5.247346044282683e-08,
+            "sum": -0.00016786259995660302
+          },
+          "markout": {
+            "mean_active": -2.830735243787572e-07,
+            "median_active": 5.469510603817174e-05
+          },
+          "net_return": {
+            "mean": -3.712655911220901e-05,
+            "sum": -0.11876786259995661
+          },
+          "observations": 3199,
+          "tail": {
+            "net_q01": -0.0016922287167311899,
+            "net_q05": -0.0005731905112574374
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784661780000,
+        "start_time_ms": 1784601780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784601600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 15,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 48,
+          "active_rate": 0.24120603015075376,
+          "cost": {
+            "mean": 4.824120603015076e-05,
+            "sum": 0.009600000000000001
+          },
+          "gross_return": {
+            "mean": -2.563149610963857e-06,
+            "sum": -0.0005100667725818075
+          },
+          "markout": {
+            "mean_active": -1.0626391095454324e-05,
+            "median_active": -1.2089441184193195e-05
+          },
+          "net_return": {
+            "mean": -5.080435564111462e-05,
+            "sum": -0.010110066772581808
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0015916047800359355,
+            "net_q05": -0.0007077446577867239
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 624,
+          "active_rate": 0.18358340688437777,
+          "cost": {
+            "mean": 3.6716681376875555e-05,
+            "sum": 0.12480000000000002
+          },
+          "gross_return": {
+            "mean": 3.771996079242411e-06,
+            "sum": 0.012821014673344955
+          },
+          "markout": {
+            "mean_active": 2.0546497873950247e-05,
+            "median_active": 5.284427553137183e-05
+          },
+          "net_return": {
+            "mean": -3.294468529763314e-05,
+            "sum": -0.11197898532665505
+          },
+          "observations": 3399,
+          "tail": {
+            "net_q01": -0.0016418055703982448,
+            "net_q05": -0.0005442872544909158
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784721780000,
+        "start_time_ms": 1784661780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784661600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 16,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 39,
+          "active_rate": 0.19597989949748743,
+          "cost": {
+            "mean": 3.919597989949749e-05,
+            "sum": 0.0078
+          },
+          "gross_return": {
+            "mean": -2.623585394803576e-05,
+            "sum": -0.005220934935659116
+          },
+          "markout": {
+            "mean_active": -0.00013387012655536197,
+            "median_active": 3.1776823800400145e-05
+          },
+          "net_return": {
+            "mean": -6.543183384753325e-05,
+            "sum": -0.013020934935659118
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0017858781055497585,
+            "net_q05": -0.0006756024782550215
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 674,
+          "active_rate": 0.18727424284523478,
+          "cost": {
+            "mean": 3.7454848569046957e-05,
+            "sum": 0.1348
+          },
+          "gross_return": {
+            "mean": 3.2778294850514326e-06,
+            "sum": 0.011796908316700105
+          },
+          "markout": {
+            "mean_active": 1.7502831330415585e-05,
+            "median_active": 4.7505671610992284e-05
+          },
+          "net_return": {
+            "mean": -3.417701908399553e-05,
+            "sum": -0.1230030916832999
+          },
+          "observations": 3599,
+          "tail": {
+            "net_q01": -0.0016259401309002095,
+            "net_q05": -0.0005731469730899661
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784781780000,
+        "start_time_ms": 1784721780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784721600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 17,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 41,
+          "active_rate": 0.20603015075376885,
+          "cost": {
+            "mean": 4.120603015075377e-05,
+            "sum": 0.0082
+          },
+          "gross_return": {
+            "mean": 1.9475903661103465e-05,
+            "sum": 0.0038757048285595896
+          },
+          "markout": {
+            "mean_active": 9.452938606242902e-05,
+            "median_active": 0.00015355775063752297
+          },
+          "net_return": {
+            "mean": -2.1730126489650307e-05,
+            "sum": -0.004324295171440411
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0015529922302977494,
+            "net_q05": -0.0004111635973259362
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 714,
+          "active_rate": 0.1879441958410108,
+          "cost": {
+            "mean": 3.7588839168202165e-05,
+            "sum": 0.1428
+          },
+          "gross_return": {
+            "mean": 1.5093288506328587e-06,
+            "sum": 0.00573394030355423
+          },
+          "markout": {
+            "mean_active": 8.030728716462508e-06,
+            "median_active": 4.645841581701893e-05
+          },
+          "net_return": {
+            "mean": -3.60795103175693e-05,
+            "sum": -0.13706605969644578
+          },
+          "observations": 3799,
+          "tail": {
+            "net_q01": -0.0016418055703982448,
+            "net_q05": -0.0005788144476217781
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784841780000,
+        "start_time_ms": 1784781780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784781600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 18,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 40,
+          "active_rate": 0.20100502512562815,
+          "cost": {
+            "mean": 4.020100502512563e-05,
+            "sum": 0.008
+          },
+          "gross_return": {
+            "mean": -3.741392426564988e-05,
+            "sum": -0.0074453709288643255
+          },
+          "markout": {
+            "mean_active": -0.00018613427322160814,
+            "median_active": 1.7718815856104797e-05
+          },
+          "net_return": {
+            "mean": -7.761492929077551e-05,
+            "sum": -0.015445370928864326
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0018576814793854401,
+            "net_q05": -0.0009632898834159074
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 755,
+          "active_rate": 0.18879719929982497,
+          "cost": {
+            "mean": 3.7759439859964995e-05,
+            "sum": 0.15100000000000002
+          },
+          "gross_return": {
+            "mean": 2.4030120360374644e-06,
+            "sum": 0.00960964513211382
+          },
+          "markout": {
+            "mean_active": 1.2728006797501748e-05,
+            "median_active": 4.8300748505814006e-05
+          },
+          "net_return": {
+            "mean": -3.5356427823927535e-05,
+            "sum": -0.1413903548678862
+          },
+          "observations": 3999,
+          "tail": {
+            "net_q01": -0.0016418055703982448,
+            "net_q05": -0.0005731905112574374
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784901780000,
+        "start_time_ms": 1784841780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784841600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 19,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 37,
+          "active_rate": 0.18592964824120603,
+          "cost": {
+            "mean": 3.7185929648241204e-05,
+            "sum": 0.0074
+          },
+          "gross_return": {
+            "mean": 1.1850506324865635e-05,
+            "sum": 0.0023582507586482615
+          },
+          "markout": {
+            "mean_active": 6.373650699049356e-05,
+            "median_active": 0.00014374797854399546
+          },
+          "net_return": {
+            "mean": -2.533542332337557e-05,
+            "sum": -0.005041749241351739
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0013117638392601604,
+            "net_q05": -0.00035032489632110783
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 795,
+          "active_rate": 0.1893307930459633,
+          "cost": {
+            "mean": 3.7866158609192674e-05,
+            "sum": 0.15900000000000003
+          },
+          "gross_return": {
+            "mean": 5.154261022266003e-07,
+            "sum": 0.0021642742032494944
+          },
+          "markout": {
+            "mean_active": 2.722357488364144e-06,
+            "median_active": 4.671059471617056e-05
+          },
+          "net_return": {
+            "mean": -3.7350732506966074e-05,
+            "sum": -0.15683572579675054
+          },
+          "observations": 4199,
+          "tail": {
+            "net_q01": -0.0016760079067669718,
+            "net_q05": -0.0005812095711050678
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1784961780000,
+        "start_time_ms": 1784901780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784901600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 20,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 47,
+          "active_rate": 0.23618090452261306,
+          "cost": {
+            "mean": 4.723618090452262e-05,
+            "sum": 0.0094
+          },
+          "gross_return": {
+            "mean": 1.4705446090368279e-05,
+            "sum": 0.0029263837719832875
+          },
+          "markout": {
+            "mean_active": 6.226348451028271e-05,
+            "median_active": 2.341876498801465e-05
+          },
+          "net_return": {
+            "mean": -3.253073481415433e-05,
+            "sum": -0.006473616228016711
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0007228588652991162,
+            "net_q05": -0.0003496696247286877
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 832,
+          "active_rate": 0.18913389406683337,
+          "cost": {
+            "mean": 3.7826778813366676e-05,
+            "sum": 0.16640000000000002
+          },
+          "gross_return": {
+            "mean": 1.0280802368487739e-06,
+            "sum": 0.004522524961897756
+          },
+          "markout": {
+            "mean_active": 5.435727117665572e-06,
+            "median_active": 4.972637585631823e-05
+          },
+          "net_return": {
+            "mean": -3.6798698576517904e-05,
+            "sum": -0.16187747503810226
+          },
+          "observations": 4399,
+          "tail": {
+            "net_q01": -0.0016490006256610766,
+            "net_q05": -0.0005788144476217781
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785021780000,
+        "start_time_ms": 1784961780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1784961600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 21,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 35,
+          "active_rate": 0.17587939698492464,
+          "cost": {
+            "mean": 3.517587939698493e-05,
+            "sum": 0.007
+          },
+          "gross_return": {
+            "mean": 1.6184437686795284e-05,
+            "sum": 0.003220703099672262
+          },
+          "markout": {
+            "mean_active": 9.202008856206463e-05,
+            "median_active": 0.0001209332324523249
+          },
+          "net_return": {
+            "mean": -1.899144171018964e-05,
+            "sum": -0.0037792969003277383
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.000766853164799026,
+            "net_q05": -0.0002838382461385345
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 879,
+          "active_rate": 0.19112850619699934,
+          "cost": {
+            "mean": 3.8225701239399875e-05,
+            "sum": 0.1758
+          },
+          "gross_return": {
+            "mean": 1.6196800899937037e-06,
+            "sum": 0.007448908733881043
+          },
+          "markout": {
+            "mean_active": 8.47429890088856e-06,
+            "median_active": 4.671059471617056e-05
+          },
+          "net_return": {
+            "mean": -3.660602114940617e-05,
+            "sum": -0.16835109126611897
+          },
+          "observations": 4599,
+          "tail": {
+            "net_q01": -0.0016259401309002095,
+            "net_q05": -0.0005692695730140305
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785081780000,
+        "start_time_ms": 1785021780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785021600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 22,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 28,
+          "active_rate": 0.1407035175879397,
+          "cost": {
+            "mean": 2.814070351758794e-05,
+            "sum": 0.0056
+          },
+          "gross_return": {
+            "mean": -7.536829673091315e-06,
+            "sum": -0.0014998291049451717
+          },
+          "markout": {
+            "mean_active": -5.3565325176613277e-05,
+            "median_active": 3.393768437831568e-05
+          },
+          "net_return": {
+            "mean": -3.567753319067925e-05,
+            "sum": -0.007099829104945171
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0012564776007200672,
+            "net_q05": -0.00023896039832516073
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 914,
+          "active_rate": 0.19045634507188997,
+          "cost": {
+            "mean": 3.8091269014378e-05,
+            "sum": 0.18280000000000002
+          },
+          "gross_return": {
+            "mean": 2.223298985945677e-06,
+            "sum": 0.010669611833553305
+          },
+          "markout": {
+            "mean_active": 1.1673535922924841e-05,
+            "median_active": 4.838002759693927e-05
+          },
+          "net_return": {
+            "mean": -3.586797002843232e-05,
+            "sum": -0.1721303881664467
+          },
+          "observations": 4799,
+          "tail": {
+            "net_q01": -0.0015961034114870575,
+            "net_q05": -0.0005471760423694236
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785141780000,
+        "start_time_ms": 1785081780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785081600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 23,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 197,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 48,
+          "active_rate": 0.2436548223350254,
+          "cost": {
+            "mean": 4.873096446700508e-05,
+            "sum": 0.009600000000000001
+          },
+          "gross_return": {
+            "mean": -0.00010509273446974935,
+            "sum": -0.02070326869054062
+          },
+          "markout": {
+            "mean_active": -0.0004313180977195963,
+            "median_active": 8.274229415405898e-06
+          },
+          "net_return": {
+            "mean": -0.00015382369893675437,
+            "sum": -0.030303268690540612
+          },
+          "observations": 197,
+          "tail": {
+            "net_q01": -0.006385052363546828,
+            "net_q05": -0.0014416930537674674
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "28a865f8bddce93921b8eaec451531b7e50ca23f851c0b90c3a1c1a3b31f3b86",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 3,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 942,
+          "active_rate": 0.18851310786471884,
+          "cost": {
+            "mean": 3.770262157294377e-05,
+            "sum": 0.1884
+          },
+          "gross_return": {
+            "mean": 2.1825883350538635e-06,
+            "sum": 0.010906393910264156
+          },
+          "markout": {
+            "mean_active": 1.1577912855906748e-05,
+            "median_active": 0.0001133687633365632
+          },
+          "net_return": {
+            "mean": -3.5520033237889904e-05,
+            "sum": -0.17749360608973586
+          },
+          "observations": 4997,
+          "tail": {
+            "net_q01": -0.002445009438061487,
+            "net_q05": -0.0007798319978229215
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785201780000,
+        "start_time_ms": 1785141780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785141600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 24,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 39,
+          "active_rate": 0.19597989949748743,
+          "cost": {
+            "mean": 3.919597989949749e-05,
+            "sum": 0.0078
+          },
+          "gross_return": {
+            "mean": 2.075735608785206e-05,
+            "sum": 0.00413071386148256
+          },
+          "markout": {
+            "mean_active": 0.00010591574003801435,
+            "median_active": 0.00029551154312335015
+          },
+          "net_return": {
+            "mean": -1.8438623811645425e-05,
+            "sum": -0.0036692861385174396
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0016954296350201092,
+            "net_q05": -0.0004240199743876236
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 990,
+          "active_rate": 0.1904212348528563,
+          "cost": {
+            "mean": 3.808424697057126e-05,
+            "sum": 0.198
+          },
+          "gross_return": {
+            "mean": -2.790933380056547e-07,
+            "sum": -0.001451006264291399
+          },
+          "markout": {
+            "mean_active": -1.4656628932236353e-06,
+            "median_active": 4.838002759693927e-05
+          },
+          "net_return": {
+            "mean": -3.8363340308576924e-05,
+            "sum": -0.1994510062642914
+          },
+          "observations": 5199,
+          "tail": {
+            "net_q01": -0.001600900331098045,
+            "net_q05": -0.0005619498599742418
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785261780000,
+        "start_time_ms": 1785201780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785201600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 25,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 43,
+          "active_rate": 0.21608040201005024,
+          "cost": {
+            "mean": 4.321608040201005e-05,
+            "sum": 0.0086
+          },
+          "gross_return": {
+            "mean": -8.739542228728626e-06,
+            "sum": -0.0017391689035169966
+          },
+          "markout": {
+            "mean_active": -4.044578845388364e-05,
+            "median_active": -1.2446402678389923e-05
+          },
+          "net_return": {
+            "mean": -5.1955622630738674e-05,
+            "sum": -0.010339168903516997
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0012419333930029652,
+            "net_q05": -0.0006739356771177649
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1029,
+          "active_rate": 0.19059085015743657,
+          "cost": {
+            "mean": 3.811817003148731e-05,
+            "sum": 0.2058
+          },
+          "gross_return": {
+            "mean": 4.963340613430563e-07,
+            "sum": 0.002679707597191161
+          },
+          "markout": {
+            "mean_active": 2.604186197464685e-06,
+            "median_active": 5.7700951154648905e-05
+          },
+          "net_return": {
+            "mean": -3.762183597014426e-05,
+            "sum": -0.20312029240280888
+          },
+          "observations": 5399,
+          "tail": {
+            "net_q01": -0.0016259401309002095,
+            "net_q05": -0.0005593780704121417
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785321780000,
+        "start_time_ms": 1785261780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785261600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 26,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 46,
+          "active_rate": 0.23115577889447236,
+          "cost": {
+            "mean": 4.623115577889447e-05,
+            "sum": 0.0092
+          },
+          "gross_return": {
+            "mean": -5.795014676340664e-05,
+            "sum": -0.011532079205917922
+          },
+          "markout": {
+            "mean_active": -0.00025069737404169397,
+            "median_active": -9.801509522971985e-05
+          },
+          "net_return": {
+            "mean": -0.00010418130254230115,
+            "sum": -0.02073207920591793
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.002744758705814574,
+            "net_q05": -0.0012780719761622315
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1072,
+          "active_rate": 0.19146276120735845,
+          "cost": {
+            "mean": 3.8292552241471694e-05,
+            "sum": 0.2144
+          },
+          "gross_return": {
+            "mean": 1.6798333518024011e-07,
+            "sum": 0.0009405386936741644
+          },
+          "markout": {
+            "mean_active": 8.773681843975414e-07,
+            "median_active": 5.1030454893963295e-05
+          },
+          "net_return": {
+            "mean": -3.812456890629145e-05,
+            "sum": -0.21345946130632584
+          },
+          "observations": 5599,
+          "tail": {
+            "net_q01": -0.0016259401309002095,
+            "net_q05": -0.0005689458018323877
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785381780000,
+        "start_time_ms": 1785321780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785321600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 27,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 42,
+          "active_rate": 0.21105527638190955,
+          "cost": {
+            "mean": 4.2211055276381914e-05,
+            "sum": 0.008400000000000001
+          },
+          "gross_return": {
+            "mean": 5.2756787089389176e-05,
+            "sum": 0.010498600630788446
+          },
+          "markout": {
+            "mean_active": 0.0002499666816854392,
+            "median_active": 8.717078291248237e-05
+          },
+          "net_return": {
+            "mean": 1.0545731813007267e-05,
+            "sum": 0.002098600630788446
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.001385132991405513,
+            "net_q05": -0.00041525106353417195
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1118,
+          "active_rate": 0.192791860665632,
+          "cost": {
+            "mean": 3.85583721331264e-05,
+            "sum": 0.22360000000000002
+          },
+          "gross_return": {
+            "mean": -1.8264425784176165e-06,
+            "sum": -0.010591540512243758
+          },
+          "markout": {
+            "mean_active": -9.473649832060606e-06,
+            "median_active": 4.677461079749534e-05
+          },
+          "net_return": {
+            "mean": -4.038481471154402e-05,
+            "sum": -0.23419154051224378
+          },
+          "observations": 5799,
+          "tail": {
+            "net_q01": -0.0016916067575518201,
+            "net_q05": -0.0005788144476217781
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785441780000,
+        "start_time_ms": 1785381780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785381600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 28,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 52,
+          "active_rate": 0.2613065326633166,
+          "cost": {
+            "mean": 5.226130653266331e-05,
+            "sum": 0.0104
+          },
+          "gross_return": {
+            "mean": 2.7976179354190816e-05,
+            "sum": 0.005567259691483972
+          },
+          "markout": {
+            "mean_active": 0.00010706268637469177,
+            "median_active": -8.926131144226801e-07
+          },
+          "net_return": {
+            "mean": -2.4285127178472494e-05,
+            "sum": -0.004832740308516026
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0013190151352075086,
+            "net_q05": -0.0006962295104344539
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1160,
+          "active_rate": 0.19336556092682114,
+          "cost": {
+            "mean": 3.867311218536422e-05,
+            "sum": 0.23199999999999998
+          },
+          "gross_return": {
+            "mean": -1.549256233627467e-08,
+            "sum": -9.293988145531173e-05
+          },
+          "markout": {
+            "mean_active": -8.012058746147564e-08,
+            "median_active": 4.838002759693927e-05
+          },
+          "net_return": {
+            "mean": -3.8688604747700504e-05,
+            "sum": -0.23209293988145532
+          },
+          "observations": 5999,
+          "tail": {
+            "net_q01": -0.0016822771745783904,
+            "net_q05": -0.0005745382018787935
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785501780000,
+        "start_time_ms": 1785441780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785441600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 29,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 38,
+          "active_rate": 0.19095477386934673,
+          "cost": {
+            "mean": 3.819095477386935e-05,
+            "sum": 0.007600000000000001
+          },
+          "gross_return": {
+            "mean": -6.874745800169458e-05,
+            "sum": -0.01368074414233722
+          },
+          "markout": {
+            "mean_active": -0.00036001958269308475,
+            "median_active": -0.0001260881919887824
+          },
+          "net_return": {
+            "mean": -0.00010693841277556392,
+            "sum": -0.02128074414233722
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0022552611741949867,
+            "net_q05": -0.0005501797008571339
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1212,
+          "active_rate": 0.19551540571059847,
+          "cost": {
+            "mean": 3.91030811421197e-05,
+            "sum": 0.2424
+          },
+          "gross_return": {
+            "mean": 1.072448791778821e-06,
+            "sum": 0.006648110060236911
+          },
+          "markout": {
+            "mean_active": 5.485239323627815e-06,
+            "median_active": 4.7569687692317064e-05
+          },
+          "net_return": {
+            "mean": -3.8030632350340886e-05,
+            "sum": -0.23575188993976315
+          },
+          "observations": 6199,
+          "tail": {
+            "net_q01": -0.0016490006256610766,
+            "net_q05": -0.0005795149336515368
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785561780000,
+        "start_time_ms": 1785501780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785501600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 30,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 42,
+          "active_rate": 0.21105527638190955,
+          "cost": {
+            "mean": 4.221105527638191e-05,
+            "sum": 0.0084
+          },
+          "gross_return": {
+            "mean": -2.299219071003014e-05,
+            "sum": -0.004575445951295998
+          },
+          "markout": {
+            "mean_active": -0.00010893918931657138,
+            "median_active": -6.0330488645121694e-05
+          },
+          "net_return": {
+            "mean": -6.520324598641206e-05,
+            "sum": -0.012975445951295999
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0014526860956030573,
+            "net_q05": -0.0005231991750714313
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1251,
+          "active_rate": 0.19549929676511954,
+          "cost": {
+            "mean": 3.909985935302391e-05,
+            "sum": 0.2502
+          },
+          "gross_return": {
+            "mean": -1.0806002910076675e-06,
+            "sum": -0.0069147612621580645
+          },
+          "markout": {
+            "mean_active": -5.527387100046415e-06,
+            "median_active": 3.489449174587378e-05
+          },
+          "net_return": {
+            "mean": -4.018045964403158e-05,
+            "sum": -0.2571147612621581
+          },
+          "observations": 6399,
+          "tail": {
+            "net_q01": -0.0016758131201265502,
+            "net_q05": -0.0005795149336515368
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785621780000,
+        "start_time_ms": 1785561780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785561600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 31,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 28,
+          "active_rate": 0.1407035175879397,
+          "cost": {
+            "mean": 2.8140703517587944e-05,
+            "sum": 0.005600000000000001
+          },
+          "gross_return": {
+            "mean": 2.884464925665844e-06,
+            "sum": 0.0005740085202075029
+          },
+          "markout": {
+            "mean_active": 2.0500304293125104e-05,
+            "median_active": -4.5091886294423844e-05
+          },
+          "net_return": {
+            "mean": -2.5256238591922098e-05,
+            "sum": -0.005025991479792498
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.001118916000375658,
+            "net_q05": -0.0004192887178579128
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1293,
+          "active_rate": 0.1959387786028186,
+          "cost": {
+            "mean": 3.918775572056372e-05,
+            "sum": 0.2586
+          },
+          "gross_return": {
+            "mean": -1.7412043057211793e-06,
+            "sum": -0.011490207213454062
+          },
+          "markout": {
+            "mean_active": -8.886471162764163e-06,
+            "median_active": 3.1776823800400145e-05
+          },
+          "net_return": {
+            "mean": -4.09289600262849e-05,
+            "sum": -0.27009020721345406
+          },
+          "observations": 6599,
+          "tail": {
+            "net_q01": -0.001674909094525978,
+            "net_q05": -0.0005751694983617935
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785681780000,
+        "start_time_ms": 1785621780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785621600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 32,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 26,
+          "active_rate": 0.1306532663316583,
+          "cost": {
+            "mean": 2.6130653266331657e-05,
+            "sum": 0.0052
+          },
+          "gross_return": {
+            "mean": 2.893435913815668e-05,
+            "sum": 0.0057579374684931794
+          },
+          "markout": {
+            "mean_active": 0.00022145913340358383,
+            "median_active": 8.995182992765915e-05
+          },
+          "net_return": {
+            "mean": 2.803705871825021e-06,
+            "sum": 0.0005579374684931791
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0009464929758194727,
+            "net_q05": -0.00028959073260712546
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1321,
+          "active_rate": 0.19429327842329755,
+          "cost": {
+            "mean": 3.885865568465951e-05,
+            "sum": 0.2642
+          },
+          "gross_return": {
+            "mean": -1.6055594489258066e-06,
+            "sum": -0.01091619869324656
+          },
+          "markout": {
+            "mean_active": -8.26358720154925e-06,
+            "median_active": 3.017880145694818e-05
+          },
+          "net_return": {
+            "mean": -4.0464215133585314e-05,
+            "sum": -0.27511619869324655
+          },
+          "observations": 6799,
+          "tail": {
+            "net_q01": -0.0016489847891312,
+            "net_q05": -0.0005725006553741527
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785741780000,
+        "start_time_ms": 1785681780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785681600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 33,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 33,
+          "active_rate": 0.1658291457286432,
+          "cost": {
+            "mean": 3.3165829145728643e-05,
+            "sum": 0.0066
+          },
+          "gross_return": {
+            "mean": -1.5117074133044765e-05,
+            "sum": -0.003008297752475908
+          },
+          "markout": {
+            "mean_active": -9.116053795381539e-05,
+            "median_active": -5.588197726402733e-05
+          },
+          "net_return": {
+            "mean": -4.828290327877341e-05,
+            "sum": -0.009608297752475908
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0015634260050250148,
+            "net_q05": -0.0006203706089736415
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1348,
+          "active_rate": 0.19259894270610087,
+          "cost": {
+            "mean": 3.8519788541220176e-05,
+            "sum": 0.2696
+          },
+          "gross_return": {
+            "mean": -6.568806034338563e-07,
+            "sum": -0.00459750734343356
+          },
+          "markout": {
+            "mean_active": -3.4106137562563502e-06,
+            "median_active": 3.185407932898565e-05
+          },
+          "net_return": {
+            "mean": -3.917666914465403e-05,
+            "sum": -0.27419750734343357
+          },
+          "observations": 6999,
+          "tail": {
+            "net_q01": -0.0016259401309002095,
+            "net_q05": -0.0005640149173160688
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785801780000,
+        "start_time_ms": 1785741780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785741600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 34,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 38,
+          "active_rate": 0.19095477386934673,
+          "cost": {
+            "mean": 3.8190954773869346e-05,
+            "sum": 0.0076
+          },
+          "gross_return": {
+            "mean": -1.5736356635532246e-05,
+            "sum": -0.0031315349704709172
+          },
+          "markout": {
+            "mean_active": -8.240881501239256e-05,
+            "median_active": 1.5725310673730952e-05
+          },
+          "net_return": {
+            "mean": -5.3927311409401596e-05,
+            "sum": -0.010731534970470918
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0017872345740122218,
+            "net_q05": -0.0007278595929446017
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1381,
+          "active_rate": 0.19183219891651618,
+          "cost": {
+            "mean": 3.836643978330324e-05,
+            "sum": 0.2762
+          },
+          "gross_return": {
+            "mean": -1.0565085561757838e-06,
+            "sum": -0.007605805095909468
+          },
+          "markout": {
+            "mean_active": -5.507462053518804e-06,
+            "median_active": 2.9471071816389305e-05
+          },
+          "net_return": {
+            "mean": -3.942294833947902e-05,
+            "sum": -0.28380580509590947
+          },
+          "observations": 7199,
+          "tail": {
+            "net_q01": -0.0016259401309002095,
+            "net_q05": -0.0005689409638372498
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785861780000,
+        "start_time_ms": 1785801780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785801600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 35,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 37,
+          "active_rate": 0.18592964824120603,
+          "cost": {
+            "mean": 3.7185929648241204e-05,
+            "sum": 0.0074
+          },
+          "gross_return": {
+            "mean": -5.4275801876958244e-05,
+            "sum": -0.01080088457351469
+          },
+          "markout": {
+            "mean_active": -0.00029191579928418085,
+            "median_active": -0.0003297809290179199
+          },
+          "net_return": {
+            "mean": -9.146173152519948e-05,
+            "sum": -0.018200884573514695
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0016472598637019464,
+            "net_q05": -0.0010191914653203014
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1419,
+          "active_rate": 0.19178267333423435,
+          "cost": {
+            "mean": 3.835653466684687e-05,
+            "sum": 0.2838
+          },
+          "gross_return": {
+            "mean": -1.451188007349694e-06,
+            "sum": -0.010737340066380385
+          },
+          "markout": {
+            "mean_active": -7.566835846638749e-06,
+            "median_active": 2.907572850008311e-05
+          },
+          "net_return": {
+            "mean": -3.9807722674196574e-05,
+            "sum": -0.29453734006638044
+          },
+          "observations": 7399,
+          "tail": {
+            "net_q01": -0.001674909094525978,
+            "net_q05": -0.0005722811756881716
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785921780000,
+        "start_time_ms": 1785861780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785861600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 36,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 33,
+          "active_rate": 0.1658291457286432,
+          "cost": {
+            "mean": 3.3165829145728643e-05,
+            "sum": 0.0066
+          },
+          "gross_return": {
+            "mean": 3.365472055008157e-05,
+            "sum": 0.006697289389466232
+          },
+          "markout": {
+            "mean_active": 0.00020294816331715854,
+            "median_active": 7.862435134908807e-05
+          },
+          "net_return": {
+            "mean": 4.888914043529302e-07,
+            "sum": 9.72893894662331e-05
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0009039829236481632,
+            "net_q05": -0.00036013569594630626
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1456,
+          "active_rate": 0.19160415844190026,
+          "cost": {
+            "mean": 3.832083168838005e-05,
+            "sum": 0.2912
+          },
+          "gross_return": {
+            "mean": -2.834349867073967e-06,
+            "sum": -0.021538224639895076
+          },
+          "markout": {
+            "mean_active": -1.479273670322464e-05,
+            "median_active": 2.4316711788041623e-05
+          },
+          "net_return": {
+            "mean": -4.115518155545402e-05,
+            "sum": -0.3127382246398951
+          },
+          "observations": 7599,
+          "tail": {
+            "net_q01": -0.001674909094525978,
+            "net_q05": -0.000574619985072111
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1785981780000,
+        "start_time_ms": 1785921780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785921600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 37,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 29,
+          "active_rate": 0.1457286432160804,
+          "cost": {
+            "mean": 2.9145728643216086e-05,
+            "sum": 0.005800000000000001
+          },
+          "gross_return": {
+            "mean": -5.203672179230725e-06,
+            "sum": -0.0010355307636669142
+          },
+          "markout": {
+            "mean_active": -3.5707957367824627e-05,
+            "median_active": 0.00017164886518450384
+          },
+          "net_return": {
+            "mean": -3.4349400822446806e-05,
+            "sum": -0.006835530763666914
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.0009903164436989396,
+            "net_q05": -0.0004160746363878751
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1489,
+          "active_rate": 0.19092191306577766,
+          "cost": {
+            "mean": 3.818438261315553e-05,
+            "sum": 0.2978
+          },
+          "gross_return": {
+            "mean": -1.9029279715897992e-06,
+            "sum": -0.014840935250428844
+          },
+          "markout": {
+            "mean_active": -9.967048522786329e-06,
+            "median_active": 2.468434888847071e-05
+          },
+          "net_return": {
+            "mean": -4.008731058474533e-05,
+            "sum": -0.31264093525042885
+          },
+          "observations": 7799,
+          "tail": {
+            "net_q01": -0.0016489847891312,
+            "net_q05": -0.0005725006553741527
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1786041780000,
+        "start_time_ms": 1785981780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1785981600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 38,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 34,
+          "active_rate": 0.1708542713567839,
+          "cost": {
+            "mean": 3.4170854271356785e-05,
+            "sum": 0.0068000000000000005
+          },
+          "gross_return": {
+            "mean": 3.6665888375698734e-06,
+            "sum": 0.0007296511786764048
+          },
+          "markout": {
+            "mean_active": 2.1460328784600143e-05,
+            "median_active": 5.059235842741483e-05
+          },
+          "net_return": {
+            "mean": -3.0504265433786907e-05,
+            "sum": -0.006070348821323595
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.001119780989938719,
+            "net_q05": -0.0005058086178115094
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1517,
+          "active_rate": 0.18964870608826104,
+          "cost": {
+            "mean": 3.792974121765221e-05,
+            "sum": 0.30340000000000006
+          },
+          "gross_return": {
+            "mean": -1.9384168523637334e-06,
+            "sum": -0.015505396402057503
+          },
+          "markout": {
+            "mean_active": -1.022109189324819e-05,
+            "median_active": 2.4890985262926435e-05
+          },
+          "net_return": {
+            "mean": -3.986815807001594e-05,
+            "sum": -0.3189053964020575
+          },
+          "observations": 7999,
+          "tail": {
+            "net_q01": -0.0016489847891312,
+            "net_q05": -0.0005693019576753053
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1786101780000,
+        "start_time_ms": 1786041780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1786041600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 39,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 32,
+          "active_rate": 0.16080402010050251,
+          "cost": {
+            "mean": 3.21608040201005e-05,
+            "sum": 0.0064
+          },
+          "gross_return": {
+            "mean": -1.1607375927412057e-05,
+            "sum": -0.0023098678095549996
+          },
+          "markout": {
+            "mean_active": -7.218336904859374e-05,
+            "median_active": -5.0248416350040515e-05
+          },
+          "net_return": {
+            "mean": -4.376817994751256e-05,
+            "sum": -0.008709867809554999
+          },
+          "observations": 199,
+          "tail": {
+            "net_q01": -0.001212674562437823,
+            "net_q05": -0.00043704026648887483
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 1,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1553,
+          "active_rate": 0.1894133430906208,
+          "cost": {
+            "mean": 3.788266861812416e-05,
+            "sum": 0.3106
+          },
+          "gross_return": {
+            "mean": -1.8617948125659761e-06,
+            "sum": -0.015264855668228439
+          },
+          "markout": {
+            "mean_active": -9.829269586753662e-06,
+            "median_active": 2.4890985262926435e-05
+          },
+          "net_return": {
+            "mean": -3.9744463430690135e-05,
+            "sum": -0.3258648556682284
+          },
+          "observations": 8199,
+          "tail": {
+            "net_q01": -0.0016420171738838806,
+            "net_q05": -0.0005689835081897241
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1786161780000,
+        "start_time_ms": 1786101780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1786101600000,
+        "start_time_ms": 1783641600000
+      }
+    },
+    {
+      "fold": 40,
+      "out_of_sample": {
+        "baseline_metrics": {
+          "active_observations": 0,
+          "active_rate": 0.0,
+          "cost": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "gross_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "markout": {
+            "mean_active": null,
+            "median_active": null
+          },
+          "net_return": {
+            "mean": 0.0,
+            "sum": 0.0
+          },
+          "observations": 197,
+          "tail": {
+            "net_q01": 0.0,
+            "net_q05": 0.0
+          }
+        },
+        "signal_metrics": {
+          "active_observations": 25,
+          "active_rate": 0.12690355329949238,
+          "cost": {
+            "mean": 2.5380710659898483e-05,
+            "sum": 0.005000000000000001
+          },
+          "gross_return": {
+            "mean": -3.4800858141159744e-06,
+            "sum": -0.0006855769053808469
+          },
+          "markout": {
+            "mean_active": -2.7423076215233877e-05,
+            "median_active": 1.8457562986462506e-05
+          },
+          "net_return": {
+            "mean": -2.8860796474014453e-05,
+            "sum": -0.005685576905380847
+          },
+          "observations": 197,
+          "tail": {
+            "net_q01": -0.0012936385370028213,
+            "net_q05": -0.0002030791589928247
+          }
+        }
+      },
+      "selection": {
+        "parameter_id": "28a865f8bddce93921b8eaec451531b7e50ca23f851c0b90c3a1c1a3b31f3b86",
+        "parameters": {
+          "fee_bps": 0.5,
+          "half_spread_bps": 0.5,
+          "holding_horizon_bars": 3,
+          "vwap_deviation_threshold": 1.5,
+          "vwap_window_bars": 20
+        },
+        "scope": "train_only",
+        "train_metrics": {
+          "active_observations": 1585,
+          "active_rate": 0.18875788972251994,
+          "cost": {
+            "mean": 3.775157794450399e-05,
+            "sum": 0.317
+          },
+          "gross_return": {
+            "mean": -1.055223463651214e-06,
+            "sum": -0.008860711424279244
+          },
+          "markout": {
+            "mean_active": -5.590354210901731e-06,
+            "median_active": 9.155889098910741e-05
+          },
+          "net_return": {
+            "mean": -3.880680140815521e-05,
+            "sum": -0.3258607114242793
+          },
+          "observations": 8397,
+          "tail": {
+            "net_q01": -0.0026661677169778518,
+            "net_q05": -0.0008603509646122106
+          }
+        }
+      },
+      "test_window": {
+        "end_time_ms_exclusive": 1786221780000,
+        "start_time_ms": 1786161780000
+      },
+      "train_window": {
+        "end_time_ms_exclusive": 1786161600000,
+        "start_time_ms": 1783641600000
+      }
+    }
+  ],
+  "kind": "research_evaluation_proxy_duckdb_research_bars",
+  "market": {
+    "market_type": "um",
+    "symbol": "BTCUSDT"
+  },
+  "out_of_sample": {
+    "baseline_metrics": {
+      "active_observations": 0,
+      "active_rate": 0.0,
+      "cost": {
+        "mean": 0.0,
+        "sum": 0.0
+      },
+      "gross_return": {
+        "mean": 0.0,
+        "sum": 0.0
+      },
+      "markout": {
+        "mean_active": null,
+        "median_active": null
+      },
+      "net_return": {
+        "mean": 0.0,
+        "sum": 0.0
+      },
+      "observations": 12141,
+      "tail": {
+        "net_q01": 0.0,
+        "net_q05": 0.0
+      }
+    },
+    "signal_metrics": {
+      "active_observations": 2646,
+      "active_rate": 0.21793921423276502,
+      "cost": {
+        "mean": 4.358784284655301e-05,
+        "sum": 0.5292000000000001
+      },
+      "gross_return": {
+        "mean": -5.09594371168126e-06,
+        "sum": -0.06186985260352218
+      },
+      "markout": {
+        "mean_active": -2.338240839135381e-05,
+        "median_active": 4.62487084607055e-06
+      },
+      "net_return": {
+        "mean": -4.868378655823426e-05,
+        "sum": -0.5910698526035222
+      },
+      "observations": 12141,
+      "tail": {
+        "net_q01": -0.0017382208634096452,
+        "net_q05": -0.0006612240175851934
+      }
+    }
+  },
+  "reasons": [
+    "OOS mean net return did not exceed the predefined threshold"
+  ],
+  "run_id": "dde3fa2bd4305963625e69b5606d89fdee9a115aa495c19de22251a4a167ca4a",
+  "selected_parameter_ids": [
+    "3231e9a6c20769ce57408d0ff3e66a14f2f297d6549cc0b0a6cf81e42fd74e2a",
+    "3231e9a6c20769ce57408d0ff3e66a14f2f297d6549cc0b0a6cf81e42fd74e2a",
+    "442429a0f9d51bf73079e9aff1c4a06d5ad3bd8fcb2a4306d7be38e74361a94b",
+    "442429a0f9d51bf73079e9aff1c4a06d5ad3bd8fcb2a4306d7be38e74361a94b",
+    "442429a0f9d51bf73079e9aff1c4a06d5ad3bd8fcb2a4306d7be38e74361a94b",
+    "442429a0f9d51bf73079e9aff1c4a06d5ad3bd8fcb2a4306d7be38e74361a94b",
+    "442429a0f9d51bf73079e9aff1c4a06d5ad3bd8fcb2a4306d7be38e74361a94b",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "28a865f8bddce93921b8eaec451531b7e50ca23f851c0b90c3a1c1a3b31f3b86",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "90207e7534bce614f559cce8d97cd2bdb4ad80311232e4bd2cc4d5f7102b6cc3",
+    "28a865f8bddce93921b8eaec451531b7e50ca23f851c0b90c3a1c1a3b31f3b86"
+  ],
+  "signal": {
+    "description": "counterfactual profile/VWAP mean-reversion quote-skew proxy",
+    "id": "profile_vwap_mean_reversion_quote_skew_proxy"
+  },
+  "source_manifest": {
+    "reference": "/home/dev/dev/awa/results/btcusdt-2026-07-10_2026-08-08.fast-manifest.json",
+    "sha256": "52a02176a21285208bd45fd7e1253bc902d8c4b15a5eeb005d935f5677c0078a",
+    "sources": [
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-10.zip",
+        "checksum_sha256": "db11370cbad8e08a9a368fc98aabd6d760545578b76e3626aea3eab93ae5f133"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-11.zip",
+        "checksum_sha256": "4aeedb997f9db149f75b982f2707b77f2adfa5eda29bf60aa2ac10e9f6bb716a"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-12.zip",
+        "checksum_sha256": "adf0b6ab7162fd13cdeafa80193367082770c3c38b0dbbe0bf26dd7a18171b26"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-13.zip",
+        "checksum_sha256": "709d8794c38ccebd4321cfa24ad59f259e1aaa472f592e8e1042fb2614a728e2"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-14.zip",
+        "checksum_sha256": "82cb7d87166b20fae27208357cba2ff938176905b226ce8e0a0b348a779a155f"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-15.zip",
+        "checksum_sha256": "a45e0fbaaff8aa4b662408aa05ffacb1a12ef5bca4378a44ff70671468e5b9a3"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-16.zip",
+        "checksum_sha256": "4d2849e5d19c1d5be47c095c8066566ce45056d9db038c1019a6b2c1edcd5bd6"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-17.zip",
+        "checksum_sha256": "7e458a50c42bffbb3704e36e3fa808b75126b6c4d5c12f835dd464794c8e93f3"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-18.zip",
+        "checksum_sha256": "27615b75bce2089bd58a94f14b96a4cc726b47e3f2a936914a5e332c39ab08cf"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-19.zip",
+        "checksum_sha256": "c3dc849bd3ddb92f6ee7315994c0c158c0072c3b87f0d8260d8545c36961ec63"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-20.zip",
+        "checksum_sha256": "9d1c1e845a81372490c327bd765b8914d5d71b5d1696aac0b723757a07e48b42"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-21.zip",
+        "checksum_sha256": "e96ea41113abaad2a72d1ab5607ae90a3f548ea5a44e1f1c7a9aefa54db1f337"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-22.zip",
+        "checksum_sha256": "b6d5b4fa722ddf2526fecb01cc829cd5be86d47696aede67982da29f5752fc92"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-23.zip",
+        "checksum_sha256": "68dd58572c42a4e82f59dac8b58b523ce4d18582fcb58796f982d25ddb5df9c0"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-24.zip",
+        "checksum_sha256": "b8f535a25eeffc4d7972826bb8e887229dc059962fa28553cd0c0b46c68c80d4"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-25.zip",
+        "checksum_sha256": "0cd60989f5ead315cdaae4dc1bc0d0f6d0d45582c235e8c476069d31ad45292d"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-26.zip",
+        "checksum_sha256": "d0b10df9013088ad9a5a288100bd326a1e2169e15d0c1d278ca5d824d42bb144"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-27.zip",
+        "checksum_sha256": "316c2e4dc5f835c6147989b938f34ec3f8638c2295ec29fcacc8a68522019a4f"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-28.zip",
+        "checksum_sha256": "caa1824ead5c0b6e375a32fd1f695eff42dcde112c5fe963e19f94f3aea24fc2"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-29.zip",
+        "checksum_sha256": "cf2fb94fa922ba7ce91ced56819876c1d6fbbe08189e32e4bbd625869501708e"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-30.zip",
+        "checksum_sha256": "6f6e5fc9e9e83ad5f0259f3151e845b1c4d8ee68a1cbadf0994737bd599c6dfb"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-07-31.zip",
+        "checksum_sha256": "9787c116017a3d3ddb7fd9bf166779533cae1ac36841652ae0ac33e4ba360ad3"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-08-01.zip",
+        "checksum_sha256": "ca0c8c028e5911e26380f6ae78dd730ffce1fcb1fd7d4e4e6b586afb8421cbaa"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-08-02.zip",
+        "checksum_sha256": "2d1f2ee7c4cb744290c537acc7d95ff74cb285f53dcaa00d77ada0312eec537c"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-08-03.zip",
+        "checksum_sha256": "b58d7499e15eb591fb44976edbaab4e7f512e2df9c3f032fd05581c3798641dd"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-08-04.zip",
+        "checksum_sha256": "17ecd265ed2ae966cad1b8bccbc95ea60f024d181be6d378044c1375d730aca8"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-08-05.zip",
+        "checksum_sha256": "6cbf68e8e64475f6ef5244ee394e5fee6630f7e1e86f1c8bce7e1fba9b4e64b1"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-08-06.zip",
+        "checksum_sha256": "105d6fa9d7d858ffa835d43ddb994427141c4125463bfcd41b59fef2e4541869"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-08-07.zip",
+        "checksum_sha256": "837e9459c9deb036eb6411ccecd0cda3eee779da61f28ad7a323b17303b9549a"
+      },
+      {
+        "archive_url": "https://data.binance.vision/data/futures/um/daily/trades/BTCUSDT/BTCUSDT-trades-2026-08-08.zip",
+        "checksum_sha256": "12f66809ecbe2fb00a16dfc0902c1c3a31a9931d800628d56bfe4ebcc4c27d55"
+      }
+    ]
+  },
+  "verdict": "rejected"
+}

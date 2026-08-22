@@ -6,6 +6,10 @@ Local mirror: `logs/futures_trades.jsonl`.
 Account / inventory snapshots land in **`stink.account_snapshots`** (~every 45s from
 the live runners; override with `STINK_CLICKHOUSE_SNAPSHOT_S`).
 
+Gateway health samples land in **`stink.gateway_heartbeats`** from the user timer
+`stink-quoter-gateway-watchdog.timer` (`python -m stink_quoter.gateway.watchdog`).
+Best-effort — CH failures never block trading or the timer.
+
 | venue | rows |
 |-------|------|
 | `futures_flex` | one account-level row (`asset=''`) from `flex_margin` + open pos/orders |
@@ -43,6 +47,25 @@ SELECT ts, asset, amount, usd_value
 FROM stink.account_snapshots
 WHERE venue = 'spot' AND asset != ''
 ORDER BY ts
+```
+
+Gateway heartbeats (reconnect / deadman / WS age):
+
+```sql
+SELECT
+  ts,
+  impl,
+  deadman_armed,
+  fut_ws_healthy,
+  spot_ws_healthy,
+  fut_last_msg_age_s,
+  ws_reconnect_total,
+  deadman_renew_fail,
+  rpc_handler_error,
+  http_backend
+FROM stink.gateway_heartbeats
+ORDER BY ts DESC
+LIMIT 50
 ```
 
 Legacy cumulative PnL from a $100 start (trades only):

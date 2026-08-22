@@ -1,11 +1,16 @@
 [Unit]
-Description=Stink-quoter shared exchange gateway (spot+futures Kraken I/O)
+Description=Stink-quoter shared exchange gateway (Python / rollback)
 After=network-online.target
 Wants=network-online.target
-# C++ cutover: apply deploy/stink-quoter-gateway-cpp.drop-in.conf under
-# ~/.config/systemd/user/stink-quoter-gateway.service.d/  OR enable
-# deploy/stink-quoter-gateway-cpp.service (Conflicts with this unit).
-# Rollback: remove the drop-in / stop cpp unit and restart this Python unit.
+# Mutual exclusion with C++ cutover unit — only one may own the socket.
+# During C++ cutover this file is installed as stink-quoter-gateway-python.service
+# so Alias=stink-quoter-gateway.service on the C++ unit can own the stock name.
+# Rollback:
+#   systemctl --user disable --now stink-quoter-gateway-cpp.service
+#   cp deploy/stink-quoter-gateway.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now stink-quoter-gateway.service
+Conflicts=stink-quoter-gateway-cpp.service
 
 [Service]
 Type=simple

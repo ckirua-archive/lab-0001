@@ -1,0 +1,26 @@
+[Unit]
+Description=Kraken PF_XBTUSD read-only liquidity-anchor shadow
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+Environment=KRAKEN_MM_LIVE=0
+Environment=KRAKEN_MM_LIVE_ORDERS=0
+Environment=LIVE_ORDERS=0
+ExecStart=/home/dev/.venvs/dev/bin/python -m kraken_mm.shadow_liquidity_anchors --symbol PF_XBTUSD --output /home/dev/dev/lab/quant/python/strategies/kraken_mm/research/kraken_liquidity_anchors_shadow.jsonl
+Restart=on-failure
+RestartSec=15
+KillMode=mixed
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/dev/dev/lab/quant/python/strategies/kraken_mm/research
+
+[Install]
+WantedBy=default.target

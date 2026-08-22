@@ -1,0 +1,26 @@
+[Unit]
+Description=Binance UM forceOrder MD feed (C++ WSS → SHM; MD-only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/cpp/venues/binance/md
+EnvironmentFile=-/home/dev/.env
+Environment=BINANCE_MD_IO_URING=1
+Environment=BINANCE_MD_SHM=1
+Environment=BINANCE_MD_SHM_NOTIFY=1
+Environment=BINANCE_MD_MD_RING_NAME=binance_force_order
+Environment=BINANCE_MD_LOG_EVERY=20
+Environment=BINANCE_MD_SYMBOLS=BTCUSDT,ETHUSDT
+# Default JSONL soak path; set BINANCE_MD_JSONL=off to disable.
+Environment=BINANCE_MD_JSONL=/home/dev/dev/lab/quant/python/strategies/kraken_mm/research/out/binance_md_force_orders.jsonl
+# Public MD only — no keys, no order entry.
+ExecStart=/home/dev/dev/lab/quant/cpp/venues/binance/md/build/binance-md-cpp
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

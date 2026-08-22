@@ -1,0 +1,31 @@
+[Unit]
+Description=Native HYPE (Hyperliquid coin) C++ MD gateway — WSS→SHM; OE dry (LIVE=0)
+Documentation=file:///home/dev/dev/lab/quant/python/strategies/hype_mm/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/cpp/venues/hip3/gateway
+EnvironmentFile=-/home/dev/.env
+
+# Native main-book HYPE perp — NOT HIP-3 xyz, NOT Kraken PF_HYPEUSD.
+Environment=HL_DEX=native
+Environment=HL_COINS=HYPE
+Environment=HL_L2_FAST=1
+Environment=HL_LIVE_ORDERS=0
+Environment=HL_GATEWAY_IO_URING=1
+Environment=HL_GATEWAY_SHM=1
+Environment=HL_GATEWAY_SHM_NOTIFY=1
+Environment=HL_GATEWAY_URL=unix:///tmp/hype-gateway.sock
+Environment=HL_GATEWAY_MD_RING_NAME=hype_gateway_md
+Environment=HL_GATEWAY_SHM_NOTIFY_NAME=hype_gateway_notify
+
+ExecStart=/home/dev/dev/lab/quant/cpp/venues/hip3/gateway/build/hip3-gateway-cpp
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=45
+
+[Install]
+WantedBy=default.target

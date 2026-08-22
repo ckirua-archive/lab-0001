@@ -159,15 +159,24 @@ fn kraken_product(underlying: &str) -> String {
 }
 
 async fn wait_for_shutdown(run_for_seconds: Option<u64>) {
+    // systemd sends SIGTERM; Ctrl-C is SIGINT. Either must finalize open .partial → .wal.zst.
+    async fn interrupt_or_terminate() {
+        let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("install SIGTERM handler");
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {},
+            _ = sigterm.recv() => {},
+        }
+    }
     match run_for_seconds {
         Some(seconds) => {
             tokio::select! {
-                _ = tokio::signal::ctrl_c() => {},
+                _ = interrupt_or_terminate() => {},
                 _ = tokio::time::sleep(Duration::from_secs(seconds)) => {},
             }
         }
         None => {
-            let _ = tokio::signal::ctrl_c().await;
+            interrupt_or_terminate().await;
         }
     }
 }

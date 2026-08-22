@@ -1,0 +1,20 @@
+[Unit]
+Description=Kraken ETH inventory/carry paper A/B replay (no order entry)
+After=network-online.target kraken-mm-paper-eth.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+EnvironmentFile=-%h/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+
+# Hard safety gate: research replay only. The script has no gateway/OE imports.
+Environment=KRAKEN_MM_LIVE=0
+Environment=KRAKEN_MM_LIVE_ORDERS=0
+Environment=KRAKEN_MM_INSTRUMENTS=PF_ETHUSD,FF_ETHUSD_260925
+ExecStart=/home/dev/.venvs/dev/bin/python kraken_mm/research/run_eth_inventory_carry.py --journal-hours 168
+
+# Intentionally not installed/enabled here. Run manually after enough paper data:
+# systemctl --user start kraken-mm-paper-eth-carry-ab.service

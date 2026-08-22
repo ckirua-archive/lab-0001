@@ -144,6 +144,22 @@ No live trading until all pass:
 4. Paper execution reconciles modelled vs actual fill/latency statistics.
 5. Hard risk controls: one instrument, one order, bounded notional, bounded unhedged time, cancel-on-stale-hedge, daily loss cap, circuit breaker, and durable audit log.
 
+## Quant-lab package (2026-08-21; frame update)
+
+Package:
+[`lab/quant/python/strategies/hip3_kraken_arb`](../quant/python/strategies/hip3_kraken_arb).
+
+**Operating frame:** long-timeframe **portfolio MM** across venues; take
+**cross/arb legs only when risk-free / locked** (displayed cross clears
+conservative RT costs with fresh quotes + verified identity). Statistical
+basis / CarryMM fade stays **research-only**. **LIVE off.** Pre-OE gates:
+`hip3_kraken_arb/research/PRE_OE_GATES.md`.
+
+This RWA tree remains the production WAL collector + Tardis signal-study
+home. Prefer continuous `/var/rwa` receive-timestamp WAL over more Tardis
+first-day samples. User systemd template (MD only):
+`collector-rs/deploy/rwa-collector@.service`.
+
 ## Existing utilities
 
 - `market_audit.py`: live candidate discovery.

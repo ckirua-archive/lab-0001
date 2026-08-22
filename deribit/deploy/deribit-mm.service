@@ -1,0 +1,56 @@
+[Unit]
+Description=Deribit BTC futures MM runner (C++ gateway; paper default)
+After=network-online.target deribit-gateway-cpp.service
+Wants=network-online.target
+Wants=deribit-gateway-cpp.service
+PartOf=deribit-gateway-cpp.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+EnvironmentFile=-/home/dev/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+# Match C++ gateway venue (prod keys in EnvironmentFile). LIVE ORDERS STAY OFF.
+Environment=DERIBIT_USE_PROD=1
+Environment=DERIBIT_MM_LIVE_ORDERS=0
+Environment=DERIBIT_GATEWAY_URL=unix:///tmp/deribit-gateway.sock
+Environment=DERIBIT_GATEWAY_SHM=1
+Environment=DERIBIT_GATEWAY_SHM_NOTIFY=1
+Environment=DERIBIT_GATEWAY_HEALTH_TIMEOUT_S=60
+# Delta-neutral multi-future book @ ~0.001 BTC (research/DELTA_NEUTRAL_PORTFOLIO.md):
+# All-13 needs lim≥~179% of equity for $10 clips → refuse; archival 100%/200% → N≈7.
+Environment=DERIBIT_MM_EQUITY_BTC=0.001
+Environment=DERIBIT_MM_PORTFOLIO=all
+Environment=DERIBIT_MM_PORTFOLIO_MAX_N=13
+Environment=DERIBIT_MM_PORTFOLIO_MIN_NAMES=2
+Environment=DERIBIT_MM_MAX_LAYERS=1
+Environment=DERIBIT_MM_MAX_POSITION_BTC=0.0008
+# 0.0008 matches max_pos; runner hard-caps ≤2 concurrent clips/side on micro equity.
+Environment=DERIBIT_MM_MAX_NET_DELTA_BTC=0.0008
+# Concurrent resting clips per side book-wide (not per name); headroom under max_net.
+Environment=DERIBIT_MM_MAX_SIDE_CLIPS=4
+Environment=DERIBIT_MM_PCT_LIM_LONG=100
+Environment=DERIBIT_MM_PCT_LIM_SHORT=200
+Environment=DERIBIT_MM_PCT_QTY_BASE_BPS=5
+Environment=DERIBIT_MM_INVENTORY_SKEW_BPS=5
+Environment=DERIBIT_MM_PORTFOLIO_SKEW_BPS=8
+Environment=DERIBIT_MM_MD_STALE_MS=15000
+Environment=DERIBIT_MM_REQUOTE_MIN_MS=1000
+Environment=DERIBIT_MM_MID_DRIFT_BPS=3.0
+Environment=DERIBIT_MM_BOOK_CANCEL_COOLDOWN_S=5
+Environment=DERIBIT_MM_PNL_EVERY_S=30
+Environment=DERIBIT_MM_MAKER_FEE_BPS=1.5
+Environment=DERIBIT_MM_TAKER_FEE_BPS=3.5
+Environment=DERIBIT_MM_FEE_BUFFER_BPS=0.5
+Environment=DERIBIT_MM_KILL=0
+ExecStartPre=/home/dev/dev/lab/deribit/deploy/wait_gateway_healthy.sh
+ExecStart=/home/dev/.venvs/dev/bin/python -m deribit_mm.runner
+ExecStop=/home/dev/.venvs/dev/bin/python -c "from deribit_mm.gateway.client import GatewayClient; c=GatewayClient(attach_shm_notify=False); print(c.cancel_all()); c.close()"
+Restart=always
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

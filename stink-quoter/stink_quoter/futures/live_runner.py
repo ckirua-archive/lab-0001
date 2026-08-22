@@ -354,7 +354,45 @@ def run_loop(args: argparse.Namespace) -> int:
     exit_hz = os.environ.get("STINK_FUTURES_EXIT_HORIZON_M", "").strip()
     if exit_hz:
         params = params.with_updates(exit_horizon_m=int(exit_hz))
-    from stink_quoter.futures.stop_loss import parse_stop_loss_env
+    # Exit / trail retune via env (deploy drop-ins).
+    min_gross_raw = os.environ.get("STINK_FUTURES_EXIT_MIN_GROSS_BPS", "").strip()
+    if min_gross_raw:
+        params = params.with_updates(exit_min_gross_bps=float(min_gross_raw))
+    trail_act_raw = os.environ.get("STINK_FUTURES_EXIT_TRAIL_ACTIVATE_BPS", "").strip()
+    if trail_act_raw:
+        params = params.with_updates(exit_trail_activate_bps=float(trail_act_raw))
+    trail_bps_raw = os.environ.get("STINK_FUTURES_EXIT_TRAIL_BPS", "").strip()
+    if trail_bps_raw:
+        params = params.with_updates(exit_trail_bps=float(trail_bps_raw))
+    from stink_quoter.futures.exit_profit import ExitProfitPolicy
+
+    min_net_raw = os.environ.get("STINK_FUTURES_EXIT_MIN_NET_BPS", "").strip()
+    # Explicit opt-in keeps an unpromoted working-tree change from altering
+    # live behavior on a later unrelated restart.
+    min_net_bps = float(min_net_raw) if min_net_raw else 0.0
+    exit_profit_policy = ExitProfitPolicy(
+        enabled=min_net_bps > 0.0,
+        min_net_bps=min_net_bps,
+        maker_fee_bps=_env_float("STINK_FUTURES_MAKER_FEE_BPS", 2.0),
+        taker_fee_bps=_env_float("STINK_FUTURES_TAKER_FEE_BPS", 5.0),
+        unknown_entry_fee_bps=_env_float(
+            "STINK_FUTURES_ENTRY_UNKNOWN_FEE_BPS", 5.0
+        ),
+        exit_fallback_buffer_bps=_env_float(
+            "STINK_FUTURES_EXIT_FALLBACK_BUFFER_BPS", 3.0
+        ),
+        timeout_max_defer_s=_env_float(
+            "STINK_FUTURES_EXIT_FEE_MAX_DEFER_S", 1800.0
+        ),
+    )
+    if exit_profit_policy.enabled:
+        # Fee-aware filtering is performed against executable prices after the
+        # exit signal; disable the legacy gross-only gate inside exit_logic.
+        params = params.with_updates(exit_min_gross_bps=0.0)
+    place_raw = os.environ.get("STINK_FUTURES_PLACEMENT_MODE", "").strip()
+    if place_raw:
+        params = params.with_updates(placement_mode=place_raw)
+    from stink_quoter.futures.stop_loss import parse_stop_loss_env, parse_trail_env
 
     stop_loss_policy = parse_stop_loss_env(
         params,
@@ -366,6 +404,14 @@ def run_loop(args: argparse.Namespace) -> int:
     # Legacy: numeric STINK_FUTURES_STOP_LOSS also sets params.stop_loss for logs/sim parity.
     if stop_loss_policy.mode == "fixed" and stop_loss_policy.fixed_frac > 0:
         params = params.with_updates(stop_loss=float(stop_loss_policy.fixed_frac))
+    trail_policy = parse_trail_env(
+        params,
+        trail_mode_raw=os.environ.get("STINK_FUTURES_TRAIL_MODE", ""),
+        activate_floor_raw=os.environ.get("STINK_FUTURES_TRAIL_ACTIVATE_FLOOR", ""),
+        activate_cap_raw=os.environ.get("STINK_FUTURES_TRAIL_ACTIVATE_CAP", ""),
+        trail_floor_raw=os.environ.get("STINK_FUTURES_TRAIL_BPS_FLOOR", ""),
+        trail_cap_raw=os.environ.get("STINK_FUTURES_TRAIL_BPS_CAP", ""),
+    )
     from stink_quoter.futures.fee_hurdle import (
         fee_hurdle_env_enabled,
         frozen_fee_hurdle_policy,
@@ -432,31 +478,48 @@ def run_loop(args: argparse.Namespace) -> int:
         log.info("fee_hurdle OFF (STINK_FEE_HURDLE=0)")
 
     rearm_cooldown_s = _env_float("STINK_FUTURES_REARM_COOLDOWN_S", 120.0)
-    min_rearm_gap_s = _env_float("STINK_FUTURES_MIN_REARM_GAP_S", 120.0)
-    min_hold_s = _env_float("STINK_FUTURES_MIN_HOLD_S", 45.0)
-    exit_trail_arm_delay_s = _env_float("STINK_EXIT_TRAIL_ARM_DELAY_S", 60.0)
+    min_rearm_gap_s = _env_float("STINK_FUTURES_MIN_REARM_GAP_S", 600.0)
+    same_side_rearm_s = _env_float("STINK_FUTURES_SAME_SIDE_REARM_S", 900.0)
+    min_hold_s = _env_float("STINK_FUTURES_MIN_HOLD_S", 120.0)
+    exit_trail_arm_delay_s = _env_float("STINK_EXIT_TRAIL_ARM_DELAY_S", 180.0)
+    trail_min_armed_s = _env_float("STINK_FUTURES_TRAIL_MIN_ARMED_S", 60.0)
     exec_policy = FuturesExecPolicy(
         rearm_cooldown_s_after_trail=rearm_cooldown_s,
         min_rearm_gap_s=min_rearm_gap_s,
+        same_side_rearm_s=same_side_rearm_s,
         min_hold_s=min_hold_s,
         exit_trail_arm_delay_s=exit_trail_arm_delay_s,
+        trail_min_armed_s=trail_min_armed_s,
     )
     log.info(
-        "exec_policy rearm_cooldown_s=%.0f min_rearm_gap_s=%.0f min_hold_s=%.0f "
-        "exit_trail_arm_delay_s=%.0f arm_cancel_mid_walk_bps=%.0f exit_min_gross_bps=%s",
+        "exec_policy rearm_cooldown_s=%.0f min_rearm_gap_s=%.0f same_side_rearm_s=%.0f "
+        "min_hold_s=%.0f exit_trail_arm_delay_s=%.0f trail_min_armed_s=%.0f "
+        "arm_cancel_mid_walk_bps=%.0f exit_min_gross_bps=%s exit_min_net_bps=%.1f "
+        "maker_fee_bps=%.1f taker_fee_bps=%.1f unknown_entry_fee_bps=%.1f "
+        "exit_fallback_buffer_bps=%.1f fee_max_defer_s=%.0f",
         exec_policy.rearm_cooldown_s_after_trail,
         exec_policy.min_rearm_gap_s,
+        exec_policy.same_side_rearm_s,
         exec_policy.min_hold_s,
         exec_policy.exit_trail_arm_delay_s,
+        exec_policy.trail_min_armed_s,
         exec_policy.arm_cancel_mid_walk_bps,
         params.exit_min_gross_bps,
+        exit_profit_policy.min_net_bps,
+        exit_profit_policy.maker_fee_bps,
+        exit_profit_policy.taker_fee_bps,
+        exit_profit_policy.unknown_entry_fee_bps,
+        exit_profit_policy.exit_fallback_buffer_bps,
+        exit_profit_policy.timeout_max_defer_s,
     )
 
     log.info(
-        "entry_pack sell_flow_arm=%s profile_min_depth=%.4f profile_max_depth=%.4f",
+        "entry_pack sell_flow_arm=%s profile_min_depth=%.4f profile_max_depth=%.4f "
+        "placement_mode=%s",
         params.sell_flow_arm,
         params.profile_min_depth,
         params.profile_max_depth,
+        params.placement_mode,
     )
 
     engine = FuturesLiveEngine(
@@ -467,6 +530,8 @@ def run_loop(args: argparse.Namespace) -> int:
         exec_policy=exec_policy,
         entry_size_mult=entry_cb,
         stop_loss_policy=stop_loss_policy,
+        trail_policy=trail_policy,
+        exit_profit_policy=exit_profit_policy,
     )
     market_client = make_futures_public()
     state_path = Path(args.state or os.environ.get("STINK_FUTURES_LIVE_STATE") or DEFAULT_STATE)
@@ -559,7 +624,7 @@ def run_loop(args: argparse.Namespace) -> int:
         "max_daily_loss=%.2f max_pos=%d poll_active=%.1fs poll_idle=%.1fs "
         "poll_holding=%.1fs poll_floor=%.1fs flow_refresh=%.1fs "
         "ohlc_rest_fallback=%s bars_stale=%.0fs ws=%s "
-        "private_ws=%s exit_trail=+%.0f/-%.0f else %dm stop_loss=%s "
+        "private_ws=%s exit_trail=+%.0f/-%.0f else %dm trail_mode=%s stop_loss=%s "
         "stop_loss_policy=%s state=%s signal_note=ws_trade_bars+spot_proxy_flow",
         mode,
         args.mode,
@@ -580,6 +645,7 @@ def run_loop(args: argparse.Namespace) -> int:
         float(params.exit_trail_activate_bps or 0.0),
         float(params.exit_trail_bps or 0.0),
         int(params.exit_horizon_m),
+        trail_policy.mode,
         f"{params.stop_loss:.4f}" if params.stop_loss is not None else "off",
         stop_loss_policy.mode,
         state_path,

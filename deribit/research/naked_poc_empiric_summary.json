@@ -1,0 +1,215 @@
+{
+  "status": "ok",
+  "instrument": "future:BTC-PERPETUAL",
+  "window_hours": 12.0,
+  "n_trades": 16457,
+  "tick_size": 0.5,
+  "lookback_trades": 2000,
+  "snapshot_every_trades": 100,
+  "top_hvn": 3,
+  "hvn_min_frac_of_poc": 0.25,
+  "touch_mode": "trade",
+  "tracker_source": "deribit_mm.strategy.naked_poc",
+  "n_naked_created": 68,
+  "n_poc": 15,
+  "n_hvn": 53,
+  "naked": {
+    "n": 68,
+    "n_touched": 49,
+    "touch_rate_uncensored": 0.7205882352941176,
+    "time_to_touch_ms": {
+      "n": 49,
+      "mean": 3823012.1428571427,
+      "p50": 575433.0,
+      "p90": 11794513.200000001
+    },
+    "horizons": {
+      "30s": {
+        "eligible": 68,
+        "hits": 3,
+        "touch_rate": 0.04411764705882353
+      },
+      "60s": {
+        "eligible": 68,
+        "hits": 4,
+        "touch_rate": 0.058823529411764705
+      },
+      "300s": {
+        "eligible": 68,
+        "hits": 19,
+        "touch_rate": 0.27941176470588236
+      },
+      "900s": {
+        "eligible": 67,
+        "hits": 27,
+        "touch_rate": 0.40298507462686567
+      },
+      "3600s": {
+        "eligible": 64,
+        "hits": 35,
+        "touch_rate": 0.546875
+      }
+    },
+    "post_touch_markout_rejection_bps": {
+      "1s": {
+        "n": 49,
+        "mean_rejection_bps": -0.34602824623745765,
+        "p50": -0.15627197574658935
+      },
+      "5s": {
+        "n": 49,
+        "mean_rejection_bps": -0.45596214110287947,
+        "p50": -0.23426152957161372
+      },
+      "30s": {
+        "n": 49,
+        "mean_rejection_bps": -0.7896799457674958,
+        "p50": -0.3123462670716756
+      }
+    },
+    "post_touch_rejection_rate": {
+      "1s": {
+        "n": 49,
+        "rejection_rate": 0.12244897959183673
+      },
+      "5s": {
+        "n": 49,
+        "rejection_rate": 0.14285714285714285
+      },
+      "30s": {
+        "n": 49,
+        "rejection_rate": 0.30612244897959184
+      }
+    },
+    "mean_dist_bps": 4.292620988893312
+  },
+  "mirror": {
+    "n": 68,
+    "n_touched": 41,
+    "touch_rate_uncensored": 0.6029411764705882,
+    "time_to_touch_ms": {
+      "n": 41,
+      "mean": 3628590.8536585364,
+      "p50": 924838.0,
+      "p90": 10655665.0
+    },
+    "horizons": {
+      "30s": {
+        "eligible": 68,
+        "hits": 3,
+        "touch_rate": 0.04411764705882353
+      },
+      "60s": {
+        "eligible": 68,
+        "hits": 7,
+        "touch_rate": 0.10294117647058823
+      },
+      "300s": {
+        "eligible": 68,
+        "hits": 17,
+        "touch_rate": 0.25
+      },
+      "900s": {
+        "eligible": 67,
+        "hits": 20,
+        "touch_rate": 0.29850746268656714
+      },
+      "3600s": {
+        "eligible": 66,
+        "hits": 32,
+        "touch_rate": 0.48484848484848486
+      }
+    },
+    "post_touch_markout_rejection_bps": {
+      "1s": {
+        "n": 41,
+        "mean_rejection_bps": -0.3603601978300681,
+        "p50": -0.07805243562738955
+      },
+      "5s": {
+        "n": 41,
+        "mean_rejection_bps": -0.6518661521487995,
+        "p50": -0.31247558784356283
+      },
+      "30s": {
+        "n": 41,
+        "mean_rejection_bps": -0.3527795767511705,
+        "p50": 0.0
+      }
+    },
+    "post_touch_rejection_rate": {
+      "1s": {
+        "n": 41,
+        "rejection_rate": 0.24390243902439024
+      },
+      "5s": {
+        "n": 41,
+        "rejection_rate": 0.21951219512195122
+      },
+      "30s": {
+        "n": 41,
+        "rejection_rate": 0.43902439024390244
+      }
+    },
+    "mean_dist_bps": 4.292620988893312
+  },
+  "matched_hit_rate_diff": {
+    "30s": {
+      "n_pairs": 56,
+      "hit_rate_diff_naked_minus_mirror": 0.017857142857142856
+    },
+    "60s": {
+      "n_pairs": 56,
+      "hit_rate_diff_naked_minus_mirror": -0.017857142857142856
+    },
+    "300s": {
+      "n_pairs": 56,
+      "hit_rate_diff_naked_minus_mirror": 0.10714285714285714
+    },
+    "900s": {
+      "n_pairs": 55,
+      "hit_rate_diff_naked_minus_mirror": 0.16363636363636364
+    },
+    "3600s": {
+      "n_pairs": 53,
+      "hit_rate_diff_naked_minus_mirror": 0.1509433962264151
+    }
+  },
+  "quote_at_naked_would_be_tagged": {
+    "30s": {
+      "eligible": 68,
+      "tagged": 3,
+      "tag_rate": 0.04411764705882353
+    },
+    "300s": {
+      "eligible": 68,
+      "tagged": 19,
+      "tag_rate": 0.27941176470588236
+    },
+    "900s": {
+      "eligible": 67,
+      "tagged": 27,
+      "tag_rate": 0.40298507462686567
+    }
+  },
+  "old_near_far_framing": {
+    "method": "rolling 500-trade equal-width 40-bin hist; near\u22645bps vs far; 5s aggressor markout",
+    "why_wrong": "Near/far asks whether price is currently close to its own profile peak. Price almost always sits near the rolling POC/HVN, so the 'near' cohort dominates and the test never asks whether unmitigated nodes get tagged (must-hit). That framing cannot validate naked-POC magnets.",
+    "prior_json": "research/hvn_empiric_summary.json",
+    "prior_near_n": 1030,
+    "prior_far_n": 82,
+    "prior_near_adverse_bps": -0.22,
+    "prior_far_adverse_bps": -0.28,
+    "prior_verdict": "near more adverse \u2014 do not prefer HVN for resting (correct rejection of wrong test)"
+  },
+  "useful_for_mm_quotes": false,
+  "verdict": "NOT USEFUL for Deribit MM quote placement \u2014 do not rest/prefer naked POC/HVN for fills \u2014 matched 5m hit-rate naked\u2212mirror = +10.7% (raw 27.9% vs 25.0%) \u2014 weak longer-horizon magnet; matched 15m \u0394=+16.4%; quote-tag @30s only 4.4% \u2014 too slow for MM refresh; post-touch 5s leans continuation (-0.46 bps) \u2014 adverse if resting at node",
+  "price_span": {
+    "min": 63819.0,
+    "max": 64133.5,
+    "last": 64093.0
+  },
+  "data_source": "clickhouse-http",
+  "elapsed_s": 0.18488359451293945,
+  "mcp": "never \u2014 CH HTTP / native / parquet only"
+}

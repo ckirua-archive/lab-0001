@@ -78,6 +78,9 @@ def _runner(gw: FlattenGateway, *, hard: float = 0.0004) -> MarketMakerRunner:
     runner = MarketMakerRunner(gateway=gw, cfg=cfg, dry_run=False)  # type: ignore[arg-type]
     runner._selected = runner._select_portfolio()
     runner._meta = {s.symbol: s for s in runner._selected}
+    # Seed mids so maker/post-only flatten can price without live tickers.
+    for sym in SYMBOLS:
+        runner._last_mids[sym] = 100_000.5
     return runner
 
 
@@ -156,7 +159,11 @@ def test_flatten_sends_a_size_the_venue_accepts():
     assert sent["side"] == "sell"
     assert sent["reduceOnly"] == "true"
     assert is_lot_aligned(float(sent["size"]), 4)
-    assert float(sent["size"]) == pytest.approx(0.0004)
+    assert float(sent["size"]) == pytest.approx(0.0001)  # clip-sized, not soft*0.5
+    assert sent.get("orderType") == "lmt"
+    assert sent.get("postOnly") == "true"
+    assert sent.get("limitPrice") is not None
+    assert "mkt" not in str(sent.get("orderType", "")).lower()
     assert runner.flatten_blocked_for("XBT") is None
 
 
@@ -372,7 +379,13 @@ def test_deadlock_regression_over_band_book_does_not_go_silent(monkeypatch):
     assert block is not None and block.kind == "reject"
     # Retry storm is bounded by the breaker.
     market_sends = [s for s in gw.sends if s.get("orderType") == "mkt"]
-    assert len(market_sends) == 3
+    assert market_sends == []  # flatten is maker/post-only by default
+    flatten_limits = [
+        s for s in gw.sends
+        if s.get("orderType") == "lmt" and s.get("reduceOnly") == "true"
+        and s.get("symbol") == "FF_XBTUSD_261225"
+    ]
+    assert len(flatten_limits) >= 3  # flatten retries + optional RO quotes
     # And the book is not dark: a reduce-only correcting quote went out.
     limit_sends = [s for s in gw.sends if s.get("orderType") == "lmt"]
     assert limit_sends, "must quote passively while the flatten breaker is tripped"
@@ -425,3 +438,48 @@ def test_venue_rejects_are_distinguished_from_local_gating():
     assert not is_reject(order_status({"sendStatus": {"status": "blocked:antifarm"}}))
     assert not is_reject(order_status({"editStatus": {"status": "cancelledUnsafeInward"}}))
     assert not is_reject(order_status({"dry_run": True}))
+
+
+
+# --- maker / clip / cancel-own safeguards (Sept ETH incident) ---------------
+
+
+def test_flatten_defaults_to_maker_not_mkt():
+    gw = FlattenGateway()
+    runner = _runner(gw)
+    _flatten(runner, gw)
+    assert gw.sends, "expected a maker flatten"
+    assert all(s.get("orderType") == "lmt" for s in gw.sends)
+    assert all(s.get("postOnly") == "true" for s in gw.sends)
+    assert not any(s.get("orderType") == "mkt" for s in gw.sends)
+
+
+def test_flatten_size_is_clip_not_half_soft_band():
+    """Net 0.0005 / soft 0.00024 used to request ~0.00038 in one shot; now one clip."""
+    gw = FlattenGateway()
+    runner = _runner(gw, hard=0.0004)
+    _flatten(runner, gw, hard=0.0004)
+    assert len(gw.sends) == 1
+    assert float(gw.sends[0]["size"]) == pytest.approx(0.0001)
+
+
+def test_flatten_cancel_is_symbol_scoped_not_account_wide(monkeypatch):
+    monkeypatch.delenv("KRAKEN_MM_CANCEL_ALL_ACCOUNT", raising=False)
+    gw = FlattenGateway()
+    runner = _runner(gw)
+    _flatten(runner, gw)
+    assert gw.cancels, "expected cancel_own"
+    assert "*" not in gw.cancels and None not in gw.cancels
+    assert set(gw.cancels) <= set(SYMBOLS)
+
+
+def test_flatten_mkt_only_when_explicitly_enabled(monkeypatch):
+    monkeypatch.setenv("KRAKEN_MM_FLATTEN_MKT", "1")
+    gw = FlattenGateway()
+    runner = _runner(gw)
+    # Rebuild flatten cfg from env after monkeypatch.
+    from kraken_mm.strategy.risk import FlattenConfig
+    runner._flatten_cfg = FlattenConfig.from_env()
+    _flatten(runner, gw)
+    assert gw.sends
+    assert all(s.get("orderType") == "mkt" for s in gw.sends)

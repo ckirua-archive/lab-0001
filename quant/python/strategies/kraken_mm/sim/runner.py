@@ -12,10 +12,18 @@ import json
 import logging
 import signal
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from kraken_mm.config import MmConfig, assert_paper_only
+from kraken_mm.liq_feed import LiqReversalFeed, liq_reversal_enabled
+from kraken_mm.strategy.clip_pace import (
+    ClipPaceConfig,
+    ClipPaceState,
+    apply_clip_pace,
+    effective_clip_coin,
+    record_clip_pace_fill,
+)
 from kraken_mm.strategy.engine import EngineConfig, MarketMakerEngine, QuoteIntent
 from kraken_mm.strategy.instruments import InstrumentSpec, group_by_underlying
 from kraken_mm.strategy.portfolio import select_portfolio, target_flatten_sizes
@@ -170,8 +178,46 @@ def run_sim(cfg: MmConfig | None = None, *, verbose: bool = False) -> SimSummary
     if cfg.continuous:
         mode_name = f"{mode_name}_loop"
 
-    engine = MarketMakerEngine(_engine_cfg(cfg))
+    pace_cfg = ClipPaceConfig.from_env()
+    pace_state = ClipPaceState()
+    base_clip = float(cfg.clip_coin)
+    eff_clip = effective_clip_coin(base_clip, pace_cfg)
+    eng_cfg = _engine_cfg(cfg)
+    if pace_cfg.enabled and abs(eff_clip - base_clip) > 1e-15:
+        eng_cfg = replace(eng_cfg, clip_coin=eff_clip)
+    engine = MarketMakerEngine(eng_cfg)
     flatten_cfg = FlattenConfig.from_env()
+    if pace_cfg.enabled:
+        log.info(
+            "clip_pace ON (B_clip_schedule) base_clip=%.6g eff_clip=%.6g "
+            "mult=%.3f band_cap=%s band_bps=%.1f window_s=%.1f "
+            "band_max_mult=%.2f flow_trail=%s trail_bps=%.1f — "
+            "enter slower; do not reload same price level until max size",
+            base_clip,
+            eff_clip,
+            pace_cfg.clip_mult,
+            int(pace_cfg.band_cap),
+            pace_cfg.band_bps,
+            pace_cfg.band_window_s,
+            pace_cfg.band_max_mult,
+            int(pace_cfg.flow_trail),
+            pace_cfg.trail_bps,
+        )
+
+    liq: LiqReversalFeed | None = None
+    if (
+        liq_reversal_enabled()
+        or bool(getattr(cfg, "liq_reversal", False))
+        or bool(getattr(cfg, "liq_reversal_apply_paper", False))
+    ):
+        liq = LiqReversalFeed()
+        liq.start()
+        log.info(
+            "liq_reversal paper feed src=%s apply=%s sparse=%s",
+            liq.source,
+            int(liq.apply),
+            int(liq.cfg.sparse.enabled),
+        )
 
     total_fills = 0
     flatten_events = 0
@@ -269,6 +315,25 @@ def run_sim(cfg: MmConfig | None = None, *, verbose: bool = False) -> SimSummary
                 n_inst = len(insts)
                 spot = float(spots.get(und, 0.0))
                 equity_coin = (cfg.equity_usd / spot) if spot > 0 else None
+                liq_decision = None
+                if liq is not None:
+                    try:
+                        liq.poll()
+                    except Exception:
+                        log.warning(
+                            "liq_reversal poll failed und=%s", und, exc_info=True
+                        )
+                    try:
+                        mid_und = float(spot) if spot > 0 else None
+                        liq_decision = liq.evaluate(
+                            und, now=time.time(), mid=mid_und
+                        )
+                        liq.maybe_log(und, liq_decision)
+                    except Exception:
+                        log.warning(
+                            "liq_reversal evaluate failed und=%s", und, exc_info=True
+                        )
+                        liq_decision = None
                 for inst in insts:
                     book = books.get(inst.symbol)
                     if book is None:
@@ -283,6 +348,46 @@ def run_sim(cfg: MmConfig | None = None, *, verbose: bool = False) -> SimSummary
                         portfolio_net_delta=net,
                         equity_coin=equity_coin,
                     )
+                    if pace_cfg.enabled:
+                        mid_px = float(book.mid) if book.mid > 0 else float(spot)
+                        intent, pace_note = apply_clip_pace(
+                            intent,
+                            pace_state,
+                            cfg=pace_cfg,
+                            mid=mid_px,
+                            tick=float(inst.tick_size),
+                            clip_coin=eff_clip,
+                            now=float(feed.t),
+                        )
+                        if pace_note:
+                            log.info(
+                                "clip_pace symbol=%s mid=%.4f clip=%.6g %s "
+                                "reason=%s",
+                                inst.symbol,
+                                mid_px,
+                                eff_clip,
+                                pace_note,
+                                intent.reason,
+                            )
+                    if liq is not None and liq_decision is not None:
+                        try:
+                            intent, liq_note = liq.apply_intent(intent, liq_decision)
+                            if liq_note:
+                                log.info(
+                                    "liq_reversal apply symbol=%s und=%s "
+                                    "regime=%s note=%s",
+                                    inst.symbol,
+                                    und,
+                                    liq_decision.regime,
+                                    liq_note,
+                                )
+                        except Exception:
+                            log.warning(
+                                "liq_reversal apply failed symbol=%s und=%s",
+                                inst.symbol,
+                                und,
+                                exc_info=True,
+                            )
                     intents.append(intent)
                     if intent.flatten_required or intent.cancel_all:
                         account.cancel_all()
@@ -298,6 +403,26 @@ def run_sim(cfg: MmConfig | None = None, *, verbose: bool = False) -> SimSummary
                 rng=feed.rng,
                 last_trades=last_trades,
             )
+            if pace_cfg.enabled and fills:
+                for fill in fills:
+                    record_clip_pace_fill(
+                        pace_state,
+                        side=fill.side,
+                        price=fill.price,
+                        size=fill.size,
+                        ts=float(fill.ts),
+                        reduce_only=bool(fill.reduce_only),
+                    )
+                    log.info(
+                        "clip_pace fill %s %s@%.8g sz=%.6g reason=%s "
+                        "recent_n=%d",
+                        fill.side,
+                        fill.symbol,
+                        fill.price,
+                        fill.size,
+                        fill.reason,
+                        len(pace_state.recent),
+                    )
             total_fills += len(fills)
 
             nets = {
@@ -348,6 +473,11 @@ def run_sim(cfg: MmConfig | None = None, *, verbose: bool = False) -> SimSummary
 
             step += 1
     finally:
+        if liq is not None:
+            try:
+                liq.stop()
+            except Exception:
+                pass
         if cfg.continuous:
             signal.signal(signal.SIGTERM, prev_sigterm)
             signal.signal(signal.SIGINT, prev_sigint)

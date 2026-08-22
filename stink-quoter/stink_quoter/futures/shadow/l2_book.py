@@ -10,6 +10,7 @@ import json
 import logging
 import threading
 import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
@@ -20,6 +21,15 @@ log = logging.getLogger("stink_quoter.futures.shadow.l2_book")
 
 FAPI = "https://fapi.binance.com"
 UA = "stink-quoter-shadow/0.1"
+
+
+class SnapshotRateLimited(Exception):
+    """Binance REST depth returned HTTP 429."""
+
+    def __init__(self, symbol: str, retry_after_s: float = 5.0) -> None:
+        self.symbol = symbol
+        self.retry_after_s = float(retry_after_s)
+        super().__init__(f"{symbol}: HTTP 429 retry_after={self.retry_after_s:.1f}s")
 
 
 @dataclass
@@ -58,11 +68,24 @@ class LocalL2Book:
         """Fetch REST depth snapshot and catch up from the event buffer.
 
         Returns True when the book is synced after applying buffered diffs.
+        Raises SnapshotRateLimited on HTTP 429 (caller must back off globally).
         """
         url = f"{FAPI}/fapi/v1/depth?symbol={self.symbol}&limit={int(limit)}"
         req = urllib.request.Request(url, headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            payload = json.loads(resp.read().decode())
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                payload = json.loads(resp.read().decode())
+        except urllib.error.HTTPError as e:
+            if int(e.code) == 429:
+                retry = 5.0
+                try:
+                    ra = e.headers.get("Retry-After") if e.headers else None
+                    if ra is not None:
+                        retry = max(1.0, float(ra))
+                except (TypeError, ValueError):
+                    pass
+                raise SnapshotRateLimited(self.symbol, retry_after_s=retry) from e
+            raise
         with self._lock:
             self.bids = {
                 float(p): float(q) for p, q in (payload.get("bids") or []) if float(q) > 0

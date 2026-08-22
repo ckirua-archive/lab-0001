@@ -18,6 +18,7 @@ from stink_quoter.futures.live_broker import (
     FuturesLiveBroker,
     funding_usd_from_account_log,
 )
+from stink_quoter.futures.exit_profit import ExitProfitPolicy
 from stink_quoter.futures.live_engine import FuturesLiveEngine, futures_live_params
 from stink_quoter.live.market import TickerSnap
 
@@ -350,3 +351,47 @@ def test_arm_telemetry_persisted_across_reload(tmp_path: Path):
     row = engine2.close_position(pos, 50000.0, "dry_trail", now=arm + 60.0)
     assert row["time_to_fill_s"] == pytest.approx(5.0)
     assert row["limit_px"] == pytest.approx(48800.0)
+
+
+def test_fee_assumptions_persisted_across_reload(tmp_path: Path):
+    client = _FakeFutClient()
+    state_path = tmp_path / "state.json"
+    policy = ExitProfitPolicy()
+    engine = FuturesLiveEngine(
+        futures_live_params(equity_usd=100.0),
+        ["PF_XBTUSD"],
+        exit_profit_policy=policy,
+    )
+    broker = FuturesLiveBroker(
+        client,  # type: ignore[arg-type]
+        engine,
+        state_path=state_path,
+        trades_log=tmp_path / "trades.jsonl",
+        dry_run=True,
+    )
+    engine.register_fill(
+        "PF_XBTUSD",
+        side="long",
+        fill_px=50000.0,
+        size=0.01,
+        depth=0.02,
+        entry_fill_type="maker",
+    )
+    broker.persist()
+
+    engine2 = FuturesLiveEngine(
+        futures_live_params(equity_usd=100.0),
+        ["PF_XBTUSD"],
+        exit_profit_policy=policy,
+    )
+    FuturesLiveBroker(
+        client,  # type: ignore[arg-type]
+        engine2,
+        state_path=state_path,
+        trades_log=tmp_path / "trades2.jsonl",
+        dry_run=True,
+    )
+    pos = engine2.open_position_for("PF_XBTUSD")
+    assert pos is not None
+    assert pos.entry_fee_bps_assumed == pytest.approx(2.0)
+    assert pos.expected_exit_fee_bps == pytest.approx(5.0)

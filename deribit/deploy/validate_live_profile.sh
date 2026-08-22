@@ -46,13 +46,16 @@ expect() {
 expect DERIBIT_MM_LIVE_ORDERS 1
 expect DERIBIT_MM_QUOTE_MODEL join_as
 expect DERIBIT_MM_AS_GAMMA 0.1
-expect DERIBIT_MM_MO_ALPHA 0
+expect DERIBIT_MM_MO_ALPHA 1
+expect DERIBIT_MM_TREND_FAIR 1
 expect DERIBIT_MM_BASIS_FEATURES 0
 expect DERIBIT_MM_TOXICITY 0
 expect DERIBIT_MM_DISCRETE_HEDGE 0
-expect DERIBIT_MM_TAPE 0
+expect DERIBIT_MM_FAIR_MID 0
+expect DERIBIT_MM_CARRY_TARGET 0
+expect DERIBIT_MM_TAPE 1
 expect DERIBIT_MM_VIA_OE_ROUTER 1
-expect DERIBIT_MM_STRATEGY_ID live-as
+expect DERIBIT_MM_STRATEGY_ID live-cartea
 expect DERIBIT_GATEWAY_URL unix:///tmp/deribit-oe-router.sock
 
-printf 'validate_live_profile: PASS model=join_as gamma=0.1 features=off live=1 router=1 strategy=live-as\n'
+printf 'validate_live_profile: PASS model=join_as gamma=0.1 mo_alpha=1 trend=1 live=1 router=1 strategy=live-cartea\n'

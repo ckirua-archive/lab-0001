@@ -1,0 +1,23 @@
+[Unit]
+Description=Deribit ETH research MD collector (public WS → ClickHouse deribit_eth)
+Documentation=file:///home/dev/.cursor/plans/eth_fair_tox_research_3d10f03e.plan.md
+After=network-online.target
+Wants=network-online.target
+# Research MD only — intentionally NOT PartOf deribit-gateway-cpp / deribit-mm.
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/deribit/research
+EnvironmentFile=-/home/dev/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/deribit/research
+Environment=PYTHONUNBUFFERED=1
+Environment=ETH_MD_BOOK_INTERVAL=100ms
+Environment=ETH_MD_DATABASE=deribit_eth
+ExecStart=/home/dev/.venvs/dev/bin/python -m eth_md collect
+Restart=always
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=25
+
+[Install]
+WantedBy=default.target

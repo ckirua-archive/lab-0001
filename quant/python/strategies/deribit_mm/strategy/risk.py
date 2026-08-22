@@ -31,6 +31,78 @@ def kill_switch_active() -> bool:
 
 
 @dataclass(frozen=True)
+class MaxLossConfig:
+    """Hard fee-on PnL kill in USD (session and/or UTC daily equity Δ).
+
+    When ``max_loss_usd > 0`` and either session or daily fee-on PnL
+    (equity mark, already net of fees) converts to USD ≤ ``-max_loss_usd``,
+    the runner latches a kill: cancel resting, optional reduce-only flatten,
+    then pause new quotes (same posture as ``DERIBIT_MM_KILL=1``).
+
+    Disarm: set ``DERIBIT_MM_MAX_LOSS_USD=0`` (or raise the limit) and restart
+    the unit — the latch is in-process and clears on restart only.
+    """
+
+    max_loss_usd: float = 0.0
+    flatten: bool = True
+
+    @classmethod
+    def from_env(cls) -> MaxLossConfig:
+        return cls(
+            max_loss_usd=max(0.0, _env_float("DERIBIT_MM_MAX_LOSS_USD", 0.0)),
+            flatten=_env_bool("DERIBIT_MM_MAX_LOSS_FLATTEN", True),
+        )
+
+
+def fee_on_pnl_usd(
+    *,
+    session_pnl_btc: float | None,
+    daily_pnl_btc: float | None,
+    spot_usd: float,
+) -> tuple[float | None, str]:
+    """Worst (most negative) fee-on PnL in USD from session / daily BTC marks.
+
+    Returns ``(pnl_usd, source)`` where ``source`` is ``session``, ``daily``,
+    ``session+daily``, or ``none``. ``spot_usd`` must be > 0 to convert.
+    """
+    spot = float(spot_usd)
+    if spot <= 0.0:
+        return None, "none"
+    cands: list[tuple[float, str]] = []
+    if session_pnl_btc is not None:
+        cands.append((float(session_pnl_btc) * spot, "session"))
+    if daily_pnl_btc is not None:
+        cands.append((float(daily_pnl_btc) * spot, "daily"))
+    if not cands:
+        return None, "none"
+    worst_usd, worst_src = min(cands, key=lambda x: x[0])
+    if len(cands) == 2:
+        return worst_usd, "session+daily" if cands[0][0] != cands[1][0] else worst_src
+    return worst_usd, worst_src
+
+
+def max_loss_breach(
+    *,
+    session_pnl_btc: float | None,
+    daily_pnl_btc: float | None,
+    spot_usd: float,
+    max_loss_usd: float,
+) -> tuple[bool, float | None, str]:
+    """True when fee-on PnL USD ≤ ``-max_loss_usd`` (``max_loss_usd`` ≤ 0 → off)."""
+    limit = float(max_loss_usd)
+    if limit <= 0.0:
+        return False, None, "off"
+    pnl_usd, src = fee_on_pnl_usd(
+        session_pnl_btc=session_pnl_btc,
+        daily_pnl_btc=daily_pnl_btc,
+        spot_usd=spot_usd,
+    )
+    if pnl_usd is None:
+        return False, None, src
+    return pnl_usd <= -limit, pnl_usd, src
+
+
+@dataclass(frozen=True)
 class FlattenConfig:
     """Auto reduce-only flatten when hard net-delta fuse trips.
 

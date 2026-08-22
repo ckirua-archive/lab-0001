@@ -1,0 +1,23 @@
+[Unit]
+Description=Deribit MM Unix JSON-RPC gateway (owns Deribit WS)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/deribit
+EnvironmentFile=-/home/dev/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/deribit
+Environment=PYTHONUNBUFFERED=1
+Environment=DERIBIT_USE_PROD=0
+Environment=DERIBIT_MM_LIVE_ORDERS=0
+Environment=DERIBIT_GATEWAY_URL=unix:///tmp/deribit-gateway.sock
+# Prefer DERIBIT_API_KEY/SECRET from EnvironmentFile; aliases: CLIENT_ID/SECRET, KEY/SECRET
+ExecStart=/home/dev/.venvs/dev/bin/python -m deribit_mm.gateway.server
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=45
+
+[Install]
+WantedBy=default.target

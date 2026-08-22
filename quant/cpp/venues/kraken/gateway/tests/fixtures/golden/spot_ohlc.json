@@ -1,0 +1,16 @@
+{
+  "method": "spot.ohlc",
+  "params": {"pair": "XBTUSDC", "interval": 1},
+  "expected_bar_keys": ["ts", "open", "high", "low", "close", "volume", "n_trades"],
+  "fixture_result": [
+    {
+      "ts": 1700000000,
+      "open": 42000.0,
+      "high": 42100.0,
+      "low": 41900.0,
+      "close": 42050.0,
+      "volume": 1.5,
+      "n_trades": 10
+    }
+  ]
+}

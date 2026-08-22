@@ -137,10 +137,12 @@ class StinkParams:
     # Fee / slippage haircut on each fill and exit (fraction of notional).
     fee_bps: float = 0.0
 
-    # --- Volume-profile placement (HVN / LVN) ---------------------------------
+    # --- Volume-profile placement (HVN / LVN / POC) ---------------------------
     # "fixed_depth" = classic ref_high * (1 - depth) ladder.
     # "lvn" = rest near a low-volume node below market.
     # "below_hvn" = rest just below a high-volume node (support break).
+    # "poc" = rest at point of control (max-volume bin) inside depth band.
+    # "poc_or_lvn" = prefer POC, else LVN (thin / OFIF-gap-like).
     placement_mode: str = "fixed_depth"
     # Information bars feeding the profile ("tick" | "volume"); ignored if fixed.
     info_bar_kind: str = "tick"
@@ -211,7 +213,17 @@ class StinkParams:
         if self.max_positions < 1:
             raise ValueError("max_positions must be >= 1")
         mode = self.placement_mode.lower().strip()
-        if mode not in ("fixed_depth", "fixed", "lvn", "below_hvn", "hvn", "below-hvn"):
+        if mode not in (
+            "fixed_depth",
+            "fixed",
+            "lvn",
+            "below_hvn",
+            "hvn",
+            "below-hvn",
+            "poc",
+            "poc_or_lvn",
+            "poc_lvn",
+        ):
             raise ValueError(f"unknown placement_mode: {self.placement_mode!r}")
         if mode not in ("fixed_depth", "fixed"):
             if self.info_bar_kind.lower().strip() not in ("tick", "volume", "vol", "salad"):

@@ -32,9 +32,11 @@ from deribit_mm.strategy.pnl import (
 )
 from deribit_mm.strategy.risk import (
     FlattenConfig,
+    MaxLossConfig,
     MdFreshnessConfig,
     ShmMdCache,
     kill_switch_active,
+    max_loss_breach,
     position_size_btc,
     reserve_hedge_side_clips,
 )
@@ -177,6 +179,8 @@ class MarketMakerRunner:
         self._prev_pos_sizes: dict[str, float] = {}
         self._flatten_cfg = FlattenConfig.from_env()
         self._flatten_mono = 0.0
+        self._max_loss_cfg = MaxLossConfig.from_env()
+        self._max_loss_tripped = False
         self._portfolio_names: list[str] = []
         self._ch_snapshot_mono = 0.0
         self._ch_hb_mono = 0.0
@@ -333,19 +337,40 @@ class MarketMakerRunner:
             "yes",
             "on",
         )
+        trend_on = os.environ.get("DERIBIT_MM_TREND_FAIR", "0").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
+        fair_on = os.environ.get("DERIBIT_MM_FAIR_MID", "0").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
         log.info(
-            "quote_model=%s max_layers=%s toxicity=%s mo_alpha=%s carry_target=%s "
-            "paper_sim_fills=%s strategy_id=%s "
+            "quote_model=%s max_layers=%s toxicity=%s mo_alpha=%s fair_mid=%s "
+            "carry_target=%s trend_fair=%s paper_sim_fills=%s strategy_id=%s "
             "(paper AS soak: QUOTE_MODEL=as — LIVE_ORDERS stays off for Cartea)",
             self.engine.config.quote_model,
             self.engine.config.max_layers,
             int(tox_on),
             int(mo_on),
+            int(fair_on),
             int(carry_on),
+            int(trend_on),
             int(self._paper_sim_fills),
             self._strategy_id,
         )
-        need_tape = tape_enabled() or self._basis_on or self._paper_sim_fills
+        need_tape = (
+            tape_enabled()
+            or self._basis_on
+            or self._paper_sim_fills
+            or tox_on
+            or mo_on
+            or fair_on
+        )
         if need_tape:
             try:
                 self._tape = TapeClient()
@@ -391,6 +416,11 @@ class MarketMakerRunner:
             self._flatten_cfg.enabled,
             self._flatten_cfg.cooldown_s,
             self._flatten_cfg.timeout_s,
+        )
+        log.info(
+            "max_loss_usd=%.2f flatten=%s (0=off; latch clears only on restart)",
+            self._max_loss_cfg.max_loss_usd,
+            int(self._max_loss_cfg.flatten),
         )
 
         # Poll health until ready (RPC fallback path when SHM not yet up)
@@ -453,15 +483,29 @@ class MarketMakerRunner:
                 if self.run_seconds is not None and (time.monotonic() - t0) >= self.run_seconds:
                     log.info("run_seconds=%.1f elapsed — stopping", self.run_seconds)
                     break
-                if kill_switch_active():
-                    log.warning("DERIBIT_MM_KILL=1 — cancel_all and pause quoting")
-                    self._cancel_book_once("kill_switch")
+                if kill_switch_active() or self._max_loss_tripped:
+                    why = (
+                        "max_loss_usd"
+                        if self._max_loss_tripped
+                        else "kill_switch"
+                    )
+                    log.warning(
+                        "%s — cancel_all and pause quoting (kill=%s max_loss_latched=%s)",
+                        why,
+                        int(kill_switch_active()),
+                        int(self._max_loss_tripped),
+                    )
+                    self._cancel_book_once(why)
                     time.sleep(min(1.0, float(self.loop.config.max_idle_s)))
                     continue
                 # Prefer SHM notify wakes; event_loop falls back to idle sleep-poll.
                 reason = self.loop.wait_events()
                 if reason == "fill":
                     self._emit_fills_ch()
+                    # Faster max-loss poll on fills than the idle PnL cadence.
+                    if self._max_loss_cfg.max_loss_usd > 0:
+                        self._log_pnl(names)
+                        last_pnl = time.monotonic()
                 self.md_cache.drain()
                 self._poll_and_requote(instruments, reason)
                 now = time.monotonic()
@@ -601,6 +645,7 @@ class MarketMakerRunner:
         )
         log.info("%s", snap.log_line())
         self._emit_account_ch(snap, pos_list)
+        self._maybe_trip_max_loss(snap, names)
 
     def _emit_fills_ch(self) -> None:
         """Best-effort fill sink on SHM fill wake — never blocks trading."""
@@ -746,6 +791,55 @@ class MarketMakerRunner:
             )
         except Exception:
             log.debug("clickhouse quote emit skipped", exc_info=True)
+
+    def _maybe_trip_max_loss(
+        self, snap: Any, names: list[str] | None = None
+    ) -> None:
+        """Latch hard USD max-loss kill from fee-on session/daily equity PnL."""
+        if self._max_loss_tripped:
+            return
+        cfg = self._max_loss_cfg
+        if cfg.max_loss_usd <= 0.0:
+            return
+        spot = 0.0
+        try:
+            if names:
+                instruments = [{"instrument_name": n} for n in names]
+                spot = float(self._spot(instruments) or 0.0)
+        except Exception:
+            spot = 0.0
+        if spot <= 0.0:
+            spot = float(self._spot_fallback or 0.0)
+        tripped, pnl_usd, src = max_loss_breach(
+            session_pnl_btc=getattr(snap, "session_pnl_btc", None),
+            daily_pnl_btc=getattr(snap, "daily_pnl_btc", None),
+            spot_usd=spot,
+            max_loss_usd=cfg.max_loss_usd,
+        )
+        if not tripped or pnl_usd is None:
+            return
+        self._max_loss_tripped = True
+        log.critical(
+            "MAX_LOSS_USD TRIPPED pnl_usd=%.4f limit=%.2f src=%s spot=%.2f "
+            "session_pnl_btc=%s daily_pnl_btc=%s — cancel + %s; disarm via "
+            "DERIBIT_MM_MAX_LOSS_USD=0 (or raise) + restart deribit-mm",
+            pnl_usd,
+            cfg.max_loss_usd,
+            src,
+            spot,
+            getattr(snap, "session_pnl_btc", None),
+            getattr(snap, "daily_pnl_btc", None),
+            "flatten" if cfg.flatten and self._flatten_cfg.enabled else "pause",
+        )
+        book_names = list(names or self._portfolio_names or [])
+        if cfg.flatten and self._flatten_cfg.enabled and book_names and spot > 0:
+            try:
+                self._auto_flatten(book_names, spot, reason="max_loss_usd")
+            except Exception:
+                log.warning("max_loss flatten failed", exc_info=True)
+                self._cancel_book_once("max_loss_usd")
+        else:
+            self._cancel_book_once("max_loss_usd")
 
     def _cancel_book_once(self, reason: str) -> None:
         """At most one cancel_all per cooldown window (portfolio / kill / stale)."""
@@ -1343,7 +1437,10 @@ class MarketMakerRunner:
         )
 
         stale_hit = False
-        quoted = 0
+        # intent = this-cycle names with ≥1 post-clip side surviving cancel/no_trade
+        # (dry→dry_run place; live→OE submit). quoted (log) = exchange presence only.
+        intent_n = 0
+        woken = 0
         hot_intents: list[Any] = []
         hot_ticks: dict[str, float] = {}
         for inst in instruments:
@@ -1383,16 +1480,22 @@ class MarketMakerRunner:
             recent_prints = None
             # Paper sim fills: drain tape every cycle (not only on requote) so
             # resting virtual quotes can fill between mid-drift wakes.
+            # When TOXICITY=1 use full TTL window (same as quote path); otherwise
+            # cursor drain for Cartea. Matching must still run with tox on.
             if (
                 self._paper_sim_fills
                 and not live_orders_enabled()
                 and self._tape is not None
-                and not self._tox_on
             ):
                 try:
-                    recent_prints = self._tape.recent_prints(
-                        name, window_s=self._tape_window_s
-                    )
+                    if self._tox_on:
+                        recent_prints = self._tape.recent_window(
+                            name, window_s=self._tape_window_s
+                        )
+                    else:
+                        recent_prints = self._tape.recent_prints(
+                            name, window_s=self._tape_window_s
+                        )
                 except Exception:
                     log.debug("tape recent_prints failed name=%s", name, exc_info=True)
                     recent_prints = None
@@ -1418,6 +1521,7 @@ class MarketMakerRunner:
                         log.debug("paper snap refresh failed", exc_info=True)
             if mid is None or not self.loop.should_requote(name, mid, reason):
                 continue
+            woken += 1
             self.loop.set_inflight(name, True)
             try:
                 # Refund this name's resting clips (charged book-wide at cycle start)
@@ -1528,6 +1632,7 @@ class MarketMakerRunner:
                     **carry_kwargs,
                 )
                 self._maybe_log_mo_alpha(name, intent, recent_prints)
+                self._maybe_log_trend_fair(name, intent)
                 self._maybe_log_basis(name, intent, bn)
                 if intent.bids and bid_clips_left <= 0:
                     intent.bids = []
@@ -1559,7 +1664,15 @@ class MarketMakerRunner:
                 )
                 bid_clips_left = max(0, bid_clips_left - len(intent.bids))
                 ask_clips_left = max(0, ask_clips_left - len(intent.asks))
-                quoted += 1
+                # intent_n: surviving place sides only (not cancel/no_trade/empty).
+                if (
+                    (intent.bids or intent.asks)
+                    and not getattr(intent, "cancel_all", False)
+                    and not getattr(intent, "cancel_instrument", False)
+                    and not getattr(intent, "no_trade", False)
+                    and not getattr(intent, "flatten_required", False)
+                ):
+                    intent_n += 1
                 if intent.mid is not None:
                     self.loop.mark_quoted(name, intent.mid)
             finally:
@@ -1575,13 +1688,42 @@ class MarketMakerRunner:
             except Exception:
                 log.debug("hot_ctrl publish failed", exc_info=True)
 
-        if quoted:
+        # resting = portfolio names with ≥1 OE open order (live only).
+        # quoted (operator-facing) == resting: never count dry_run phantoms as
+        # quoted while LIVE_ORDERS=0 (Deribit UI empty ⇒ quoted=0/n).
+        live = live_orders_enabled()
+        resting = 0
+        if live:
+            try:
+                oo_end = [
+                    o for o in (self.gw.open_orders() or []) if isinstance(o, dict)
+                ]
+                name_set = set(names)
+                resting = len(
+                    {
+                        str(o.get("instrument_name") or "")
+                        for o in oo_end
+                        if str(o.get("instrument_name") or "") in name_set
+                        and self._order_side(o) in ("buy", "sell")
+                    }
+                )
+            except Exception:
+                log.debug("resting open_orders count failed", exc_info=True)
+                resting = 0
+        quoted = resting if live else 0
+
+        # Always log when any name was woken (incl. cancel-only → quoted=0/n).
+        if woken or resting:
             log.info(
-                "book net_delta_btc=%.6g pct_delta=%s quoted=%d/%d",
+                "book net_delta_btc=%.6g pct_delta=%s quoted=%d/%d intent=%d "
+                "resting=%d live=%s",
                 snap.net_delta_btc,
                 f"{100.0 * snap.pct_delta:.2f}%" if snap.pct_delta is not None else "n/a",
                 quoted,
                 n,
+                intent_n,
+                resting,
+                live,
             )
 
         if stale_hit and not self._stale_cancel_sent:
@@ -1658,6 +1800,44 @@ class MarketMakerRunner:
             reason or "-",
             len(getattr(intent, "bids", None) or ()),
             len(getattr(intent, "asks", None) or ()),
+        )
+
+    def _maybe_log_trend_fair(self, name: str, intent: Any) -> None:
+        """Info-log trend regulator snapshot on paper soak (throttled)."""
+        trend_on = os.environ.get("DERIBIT_MM_TREND_FAIR", "0").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
+        if not trend_on:
+            return
+        now = time.monotonic()
+        last = getattr(self, "_trend_log_mono", 0.0)
+        if now - float(last) < 5.0:
+            return
+        regime = str(getattr(intent, "trend_regime", "") or "")
+        z = getattr(intent, "trend_z", None)
+        skew = getattr(intent, "trend_skew_bps", None)
+        if not regime and z is None and skew is None:
+            return
+        self._trend_log_mono = now
+        log.info(
+            "trend_fair name=%s regime=%s z=%s zf_skew=%s q*=%s pad=%s fair=%s reason=%s",
+            name,
+            regime or "-",
+            None if z is None else f"{float(z):.3f}",
+            None if skew is None else f"{float(skew):.3f}",
+            None
+            if getattr(intent, "trend_q_target", None) is None
+            else f"{float(intent.trend_q_target):.5g}",
+            None
+            if getattr(intent, "trend_width_pad_bps", None) is None
+            else f"{float(intent.trend_width_pad_bps):.3f}",
+            None
+            if getattr(intent, "trend_fair", None) is None
+            else f"{float(intent.trend_fair):.2f}",
+            str(getattr(intent, "reason", "") or "-"),
         )
 
     def _maybe_log_mo_alpha(
@@ -1791,7 +1971,8 @@ class MarketMakerRunner:
             self._store_paper_quotes(intent)
             log.info(
                 "requote %s bids=%d asks=%d mid=%s reason=%s model=%s half_bps=%s "
-                "skew_bps=%s book_bps=%s bid_ro=%s ask_ro=%s xs=%s live=%s paper_sim=1",
+                "skew_bps=%s book_bps=%s bid_ro=%s ask_ro=%s xs=%s "
+                "trend=%s tz=%s tskew=%s tq=%s live=%s paper_sim=1",
                 name,
                 len(intent.bids),
                 len(intent.asks),
@@ -1808,6 +1989,16 @@ class MarketMakerRunner:
                 bool(getattr(intent, "ask_reduce_only", False))
                 or any(bool(getattr(x, "reduce_only", False)) for x in intent.asks),
                 getattr(intent, "xs_reason", None) or getattr(intent, "xs_band", None) or "-",
+                getattr(intent, "trend_regime", None) or "-",
+                None
+                if getattr(intent, "trend_z", None) is None
+                else f"{float(intent.trend_z):.2f}",
+                None
+                if getattr(intent, "trend_skew_bps", None) is None
+                else f"{float(intent.trend_skew_bps):.2f}",
+                None
+                if getattr(intent, "trend_q_target", None) is None
+                else f"{float(intent.trend_q_target):.5g}",
                 False,
             )
             return

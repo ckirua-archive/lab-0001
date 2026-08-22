@@ -44,8 +44,46 @@ class ExitBook:
     peak_px: float = float("nan")
     trail_stop: float = float("nan")
     trail_armed: bool = False
+    trail_armed_ts: float = float("nan")
     scaled_out: bool = False
     ref_high_at_fill: float = float("nan")
+
+
+def _trail_can_fire(
+    book: ExitBook,
+    *,
+    just_armed: bool,
+    block_trail_fire_same_eval: bool,
+    now: float | None,
+    trail_min_armed_s: float,
+) -> bool:
+    """Whether an armed trail may exit on this eval.
+
+    ``block_trail_fire_same_eval`` blocks the arming poll. ``trail_min_armed_s``
+    additionally requires the trail to have been armed for that many seconds
+    (needs ``now`` + ``trail_armed_ts``).
+    """
+    if not book.trail_armed:
+        return False
+    if just_armed and block_trail_fire_same_eval:
+        return False
+    min_armed = float(trail_min_armed_s)
+    if min_armed <= 0.0:
+        return True
+    if now is None or not np.isfinite(float(now)):
+        return False
+    armed_ts = float(book.trail_armed_ts)
+    if not np.isfinite(armed_ts):
+        return False
+    return (float(now) - armed_ts) >= min_armed
+
+
+def _mark_trail_armed(book: ExitBook, *, now: float | None) -> None:
+    book.trail_armed = True
+    if now is not None and np.isfinite(float(now)):
+        book.trail_armed_ts = float(now)
+    elif not np.isfinite(float(book.trail_armed_ts)):
+        book.trail_armed_ts = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,16 +191,33 @@ def evaluate_exit_with_fill(
     last: float | None = None,
     early_flatten: bool = False,
     stop_loss_frac: float | None = None,
+    exit_trail_activate_bps: float | None = None,
+    exit_trail_bps: float | None = None,
     trail_arm_eligible: bool = True,
     block_trail_fire_same_eval: bool = True,
+    now: float | None = None,
+    trail_min_armed_s: float = 0.0,
 ) -> list[ExitSlice]:
     """Return zero or more exit slices; mutates ``book`` trail/scale state.
 
     Bar path: pass OHLC. Live path: pass ``last`` (high/low/close can equal last).
     Priority: hard SL → fixed fraction TP (timeout mode) → structured → timeout.
     ``early_flatten`` (trail only): force flat at close if trail never armed.
+    ``exit_trail_activate_bps`` / ``exit_trail_bps`` override params when set
+    (live freezes vol-scaled values per fill).
+    ``trail_min_armed_s``: once armed, wait this many seconds before trail fire
+    (requires ``now``); same-eval arm+fire remains blocked when
+    ``block_trail_fire_same_eval``.
     """
     mode = normalize_exit_mode(p)
+    trail_act_bps = (
+        float(exit_trail_activate_bps)
+        if exit_trail_activate_bps is not None
+        else float(p.exit_trail_activate_bps)
+    )
+    trail_bps = (
+        float(exit_trail_bps) if exit_trail_bps is not None else float(p.exit_trail_bps)
+    )
     px_hi = float(high)
     px_lo = float(low)
     px_cl = float(close)
@@ -225,11 +280,17 @@ def evaluate_exit_with_fill(
             and np.isfinite(px_hi)
         ):
             if px_hi >= float(book.tp_px):
-                book.trail_armed = True
+                _mark_trail_armed(book, now=now)
                 just_armed = True
                 book.peak_px = max(float(book.peak_px), float(book.tp_px), px_hi)
-        if book.trail_armed and not (just_armed and block_trail_fire_same_eval):
-            trail = float(book.peak_px) * (1.0 - float(p.exit_trail_bps) * 1e-4)
+        if _trail_can_fire(
+            book,
+            just_armed=just_armed,
+            block_trail_fire_same_eval=block_trail_fire_same_eval,
+            now=now,
+            trail_min_armed_s=trail_min_armed_s,
+        ):
+            trail = float(book.peak_px) * (1.0 - float(trail_bps) * 1e-4)
             book.trail_stop = trail
             if np.isfinite(px_lo) and px_lo <= trail:
                 slc = _fee_gated_slice(
@@ -283,7 +344,7 @@ def evaluate_exit_with_fill(
 
     if mode == "trail":
         out_t: list[ExitSlice] = []
-        act = float(fill_px) * (1.0 + float(p.exit_trail_activate_bps) * 1e-4)
+        act = float(fill_px) * (1.0 + float(trail_act_bps) * 1e-4)
         # Fixed partial TP (before / independent of trail arm).
         partial_bps = p.exit_partial_tp_bps
         if (
@@ -308,7 +369,7 @@ def evaluate_exit_with_fill(
                     out_t.append(slc)
         just_armed = False
         if trail_arm_eligible and not book.trail_armed and book.peak_px >= act:
-            book.trail_armed = True
+            _mark_trail_armed(book, now=now)
             just_armed = True
         if (
             just_armed
@@ -333,8 +394,14 @@ def evaluate_exit_with_fill(
             )
             if slc is not None:
                 out_t.append(slc)
-        if book.trail_armed and not (just_armed and block_trail_fire_same_eval):
-            trail = float(book.peak_px) * (1.0 - float(p.exit_trail_bps) * 1e-4)
+        if _trail_can_fire(
+            book,
+            just_armed=just_armed,
+            block_trail_fire_same_eval=block_trail_fire_same_eval,
+            now=now,
+            trail_min_armed_s=trail_min_armed_s,
+        ):
+            trail = float(book.peak_px) * (1.0 - float(trail_bps) * 1e-4)
             book.trail_stop = trail
             if np.isfinite(px_lo) and px_lo <= trail:
                 slc = _fee_gated_slice(

@@ -1,0 +1,16 @@
+{
+  "run_utc": "2026-08-20 22:24:07 UTC",
+  "live_unchanged": true,
+  "status": "blocked",
+  "deribit_mm_fills": 2296,
+  "usable_priced_fills": 98,
+  "quote_snapshots": 0,
+  "fills_markouts_table": true,
+  "fills_markouts_rows": 2,
+  "fills_markouts_complete_5s": 0,
+  "blockers": [
+    "usable priced fills=98 < 200 (total fills=2296; many size_delta/notify rows lack price/side)",
+    "fills_markouts complete_5s=0 < 50 (total markout rows=2; wait for fills to age +5s; filter live=0/1 as needed)",
+    "quote_snapshots empty \u2014 cannot attribute tox widen/pause at fill"
+  ]
+}

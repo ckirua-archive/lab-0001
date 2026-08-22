@@ -1,0 +1,13 @@
+[Unit]
+Description=Stink-quoter gateway watchdog timer (every 1 min)
+Requires=stink-quoter-gateway-watchdog.service
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=1min
+AccuracySec=15s
+Persistent=true
+Unit=stink-quoter-gateway-watchdog.service
+
+[Install]
+WantedBy=timers.target

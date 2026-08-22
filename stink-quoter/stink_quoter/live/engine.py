@@ -45,8 +45,9 @@ log = logging.getLogger("stink_quoter.live.engine")
 def vol5_lb48_lvn_params(*, equity_usd: float | None = None) -> StinkParams:
     """Research promote candidate: volume bars V=5 (USD-scaled), lb=48, lvn.
 
-    Exit: trail after +12 bps by 6 bps (else 15m timeout) with min 8 bps gross
-    at trail stop so mkt exits clear maker+taker fees. Was +8/−4 (too tight live).
+    Exit: trail after +20 bps by 10 bps (else timeout) with min 18 bps gross
+    at trail stop so mkt exits clear round-trip fees. Was +12/−6 / min 8
+    (fee-killed trails) and earlier +8/−4 (too tight live).
     """
     p = multipair_paper_params(equity_usd=equity_usd)
     return p.with_updates(
@@ -62,9 +63,9 @@ def vol5_lb48_lvn_params(*, equity_usd: float | None = None) -> StinkParams:
         max_positions=1,
         exit_mode="trail",
         exit_horizon_m=15,
-        exit_trail_activate_bps=12.0,
-        exit_trail_bps=6.0,
-        exit_min_gross_bps=8.0,
+        exit_trail_activate_bps=20.0,
+        exit_trail_bps=10.0,
+        exit_min_gross_bps=18.0,
         take_profit=None,
         stop_loss=None,
     )

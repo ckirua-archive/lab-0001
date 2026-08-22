@@ -1,0 +1,15 @@
+{
+  "method": "health",
+  "params": {},
+  "expected_keys": [
+    "ok",
+    "uptime_s",
+    "deadman",
+    "private_ws",
+    "spot_private_ws",
+    "rate_limit",
+    "impl",
+    "own_deadman"
+  ],
+  "expected": {"ok": true, "impl": "cpp26"}
+}

@@ -1,0 +1,9 @@
+{
+  "method": "futures.history_trades",
+  "params": {"symbol": "PF_XBTUSD"},
+  "expected_trade_keys": ["price", "volume", "ts", "side"],
+  "fixture_result": [
+    {"price": 42000.5, "volume": 0.01, "ts": 1700000000.5, "side": "b"},
+    {"price": 42001.0, "volume": 0.02, "ts": 1700000001.0, "side": "s"}
+  ]
+}

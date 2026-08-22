@@ -137,7 +137,10 @@ class SimAccount:
             hit = False
             reason = ""
             px = order.price
-            last_px = float(lasts.get(order.symbol) or book.last or 0.0)
+            # Trade-through only from explicit new prints (``last_trades``).
+            # Never fall back to ``book.last`` — public ticker last is sticky and
+            # would refill the same join price every poll.
+            last_px = float(lasts.get(order.symbol) or 0.0)
 
             if order.side == "buy":
                 if book.ask <= order.price + 1e-12:
@@ -262,7 +265,10 @@ class HybridBookFeed:
         self.require_pf = bool(require_pf)
         self.rng = random.Random(seed)
         self.t = 0.0
-        self._last_trade: dict[str, float] = {}
+        # Only *new* prints for trade-through. Sticky ticker.last must never
+        # refill the same resting join price every poll (paper soak bug).
+        self._pending_trades: dict[str, float] = {}
+        self._trade_seen_ts: dict[str, float] = {}
         self._synth = SyntheticBookFeed(
             instruments, seed=seed, half_spread_bps=half_spread_bps
         )
@@ -302,7 +308,10 @@ class HybridBookFeed:
                 self._synth._spot[und] = float(t.mid)
 
     def last_trades(self) -> dict[str, float]:
-        return dict(self._last_trade)
+        """Pop new prints since the previous call (empty when nothing fresh)."""
+        out = dict(self._pending_trades)
+        self._pending_trades.clear()
+        return out
 
     def step(self, dt_s: float = 1.0) -> dict[str, BookSnap]:
         want = [i.symbol for i in self.instruments]
@@ -315,6 +324,9 @@ class HybridBookFeed:
         # Always advance synth clock for missing names / time
         synth_books = self._synth.step(dt_s)
         self.t = self._synth.t
+        # Drop any unconsumed pending print from the prior step — trade-through
+        # is edge-triggered on a new public print, not level-triggered on last.
+        self._pending_trades.clear()
 
         out: dict[str, BookSnap] = {}
         for inst in self.instruments:
@@ -325,8 +337,6 @@ class HybridBookFeed:
                 out[sym] = snap
                 self.source_by_symbol[sym] = "public"
                 self._public_ok.add(sym)
-                if t.last > 0:
-                    self._last_trade[sym] = float(t.last)
             else:
                 out[sym] = synth_books[sym]
                 self.source_by_symbol[sym] = "synthetic"
@@ -343,11 +353,25 @@ class HybridBookFeed:
                     trades = self.md.recent_trades(sym)
                 except Exception:
                     continue
-                if trades:
-                    self._last_trade[sym] = float(trades[-1].price)
-                    # stamp last onto book snap
-                    b = out[sym]
-                    out[sym] = BookSnap(b.symbol, b.bid, b.ask, b.mid, b.ts, last=float(trades[-1].price))
+                if not trades:
+                    continue
+                seen = float(self._trade_seen_ts.get(sym, 0.0))
+                newest = trades[-1]
+                b = out[sym]
+                out[sym] = BookSnap(
+                    b.symbol, b.bid, b.ask, b.mid, b.ts, last=float(newest.price)
+                )
+                if seen <= 0.0:
+                    # Bootstrap watermark only — do not trade-through on cold start
+                    # against the whole public history window.
+                    self._trade_seen_ts[sym] = float(newest.ts)
+                    continue
+                fresh = [tr for tr in trades if float(tr.ts) > seen + 1e-9]
+                if not fresh:
+                    continue
+                hit = fresh[-1]
+                self._trade_seen_ts[sym] = float(hit.ts)
+                self._pending_trades[sym] = float(hit.price)
 
         # wall-clock pacing optional — caller may sleep; we just stamp
         _ = time.time()

@@ -1,0 +1,46 @@
+{
+  "method": "futures.ohlc",
+  "params": {"symbol": "PF_XBTUSD", "lookback_m": 2, "resolution": "1m"},
+  "exchange_payload": {
+    "candles": [
+      {
+        "time": 1700000060000,
+        "open": "42001.5",
+        "high": "42010",
+        "low": "41990.25",
+        "close": 42005.0,
+        "volume": "12.5",
+        "trades": 42
+      },
+      {
+        "time": 1700000000000,
+        "open": 42000,
+        "high": 42002,
+        "low": 41995,
+        "close": 42001.5,
+        "volume": 3.25,
+        "trades": "7"
+      }
+    ]
+  },
+  "expected": [
+    {
+      "ts": 1700000000,
+      "open": 42000.0,
+      "high": 42002.0,
+      "low": 41995.0,
+      "close": 42001.5,
+      "volume": 3.25,
+      "n_trades": 7
+    },
+    {
+      "ts": 1700000060,
+      "open": 42001.5,
+      "high": 42010.0,
+      "low": 41990.25,
+      "close": 42005.0,
+      "volume": 12.5,
+      "n_trades": 42
+    }
+  ]
+}

@@ -93,6 +93,12 @@ class EngineConfig:
     # When True with early_soft_frac>0: once |net|/soft >= early_soft_frac,
     # quote close-only (strict flat preference). Default False.
     strict_flat_early_soft: bool = False
+    # Flip / PF+FF churn (default off).
+    flip_cooldown_s: float = 0.0  # consumed by runner latch
+    inv_skew_loaded_mult: float = 1.0
+    pf_first: bool = False
+    ff_join_extra_bps: float = 0.0
+    ff_skip_add: bool = False
 
     @property
     def fee_floor_bps(self) -> float:
@@ -133,6 +139,12 @@ class QuoteIntent:
     quote_model: str = ""
     # Hard band quoted as soft because the flatten path is blocked.
     degraded_hard_band: bool = False
+    # Trend / fair regulator (KRAKEN_MM_TREND_FAIR=1; default off).
+    trend_regime: str = ""
+    trend_z: float | None = None
+    trend_skew_bps: float | None = None
+    trend_q_target: float | None = None
+    trend_width_pad_bps: float | None = None
 
 
 def _quantize_tick(price: float, tick: float) -> float:
@@ -384,6 +396,9 @@ class MarketMakerEngine:
 
     def __init__(self, config: EngineConfig | None = None) -> None:
         self.config = config or EngineConfig()
+        # Per-name trend regulator (noop unless KRAKEN_MM_TREND_FAIR=1).
+        self._trend_fair: dict[str, Any] = {}
+        self._last_trend_snap: dict[str, Any] = {}
 
     def compute_quotes(
         self,
@@ -409,7 +424,7 @@ class MarketMakerEngine:
         if model not in ("flat", "join_as"):
             model = "join_as"
         intent = QuoteIntent(symbol=name, quote_model=model)
-        _ = now or datetime.now(timezone.utc)
+        now = now or datetime.now(timezone.utc)
 
         if spot <= 0:
             intent.reason = "no_spot"
@@ -690,6 +705,25 @@ class MarketMakerEngine:
             intent.skew_bps = skew_bps
             intent.reason = "hedge_mode" if hedge_mode else "quote"
 
+        # Optional VWAP/EMA/HMA trend regulator (default OFF).
+        fair, half_bps, skew_bps = self._apply_trend_fair(
+            name,
+            mid=float(mid),
+            fair=float(fair),
+            half_bps=float(half_bps),
+            skew_bps=float(skew_bps),
+            soft_coin=float(soft_btc),
+            now=now,
+            intent=intent,
+        )
+        # Stronger lean when short/long (env KRAKEN_MM_INV_SKEW_LOADED_MULT).
+        loaded_mult = float(getattr(cfg, "inv_skew_loaded_mult", 1.0) or 1.0)
+        if loaded_mult > 0.0 and abs(loaded_mult - 1.0) > 1e-15:
+            if abs(float(portfolio_net_delta)) > 1e-15:
+                skew_bps = float(skew_bps) * loaded_mult
+                fair = float(mid) * (1.0 - float(skew_bps) * BP)
+        intent.skew_bps = skew_bps
+
         intent.half_bps = half_bps
         tick = float(meta.tick_size)
         # Venue lot is 10^-size_decimals (ETH PF_ = 3 → 0.001). Never send
@@ -948,10 +982,93 @@ class MarketMakerEngine:
             intent.reason = (
                 "early_soft" if outer_keep == 0 else "inv_outer_first"
             )
+        # PF-first: stagger dated FF L0 so it does not twin-join PF mid.
+        if bool(getattr(cfg, "pf_first", False)) and not bool(
+            getattr(meta, "is_perp", name.upper().startswith("PF_"))
+        ):
+            from kraken_mm.strategy.inventory_churn import (
+                apply_ff_join_stagger,
+                apply_ff_skip_add,
+            )
+
+            intent = apply_ff_join_stagger(
+                intent,
+                mid=float(mid),
+                tick=float(tick),
+                extra_bps=float(getattr(cfg, "ff_join_extra_bps", 0.0) or 0.0),
+                is_perp=False,
+                enabled=True,
+            )
+            intent = apply_ff_skip_add(
+                intent,
+                net=float(portfolio_net_delta),
+                is_perp=False,
+                enabled=bool(getattr(cfg, "ff_skip_add", False)),
+            )
         if not intent.bids and not intent.asks:
             intent.no_trade = True
             intent.reason = intent.reason or "empty_book"
         return intent
+
+    def _apply_trend_fair(
+        self,
+        name: str,
+        *,
+        mid: float,
+        fair: float,
+        half_bps: float,
+        skew_bps: float,
+        soft_coin: float,
+        now: datetime,
+        intent: QuoteIntent,
+    ) -> tuple[float, float, float]:
+        """Additive trend overlay behind ``KRAKEN_MM_TREND_FAIR`` (default off)."""
+        try:
+            from kraken_mm.strategy.trend_fair import (
+                apply_trend_fair_half_spread,
+                apply_trend_fair_reservation,
+                q_target_coin,
+                trend_fair_enabled,
+                TrendFairTracker,
+            )
+        except ImportError:
+            return fair, half_bps, skew_bps
+        if not trend_fair_enabled():
+            return fair, half_bps, skew_bps
+        tr = self._trend_fair.get(name)
+        if tr is None:
+            tr = TrendFairTracker.from_env()
+            self._trend_fair[name] = tr
+        try:
+            ts = float(now.timestamp())
+        except Exception:
+            ts = 0.0
+        try:
+            snap = tr.evaluate(float(mid), now=ts, soft_btc=float(soft_coin))
+        except Exception:
+            return fair, half_bps, skew_bps
+        self._last_trend_snap[name] = snap
+        intent.trend_regime = str(getattr(snap, "regime", "") or "")
+        intent.trend_z = float(getattr(snap, "z", 0.0) or 0.0)
+        intent.trend_skew_bps = float(getattr(snap, "skew_bps", 0.0) or 0.0)
+        intent.trend_width_pad_bps = float(getattr(snap, "width_pad_bps", 0.0) or 0.0)
+        q_tgt = 0.0
+        if str(getattr(snap, "regime", "")) == "reversion":
+            try:
+                q_tgt = float(q_target_coin(snap, soft_coin))
+            except Exception:
+                q_tgt = 0.0
+        intent.trend_q_target = q_tgt
+        try:
+            fair2 = apply_trend_fair_reservation(float(fair), float(mid), snap)
+            half2 = apply_trend_fair_half_spread(float(half_bps), snap)
+        except Exception:
+            return fair, half_bps, skew_bps
+        skew2 = float(skew_bps) + float(getattr(snap, "skew_bps", 0.0) or 0.0)
+        # Recompute skew vs mid when fair moved.
+        if float(mid) > 0.0 and math.isfinite(fair2):
+            skew2 = (float(mid) - float(fair2)) / float(mid) / BP
+        return float(fair2), float(half2), float(skew2)
 
     @staticmethod
     def _as_meta(instrument: InstrumentSpec | Mapping[str, Any]) -> InstrumentSpec:

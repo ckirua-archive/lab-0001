@@ -62,19 +62,42 @@ def signed_markout_bps(
 
 
 def fee_bps_from_row(row: Mapping[str, Any], *, mid: float | None = None) -> float | None:
+    """Fee as bps of fill notional.
+
+    Kraken Futures ``fee`` is quote-currency (USD). Dividing by coin size alone
+    (Deribit-style BTC fee / BTC size) yields nonsense ~price/BP figures.
+    """
     fee = row.get("fee_est_btc")
     if fee is None:
         fee = row.get("fee")
-    amt_btc = row.get("amount_btc")
-    if fee is None or amt_btc is None:
+    if fee is None:
+        return None
+    amt = row.get("amount")
+    if amt is None:
+        amt = row.get("amount_btc")
+    if amt is None:
         return None
     try:
         f = abs(float(fee))
-        a = abs(float(amt_btc))
+        a = abs(float(amt))
     except (TypeError, ValueError):
         return None
     if a <= 0.0:
         return None
+    px: float | None = None
+    if mid is not None:
+        try:
+            px = float(mid)
+        except (TypeError, ValueError):
+            px = None
+    if px is None or not (px > 0.0):
+        try:
+            px = float(row.get("price") or 0.0) or None
+        except (TypeError, ValueError):
+            px = None
+    if px is not None and px > 0.0:
+        return (f / (a * px)) / BP
+    # Last resort: fee already a fraction of coin notional.
     return (f / a) / BP
 
 

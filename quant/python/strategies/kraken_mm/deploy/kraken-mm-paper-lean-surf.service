@@ -1,0 +1,70 @@
+[Unit]
+Description=Kraken MM XBT lean-clip dense_grid paper soak (LIVE=0, no OE/gateway)
+After=network-online.target
+Wants=network-online.target
+# Isolated from kraken-mm LIVE and kraken-mm-paper-eth. Public REST + local paper only.
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+EnvironmentFile=-%h/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+
+# Identity / isolation (journal + state; never shares LIVE antifarm/watermark paths).
+SyslogIdentifier=kraken-mm-paper-lean-surf
+Environment=KRAKEN_MM_STRATEGY_ID=paper-lean-surf
+Environment=KRAKEN_MM_ANTIFARM=0
+Environment=KRAKEN_MM_ANTIFARM_STATE_PATH=%h/.local/state/kraken-mm-paper-lean-surf/antifarm.json
+Environment=KRAKEN_MM_FILL_WATERMARK_PATH=%h/.local/state/kraken-mm-paper-lean-surf/fill_watermark.json
+
+# Safety: public REST market data and local paper fills only — cannot OE.
+Environment=KRAKEN_MM_LIVE=0
+Environment=KRAKEN_MM_LIVE_ORDERS=0
+Environment=KRAKEN_MM_LIVE_EQUITY=0
+Environment=KRAKEN_MM_PUBLIC_MD=1
+Environment=KRAKEN_MM_LOOP=1
+Environment=KRAKEN_MM_MODE=public
+
+# Same XBT PF+Sep+Dec as LIVE (Dec book ~45bps; within opportunistic limit).
+Environment=KRAKEN_MM_INSTRUMENTS=PF_XBTUSD,FF_XBTUSD_261225,FF_XBTUSD_260925
+Environment=KRAKEN_MM_PORTFOLIO=all
+Environment=KRAKEN_MM_PORTFOLIO_MIN_NAMES=2
+Environment=KRAKEN_MM_PORTFOLIO_MAX_N=3
+
+# Research sizing freeze ($297 lean bands) + dense_grid promote recipe.
+Environment=KRAKEN_MM_EQUITY_USD=297
+Environment=KRAKEN_MM_CLIP_FOLLOWS_EQUITY=0
+Environment=KRAKEN_MM_CLIP_COIN=0.0001
+Environment=KRAKEN_MM_MAX_NET_DELTA_COIN=0.0029
+Environment=KRAKEN_MM_SOFT_NET_DELTA_FRAC=0.6
+Environment=KRAKEN_MM_MAX_POSITION_COIN=0.0029
+Environment=KRAKEN_MM_MAX_LAYERS=5
+Environment=KRAKEN_MM_LAYER_OFFSET_BPS=0,8,20,40,80
+Environment=KRAKEN_MM_INV_OUTER_FIRST=0
+Environment=KRAKEN_MM_EARLY_SOFT_FRAC=0.5
+Environment=KRAKEN_MM_MAX_SAME_SIDE_NON_RO=5
+Environment=KRAKEN_MM_MIN_LAYER_SEP_BPS=12.0
+Environment=KRAKEN_MM_WICK_STINK=0
+
+# Quote geometry aligned with LIVE join_as; book caps so Dec is not always skipped.
+Environment=KRAKEN_MM_QUOTE_MODEL=join_as
+Environment=KRAKEN_MM_QUOTE_BPS=3
+Environment=KRAKEN_MM_MAKER_FEE_BPS=2.0
+Environment=KRAKEN_MM_FEE_BUFFER_BPS=3.0
+Environment=KRAKEN_MM_BOOK_JOIN_BUFFER_BPS=1.5
+Environment=KRAKEN_MM_INVENTORY_SKEW_BPS=5.0
+Environment=KRAKEN_MM_PORTFOLIO_SKEW_BPS=8.0
+Environment=KRAKEN_MM_MAX_BOOK_SPREAD_BPS=55
+Environment=KRAKEN_MM_MAX_BOOK_SPREAD_BPS_BY_SYMBOL=PF_XBTUSD:55,FF_XBTUSD_261225:200,FF_XBTUSD_260925:600
+Environment=KRAKEN_MM_WIDE_BOOK_OPPORTUNISTIC_BPS=55
+
+ExecStartPre=/usr/bin/mkdir -p %h/.local/state/kraken-mm-paper-lean-surf
+ExecStart=/home/dev/.venvs/dev/bin/python -m kraken_mm --sim --public --loop -v
+Restart=on-failure
+RestartSec=15
+KillMode=mixed
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

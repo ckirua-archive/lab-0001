@@ -1,10 +1,12 @@
 """Live PF_ stink engine: long / short / both (max 1 global).
 
 Flow/LVN uses the same spot-trade proxy as research (documented). Exits:
-trail +8/−4 bps else 30m (long via exit_logic; short via exit_short).
+trail +20/−10 bps else timeout (long via exit_logic; short via exit_short),
+with exit_min_gross_bps fee floor.
 
 Entry pack (2026-08-13 live): sell_flow_arm off, profile_min_depth=0.012,
-profile_max_depth=0.03. Optional fee-hurdle cleaner via entry_size_mult.
+profile_max_depth=0.03. Placement: POC preferred, else OFIF gap / LVN
+(post-only maker). Optional fee-hurdle cleaner via entry_size_mult.
 """
 
 from __future__ import annotations
@@ -28,7 +30,11 @@ from stink_quoter.strategy.exit_logic import (
     init_exit_book,
 )
 from stink_quoter.strategy.multipair import scaled_profile_bin_size, scaled_volume_v
-from stink_quoter.strategy.profile import compute_profile_limits
+from stink_quoter.strategy.profile import (
+    compute_profile_limits,
+    pick_stink_limit_tagged,
+    profile_from_info_bars,
+)
 from stink_quoter.strategy.sizing import compute_size, open_book_risk_usd
 from stink_quoter.strategy.sim import (
     DenseBars,
@@ -42,12 +48,76 @@ from stink_quoter.strategy.sim import (
 from stink_quoter.strategy.stink import StinkParams
 
 from .exit_short import evaluate_short_exit, init_short_exit_book
-from .stop_loss import StopLossPolicy, current_rv_ratio
-from .profile_short import compute_short_profile_limits
+from .exit_profit import ExitProfitPolicy
+from .stop_loss import StopLossPolicy, TrailPolicy, current_rv_ratio
+from .profile_short import compute_short_profile_limits, pick_short_stink_limit_tagged
 from .rest import FutInstrumentMeta, round_fut_price, round_fut_size
 from .sim import _compute_short_features, completed_arm_context_features, short_armed
 
 log = logging.getLogger("stink_quoter.futures.live_engine")
+
+
+def _ofif_gap_mid(
+    bars: DenseBars, *, side: str, mid: float, band_lo: float, band_hi: float
+) -> float:
+    """Nearest active OFIF gap midpoint inside the depth band (maker entry)."""
+    n = len(bars.close)
+    if n < 3:
+        return float("nan")
+    try:
+        from stink_quoter.futures.inventory_mm.signals import compute_ofif_arrays
+    except Exception:
+        return float("nan")
+    ofif = compute_ofif_arrays(bars.open, bars.high, bars.low, bars.close, max_zones=30)
+    i = n - 1
+    if side == "long":
+        top = float(ofif.nearest_bottom_top[i])
+        bot = float(ofif.nearest_bottom_bottom[i])
+        if not (np.isfinite(top) and np.isfinite(bot)):
+            return float("nan")
+        gap = 0.5 * (top + bot)
+        if band_lo <= gap <= band_hi and gap < mid:
+            return float(gap)
+        return float("nan")
+    top = float(ofif.nearest_top_top[i])
+    bot = float(ofif.nearest_top_bottom[i])
+    if not (np.isfinite(top) and np.isfinite(bot)):
+        return float("nan")
+    gap = 0.5 * (top + bot)
+    if band_lo <= gap <= band_hi and gap > mid:
+        return float(gap)
+    return float("nan")
+
+
+def resolve_maker_entry_limit(
+    *,
+    profile_px: float,
+    profile_tag: str,
+    ofif_px: float,
+    mode: str,
+) -> tuple[float, str]:
+    """Prefer POC, then OFIF gap, then LVN when mode is poc_or_lvn / poc_lvn.
+
+    For plain ``poc`` / ``lvn`` / ``below_hvn``, keep the profile pick (OFIF only
+    inserts when hybrid mode would otherwise fall through past POC).
+    """
+    mode_l = mode.lower().strip()
+    if mode_l in ("poc_or_lvn", "poc_lvn"):
+        if profile_tag == "poc" and np.isfinite(profile_px):
+            return float(profile_px), "poc"
+        if np.isfinite(ofif_px):
+            return float(ofif_px), "ofif_gap"
+        if np.isfinite(profile_px) and profile_tag:
+            return float(profile_px), profile_tag
+        if np.isfinite(profile_px):
+            return float(profile_px), "lvn"
+        return float("nan"), ""
+    if np.isfinite(profile_px):
+        tag = profile_tag or mode_l
+        return float(profile_px), tag
+    if mode_l in ("poc_or_lvn", "poc_lvn", "lvn") and np.isfinite(ofif_px):
+        return float(ofif_px), "ofif_gap"
+    return float("nan"), ""
 
 SideMode = Literal["long_only", "short_only", "both"]
 
@@ -76,14 +146,21 @@ class FuturesExecPolicy:
 
     ``rearm_cooldown_s_after_trail`` blocks re-arm on a pair after *any* exit
     (trail / sl / timeout) via ``last_exit_ts`` — name kept for env compat.
+    ``min_rearm_gap_s`` is the don't-chase floor after any exit on that pair.
+    ``same_side_rearm_s``: after a *trail* exit, block re-entry on the *same*
+    side until this elapses (opposite side may arm after the min gap).
     ``min_hold_s`` suppresses trail/SL/timeout evaluation until fill age exceeds
     the hold (prevents same-poll trail arm on stale bid/ask extremes).
+    ``trail_min_armed_s``: after trail arms, require this many seconds before fire
+    (blocks arm+exit on consecutive polls once price is already through stop).
     """
 
     rearm_cooldown_s_after_trail: float = 0.0
     min_rearm_gap_s: float = 0.0
+    same_side_rearm_s: float = 0.0
     min_hold_s: float = 0.0
     exit_trail_arm_delay_s: float = 60.0
+    trail_min_armed_s: float = 0.0
     arm_cancel_mid_walk_bps: float = 0.0
     arm_cancel_adverse_bps: float = 0.0
 
@@ -99,6 +176,7 @@ class FutDesiredOrder:
     risk_usd: float
     sizing: str
     mid: float = float("nan")
+    placement: str = ""  # poc | lvn | ofif_gap | below_hvn | fixed_depth
 
 
 @dataclass(slots=True)
@@ -125,6 +203,9 @@ class FutLivePosition:
     exit_fee: float | None = None
     entry_fill_type: str = ""
     exit_fill_type: str = ""
+    # Fee-aware exit assumptions frozen at fill and persisted across restart.
+    entry_fee_bps_assumed: float | None = None
+    expected_exit_fee_bps: float | None = None
     entry_cli_ord_id: str = ""
     exit_cli_ord_id: str = ""
     funding_usd: float = 0.0
@@ -148,6 +229,9 @@ class FutLivePosition:
     exit_force_market: bool = False
     # Hard stop frozen at fill (None = use global params.stop_loss or off).
     stop_loss_frac: float | None = None
+    # Trail activate/trail bps frozen at fill (vol-scaled); None → params.
+    exit_trail_activate_bps: float | None = None
+    exit_trail_bps: float | None = None
 
 
 def _opt_finite(x: float | None) -> float | None:
@@ -219,6 +303,9 @@ class FutEngineState:
     last_trail_exit_ts: dict[str, float] = field(default_factory=dict)
     # Last closed pair (blocks same winner re-arm until cooldown elapses).
     last_exit_pair: str = ""
+    # Per-pair last exit side (long|short) + reason — persist across restart.
+    last_exit_side: dict[str, str] = field(default_factory=dict)
+    last_exit_reason: dict[str, str] = field(default_factory=dict)
 
     @property
     def open_positions(self) -> list[FutLivePosition]:
@@ -237,7 +324,7 @@ class FutEngineState:
 def futures_live_params(*, equity_usd: float = 100.0) -> StinkParams:
     """Risk-capped params for ~$100 flex collateral (research vol5_lb48_lvn).
 
-    Hard stop: ``stop_loss=None`` (trail +30m timeout only). Sizing still uses
+    Hard stop: ``stop_loss=None`` (trail + timeout only). Sizing still uses
     ``risk_stop_frac`` (1%) for position budget math. Enable vol-scaled hard
     stops via ``STINK_FUTURES_STOP_LOSS=vol`` in live_runner — never a uniform
     fixed 1% on all PF_ names (HYPE-style alts need wider or no hard stop).
@@ -253,10 +340,14 @@ def futures_live_params(*, equity_usd: float = 100.0) -> StinkParams:
         max_positions=1,
         # Drop BTC-ish base qty cap; PF sizes are coin units across majors.
         max_base_qty=None,
-        # Live promote 2026-08-10: exit timeout 15m → 30m (trail +8/−4 unchanged).
+        # Live promote 2026-08-10: exit timeout 15m → 30m (trail widened later).
         exit_horizon_m=30,
-        # Trail gross floor: block fee-eating mkt exits (wired in exit_short / exit_logic).
-        exit_min_gross_bps=8.0,
+        # Trail / fee floor (2026-08-20): +20/−10, min gross 18 bps (was +12/−6 / 8).
+        exit_trail_activate_bps=20.0,
+        exit_trail_bps=10.0,
+        exit_min_gross_bps=18.0,
+        # Maker entry at POC else LVN / OFIF gap (post-only GTC).
+        placement_mode="poc_or_lvn",
         # Live promote 2026-08-13: entry pack (flow_off + min_depth=0.012).
         sell_flow_arm=False,
         profile_min_depth=0.012,
@@ -276,6 +367,8 @@ class FuturesLiveEngine:
         exec_policy: FuturesExecPolicy | None = None,
         entry_size_mult: Callable[[dict[str, Any]], float] | None = None,
         stop_loss_policy: StopLossPolicy | None = None,
+        trail_policy: TrailPolicy | None = None,
+        exit_profit_policy: ExitProfitPolicy | None = None,
     ) -> None:
         params.validate()
         self.params = params
@@ -286,10 +379,18 @@ class FuturesLiveEngine:
         self.exec_policy = exec_policy or FuturesExecPolicy()
         self.entry_size_mult = entry_size_mult
         self.stop_loss_policy = stop_loss_policy or StopLossPolicy()
+        self.trail_policy = trail_policy or TrailPolicy(
+            mode="vol",
+            base_activate_bps=float(params.exit_trail_activate_bps),
+            base_trail_bps=float(params.exit_trail_bps),
+        )
+        self.exit_profit_policy = exit_profit_policy
         self.markets: dict[str, RollingMarket] = {p: RollingMarket(pair=p) for p in pairs}
         self.state = FutEngineState(params=params, mode=mode)
         self._long_cache: dict[str, float] = {}
         self._short_cache: dict[str, float] = {}
+        self._long_place_cache: dict[str, str] = {}
+        self._short_place_cache: dict[str, str] = {}
         self._cache_ts: dict[str, int] = {}
         self._hurdle_by_key: dict[tuple[str, str], dict[str, Any]] = {}
 
@@ -315,6 +416,33 @@ class FuturesLiveEngine:
             return 0.0
         return mult
 
+    @staticmethod
+    def _norm_side(side: str) -> str:
+        s = str(side or "").lower()
+        if s in ("long", "buy", "b"):
+            return "long"
+        if s in ("short", "sell", "s"):
+            return "short"
+        return s
+
+    def stamp_exit_rearm(
+        self,
+        pair: str,
+        *,
+        side: str,
+        reason: str,
+        now: float | None = None,
+    ) -> None:
+        """Record exit clocks used by rearm / same-side gates (restart-safe)."""
+        now_f = float(now if now is not None else time.time())
+        p = str(pair)
+        self.state.last_exit_ts[p] = now_f
+        self.state.last_exit_pair = p
+        self.state.last_exit_side[p] = self._norm_side(side)
+        self.state.last_exit_reason[p] = str(reason or "")
+        if "trail" in str(reason).lower():
+            self.state.last_trail_exit_ts[p] = now_f
+
     def pair_rearm_blocked(self, pair: str, *, now: float) -> bool:
         """True if cooldown / don't-chase blocks a new arm on ``pair``."""
         pol = self.exec_policy
@@ -327,11 +455,51 @@ class FuturesLiveEngine:
             return True
         return False
 
+    def same_side_rearm_blocked(self, pair: str, *, side: str, now: float) -> bool:
+        """After a trail exit, block same-side re-entry until ``same_side_rearm_s``.
+
+        Opposite side is allowed once ``pair_rearm_blocked`` clears (signal flip).
+        Legacy state (trail clock without side/reason) blocks *both* sides until
+        the window clears — safer than allowing an immediate same-dir reopen.
+        """
+        pol = self.exec_policy
+        block_s = float(pol.same_side_rearm_s)
+        if block_s <= 0.0 or not pair:
+            return False
+        reason = str(self.state.last_exit_reason.get(pair) or "")
+        if not reason and pair in self.state.last_trail_exit_ts:
+            reason = "trail"
+        if "trail" not in reason.lower():
+            return False
+        last_side = self._norm_side(self.state.last_exit_side.get(pair, ""))
+        want = self._norm_side(side)
+        # Known opposite side → allow; unknown legacy side → block both.
+        if last_side and want and last_side != want:
+            return False
+        t0 = self.state.last_exit_ts.get(pair)
+        if t0 is None:
+            t0 = self.state.last_trail_exit_ts.get(pair)
+        if t0 is None:
+            return False
+        return (float(now) - float(t0)) < block_s
+
     def same_winner_rearm_blocked(self, pair: str, *, now: float) -> bool:
         """True when ``pair`` was just exited and is still the signal winner."""
         if not pair or pair != self.state.last_exit_pair:
             return False
         return self.pair_rearm_blocked(pair, now=now)
+
+    def entry_rearm_block_reason(
+        self, pair: str, *, side: str, now: float
+    ) -> str | None:
+        """Return skip reason for place/arm path, or None if entry allowed."""
+        if self.pair_rearm_blocked(pair, now=now):
+            return "rearm_cooldown"
+        if self.same_winner_rearm_blocked(pair, now=now):
+            return "same_winner_rearm"
+        if self.same_side_rearm_blocked(pair, side=side, now=now):
+            return "same_side_rearm"
+        return None
 
     def mid_walk_cancel_resting(
         self,
@@ -377,6 +545,8 @@ class FuturesLiveEngine:
         mid_at_arm: float | None = None,
         depth_at_arm: float | None = None,
         rv_ratio: float | None = None,
+        entry_fee_bps_assumed: float | None = None,
+        expected_exit_fee_bps: float | None = None,
     ) -> FutLivePosition:
         now = float(now if now is not None else time.time())
         side_l = "long" if side in ("long", "buy") else "short"
@@ -388,6 +558,23 @@ class FuturesLiveEngine:
             rv_ratio=float(rv_ratio),
             params=self.params,
         )
+        act_bps, trail_bps = self.trail_policy.resolve_at_fill(rv_ratio=float(rv_ratio))
+        if self.exit_profit_policy is not None:
+            assumed_entry_bps = self.exit_profit_policy.entry_fee_bps(
+                entry_fee=entry_fee,
+                entry_px=float(fill_px),
+                qty=float(size),
+                entry_fill_type=entry_fill_type,
+                assumed_bps=entry_fee_bps_assumed,
+            )
+            assumed_exit_bps = (
+                float(expected_exit_fee_bps)
+                if expected_exit_fee_bps is not None
+                else self.exit_profit_policy.expected_exit_fee_bps()
+            )
+        else:
+            assumed_entry_bps = entry_fee_bps_assumed
+            assumed_exit_bps = expected_exit_fee_bps
         if side_l == "long":
             book = init_exit_book(self.params, fill_px=float(fill_px), ref_high=ref_v)
         else:
@@ -412,6 +599,8 @@ class FuturesLiveEngine:
             orig_size=float(size),
             entry_fee=float(entry_fee) if entry_fee is not None else None,
             entry_fill_type=str(entry_fill_type or ""),
+            entry_fee_bps_assumed=assumed_entry_bps,
+            expected_exit_fee_bps=assumed_exit_bps,
             entry_cli_ord_id=str(entry_cli_ord_id or ""),
             arm_ts=float(arm_ts) if arm_ts is not None and float(arm_ts) > 0 else 0.0,
             limit_px=(
@@ -426,6 +615,8 @@ class FuturesLiveEngine:
             ),
             depth_at_arm=arm_depth,
             stop_loss_frac=stop_frac,
+            exit_trail_activate_bps=float(act_bps),
+            exit_trail_bps=float(trail_bps),
         )
         delay = float(self.exec_policy.exit_trail_arm_delay_s)
         pos.trail_arm_eligible_ts = now if delay <= 0.0 else now + delay
@@ -433,7 +624,7 @@ class FuturesLiveEngine:
         ttf = _time_to_fill_s(pos.arm_ts, pos.fill_ts)
         log.info(
             "FILL side=%s pair=%s px=%.6g size=%.8g depth=%.4f oid=%s fee=%s type=%s "
-            "ttf=%s stop_loss=%s rv_ratio=%.3f",
+            "ttf=%s stop_loss=%s trail=+%.0f/-%.0f rv_ratio=%.3f",
             side_l,
             pair,
             fill_px,
@@ -444,9 +635,59 @@ class FuturesLiveEngine:
             entry_fill_type or "-",
             f"{ttf:.3f}" if ttf is not None else "-",
             f"{stop_frac:.4f}" if stop_frac is not None else "off",
+            float(act_bps),
+            float(trail_bps),
             float(rv_ratio),
         )
         return pos
+
+    def exit_profit_decision(
+        self,
+        pos: FutLivePosition,
+        *,
+        exit_px: float,
+        reason: str,
+        market_fallback: bool = False,
+        force_timeout: bool = False,
+    ) -> dict[str, float | bool]:
+        """Evaluate and log the fee-aware exit gate for one executable price."""
+        policy = self.exit_profit_policy
+        if policy is None or not policy.enabled or reason == "sl" or force_timeout:
+            allowed = True
+            if policy is None:
+                return {"allowed": allowed}
+        assert policy is not None
+        entry_bps = policy.entry_fee_bps(
+            entry_fee=pos.entry_fee,
+            entry_px=pos.fill_px,
+            qty=pos.orig_size or pos.size,
+            entry_fill_type=pos.entry_fill_type,
+            assumed_bps=pos.entry_fee_bps_assumed,
+        )
+        decision = policy.evaluate(
+            side=pos.side,
+            entry_px=pos.fill_px,
+            exit_px=float(exit_px),
+            entry_fee_bps=entry_bps,
+            market_fallback=market_fallback,
+            expected_exit_fee_bps=pos.expected_exit_fee_bps,
+        )
+        if reason == "sl" or force_timeout:
+            decision["allowed"] = True
+        log.info(
+            "EXIT_PROFIT pair=%s reason=%s gross_bps=%.2f entry_fee_bps=%.2f "
+            "expected_exit_fee_bps=%.2f expected_net_bps=%.2f required_net_bps=%.2f "
+            "allowed=%s",
+            pos.pair,
+            reason,
+            float(decision["gross_bps"]),
+            float(decision["entry_fee_bps"]),
+            float(decision["expected_exit_fee_bps"]),
+            float(decision["expected_net_bps"]),
+            float(decision["required_net_bps"]),
+            bool(decision["allowed"]),
+        )
+        return decision
 
     def close_position(
         self,
@@ -493,10 +734,7 @@ class FuturesLiveEngine:
             self.state.day_key = day
             self.state.day_pnl = 0.0
         self.state.day_pnl += float(pnl)
-        self.state.last_exit_ts[pos.pair] = float(now)
-        self.state.last_exit_pair = str(pos.pair)
-        if "trail" in str(reason).lower():
-            self.state.last_trail_exit_ts[pos.pair] = float(now)
+        self.stamp_exit_rearm(pos.pair, side=pos.side, reason=reason, now=now)
         entry_ttf = _time_to_fill_s(pos.arm_ts, pos.fill_ts)
         exit_ttf = _time_to_fill_s(pos.exit_arm_ts, now)
         log.info(
@@ -553,7 +791,15 @@ class FuturesLiveEngine:
         p = self.params
         min_hold = float(self.exec_policy.min_hold_s)
         horizon_s = float(p.exit_horizon_m) * 60.0
-        defer_cap_s = horizon_s + 1800.0  # +30m beyond nominal horizon
+        profit_policy = self.exit_profit_policy
+        defer_cap_s = horizon_s + (
+            float(profit_policy.timeout_max_defer_s) if profit_policy is not None else 1800.0
+        )
+        eval_params = (
+            p.with_updates(exit_min_gross_bps=0.0)
+            if profit_policy is not None and profit_policy.enabled
+            else p
+        )
         for pos in list(self.state.open_positions):
             # Already sent reduce-only exit; wait for fee resolve / fill drain.
             if pos.exit_order_id or pos.exit_cli_ord_id or pos.exit_maker_oid:
@@ -573,10 +819,14 @@ class FuturesLiveEngine:
             kw = dict(
                 trail_arm_eligible=trail_arm_eligible,
                 block_trail_fire_same_eval=True,
+                exit_trail_activate_bps=pos.exit_trail_activate_bps,
+                exit_trail_bps=pos.exit_trail_bps,
+                now=float(now),
+                trail_min_armed_s=float(self.exec_policy.trail_min_armed_s),
             )
             if pos.side == "long":
                 slices = evaluate_exit_with_fill(
-                    p,
+                    eval_params,
                     book,
                     fill_px=pos.fill_px,
                     high=hi,
@@ -588,7 +838,7 @@ class FuturesLiveEngine:
                 )
             else:
                 slices = evaluate_short_exit(
-                    p,
+                    eval_params,
                     book,
                     fill_px=pos.fill_px,
                     high=hi,
@@ -599,6 +849,27 @@ class FuturesLiveEngine:
                     **kw,
                 )
             pos.exit_book = book
+            if slices and profit_policy is not None and profit_policy.enabled:
+                executable_px = (
+                    float(ticker.bid)
+                    if pos.side == "long" and ticker.bid > 0
+                    else float(ticker.ask)
+                    if pos.side == "short" and ticker.ask > 0
+                    else cl
+                )
+                gated = []
+                hard_timeout = float(now) >= float(pos.fill_ts) + defer_cap_s
+                for slc in slices:
+                    force_timeout = slc.reason == "timeout" and hard_timeout
+                    decision = self.exit_profit_decision(
+                        pos,
+                        exit_px=executable_px,
+                        reason=slc.reason,
+                        force_timeout=force_timeout,
+                    )
+                    if bool(decision["allowed"]):
+                        gated.append(slc)
+                slices = gated
             if timed_out and not slices:
                 max_exit = float(pos.fill_ts) + defer_cap_s
                 bump = 60.0
@@ -613,6 +884,10 @@ class FuturesLiveEngine:
                         if pos.side == "long"
                         else (pos.fill_px - cl) / pos.fill_px * 1e4,
                     )
+                elif float(now) >= max_exit:
+                    # The fee gate cannot create an unbounded hold. A timeout at
+                    # this hard deadline is forced on the next evaluation.
+                    pos.exit_ts = max_exit
                 continue
             if slices:
                 pos.pending_exit_reason = slices[0].reason
@@ -639,12 +914,15 @@ class FuturesLiveEngine:
 
     def _profile_limits(
         self, pair: str, market: RollingMarket, bars: DenseBars, feat_long: Any, feat_short: Any
-    ) -> tuple[float, float]:
+    ) -> tuple[float, float, str, str]:
         p = self.params
         last_ts = int(bars.ts[-1])
         if self._cache_ts.get(pair) == last_ts:
-            return float(self._long_cache.get(pair, float("nan"))), float(
-                self._short_cache.get(pair, float("nan"))
+            return (
+                float(self._long_cache.get(pair, float("nan"))),
+                float(self._short_cache.get(pair, float("nan"))),
+                str(self._long_place_cache.get(pair, "")),
+                str(self._short_place_cache.get(pair, "")),
             )
         btc_m = self.markets.get(self.btc_ref)
         btc_mid = float(btc_m.bars[-1].close) if btc_m and btc_m.bars else float(bars.close[-1])
@@ -653,40 +931,102 @@ class FuturesLiveEngine:
         vol_v = scaled_volume_v(pair_mid=pair_mid, btc_mid=btc_mid, base_v=float(p.volume_v))
         tr = self._trades(market)
         long_lim = short_lim = float("nan")
+        long_tag = short_tag = ""
         if len(tr) >= 50 and _placement_is_profile(p):
             info = build_info_bars(tr, kind=p.info_bar_kind, tick_n=p.tick_n, volume_v=vol_v)
-            longs = compute_profile_limits(
-                info,
-                bars.ts,
-                bars.close,
-                feat_long.ref_high,
-                mode=p.placement_mode,
-                lookback_bars=p.profile_lookback_bars,
-                bin_size=bin_sz,
-                bin_mode=p.profile_bin_mode,
-                min_depth=p.profile_min_depth,
-                max_depth=p.profile_max_depth,
-            )
-            shorts = compute_short_profile_limits(
-                info,
-                bars.ts,
-                bars.close,
-                feat_short.ref_low,
-                mode=p.placement_mode,
-                lookback_bars=p.profile_lookback_bars,
-                bin_size=bin_sz,
-                bin_mode=p.profile_bin_mode,
-                min_depth=p.profile_min_depth,
-                max_depth=p.profile_max_depth,
-            )
-            if len(longs):
-                long_lim = float(longs[-1])
-            if len(shorts):
-                short_lim = float(shorts[-1])
+            # Tagged pick on the latest completed info bar (same causality as arrays).
+            if len(info) >= max(8, p.profile_lookback_bars // 4):
+                prof = profile_from_info_bars(
+                    info,
+                    len(info),
+                    lookback_bars=p.profile_lookback_bars,
+                    bin_size=bin_sz,
+                    top_hvn=p.profile_top_hvn,
+                )
+                ref_h = float(feat_long.ref_high[-1]) if len(feat_long.ref_high) else pair_mid
+                ref_l = float(feat_short.ref_low[-1]) if len(feat_short.ref_low) else pair_mid
+                cl = float(bars.close[-1])
+                if np.isfinite(ref_h) and ref_h > 0:
+                    band_lo = ref_h * (1.0 - float(p.profile_max_depth))
+                    band_hi = ref_h * (1.0 - float(p.profile_min_depth))
+                    raw_px, raw_tag = pick_stink_limit_tagged(
+                        prof,
+                        close=cl,
+                        mode=p.placement_mode,
+                        min_px=band_lo * 0.98,
+                        max_px=max(band_hi, cl * 0.999),
+                        below_hvn_offset_bps=p.below_hvn_offset_bps,
+                    )
+                    if np.isfinite(raw_px) and band_lo <= raw_px <= band_hi and raw_px < cl:
+                        long_lim, long_tag = raw_px, raw_tag
+                    ofif_long = _ofif_gap_mid(
+                        bars, side="long", mid=cl, band_lo=band_lo, band_hi=band_hi
+                    )
+                    long_lim, long_tag = resolve_maker_entry_limit(
+                        profile_px=long_lim,
+                        profile_tag=long_tag,
+                        ofif_px=ofif_long,
+                        mode=p.placement_mode,
+                    )
+                if np.isfinite(ref_l) and ref_l > 0:
+                    band_lo = ref_l * (1.0 + float(p.profile_min_depth))
+                    band_hi = ref_l * (1.0 + float(p.profile_max_depth))
+                    raw_px, raw_tag = pick_short_stink_limit_tagged(
+                        prof,
+                        close=cl,
+                        mode=p.placement_mode,
+                        min_px=min(band_lo, cl * 1.001),
+                        max_px=band_hi * 1.02,
+                        above_hvn_offset_bps=p.below_hvn_offset_bps,
+                    )
+                    if np.isfinite(raw_px) and band_lo <= raw_px <= band_hi and raw_px > cl:
+                        short_lim, short_tag = raw_px, raw_tag
+                    ofif_short = _ofif_gap_mid(
+                        bars, side="short", mid=cl, band_lo=band_lo, band_hi=band_hi
+                    )
+                    short_lim, short_tag = resolve_maker_entry_limit(
+                        profile_px=short_lim,
+                        profile_tag=short_tag,
+                        ofif_px=ofif_short,
+                        mode=p.placement_mode,
+                    )
+            else:
+                longs = compute_profile_limits(
+                    info,
+                    bars.ts,
+                    bars.close,
+                    feat_long.ref_high,
+                    mode=p.placement_mode,
+                    lookback_bars=p.profile_lookback_bars,
+                    bin_size=bin_sz,
+                    bin_mode=p.profile_bin_mode,
+                    min_depth=p.profile_min_depth,
+                    max_depth=p.profile_max_depth,
+                )
+                shorts = compute_short_profile_limits(
+                    info,
+                    bars.ts,
+                    bars.close,
+                    feat_short.ref_low,
+                    mode=p.placement_mode,
+                    lookback_bars=p.profile_lookback_bars,
+                    bin_size=bin_sz,
+                    bin_mode=p.profile_bin_mode,
+                    min_depth=p.profile_min_depth,
+                    max_depth=p.profile_max_depth,
+                )
+                if len(longs):
+                    long_lim = float(longs[-1])
+                    long_tag = p.placement_mode.lower().strip()
+                if len(shorts):
+                    short_lim = float(shorts[-1])
+                    short_tag = p.placement_mode.lower().strip()
         self._long_cache[pair] = long_lim
         self._short_cache[pair] = short_lim
+        self._long_place_cache[pair] = long_tag
+        self._short_place_cache[pair] = short_tag
         self._cache_ts[pair] = last_ts
-        return long_lim, short_lim
+        return long_lim, short_lim, long_tag, short_tag
 
     def decide(self, tickers: dict[str, TickerSnap], *, now: float | None = None) -> list[FutDesiredOrder]:
         now = float(now if now is not None else time.time())
@@ -752,7 +1092,9 @@ class FuturesLiveEngine:
             rv_i = float(feat_long.rv[i]) if np.isfinite(feat_long.rv[i]) else float("nan")
             meta = self.meta.get(pair)
 
-            long_lim, short_lim = self._profile_limits(pair, market, bars, feat_long, feat_short)
+            long_lim, short_lim, long_tag, short_tag = self._profile_limits(
+                pair, market, bars, feat_long, feat_short
+            )
 
             if mode in ("long_only", "both"):
                 g_vol = vol_ok(i, feat_long, p)
@@ -761,13 +1103,17 @@ class FuturesLiveEngine:
                 decision["gates"]["long"] = {"vol": g_vol, "dd": g_dd, "sell_flow": g_sell}
                 if g_vol and g_dd and g_sell:
                     ref = float(feat_long.ref_high[i])
+                    place_tag = long_tag or ("fixed_depth" if not np.isfinite(long_lim) else p.placement_mode)
                     limit = long_lim if np.isfinite(long_lim) else (
                         ref * (1.0 - float(p.depths[0])) if np.isfinite(ref) else float("nan")
                     )
+                    if not np.isfinite(long_lim) and np.isfinite(limit):
+                        place_tag = "fixed_depth"
                     if np.isfinite(limit) and np.isfinite(ref) and ref > 0 and limit < mid:
                         if meta:
                             limit = round_fut_price(limit, meta.tick_size)
                         depth = (ref - limit) / ref
+                        vs_mid_bps = (mid - limit) / mid * 1e4 if mid > 0 else float("nan")
                         dec = compute_size(
                             p,
                             limit_px=limit,
@@ -796,28 +1142,34 @@ class FuturesLiveEngine:
                             **hurdle_meta,
                         }
                         if size > 0 and (p.max_notional is None or size * limit <= p.max_notional + 1e-9):
-                            od = FutDesiredOrder(
-                                pair=pair,
-                                side="buy",
-                                depth=float(depth),
-                                limit=float(limit),
-                                size=float(size),
-                                ref=ref,
-                                risk_usd=float(dec.risk_usd),
-                                sizing=dec.mode,
-                                mid=float(mid),
-                            )
-                            candidates.append((depth, od))
-                            decision["orders"].append(
-                                {
-                                    "side": "buy",
-                                    "limit": limit,
-                                    "size": size,
-                                    "size_mult": mult,
-                                    **hurdle_meta,
-                                }
-                            )
-                            decision["armed"] = True
+                            if self.same_side_rearm_blocked(pair, side="long", now=now):
+                                decision["gates"]["same_side_rearm"] = False
+                            else:
+                                od = FutDesiredOrder(
+                                    pair=pair,
+                                    side="buy",
+                                    depth=float(depth),
+                                    limit=float(limit),
+                                    size=float(size),
+                                    ref=ref,
+                                    risk_usd=float(dec.risk_usd),
+                                    sizing=dec.mode,
+                                    mid=float(mid),
+                                    placement=str(place_tag),
+                                )
+                                candidates.append((depth, od))
+                                decision["orders"].append(
+                                    {
+                                        "side": "buy",
+                                        "limit": limit,
+                                        "size": size,
+                                        "size_mult": mult,
+                                        "placement": place_tag,
+                                        "vs_mid_bps": vs_mid_bps,
+                                        **hurdle_meta,
+                                    }
+                                )
+                                decision["armed"] = True
                         elif mult <= 0.0:
                             decision["fee_hurdle"] = {"size_mult": mult, **hurdle_meta}
 
@@ -826,13 +1178,19 @@ class FuturesLiveEngine:
                 decision["gates"]["short"] = {"armed": ok_short}
                 if ok_short:
                     ref_l = float(feat_short.ref_low[i])
+                    place_tag = short_tag or (
+                        "fixed_depth" if not np.isfinite(short_lim) else p.placement_mode
+                    )
                     limit = short_lim if np.isfinite(short_lim) else (
                         ref_l * (1.0 + float(p.depths[0])) if np.isfinite(ref_l) else float("nan")
                     )
+                    if not np.isfinite(short_lim) and np.isfinite(limit):
+                        place_tag = "fixed_depth"
                     if np.isfinite(limit) and np.isfinite(ref_l) and ref_l > 0 and limit > mid:
                         if meta:
                             limit = round_fut_price(limit, meta.tick_size)
                         depth = (limit - ref_l) / ref_l
+                        vs_mid_bps = (limit - mid) / mid * 1e4 if mid > 0 else float("nan")
                         dec = compute_size(
                             p,
                             limit_px=limit,
@@ -861,28 +1219,34 @@ class FuturesLiveEngine:
                             **hurdle_meta,
                         }
                         if size > 0 and (p.max_notional is None or size * limit <= p.max_notional + 1e-9):
-                            od = FutDesiredOrder(
-                                pair=pair,
-                                side="sell",
-                                depth=float(depth),
-                                limit=float(limit),
-                                size=float(size),
-                                ref=ref_l,
-                                risk_usd=float(dec.risk_usd),
-                                sizing=dec.mode,
-                                mid=float(mid),
-                            )
-                            candidates.append((depth, od))
-                            decision["orders"].append(
-                                {
-                                    "side": "sell",
-                                    "limit": limit,
-                                    "size": size,
-                                    "size_mult": mult,
-                                    **hurdle_meta,
-                                }
-                            )
-                            decision["armed"] = True
+                            if self.same_side_rearm_blocked(pair, side="short", now=now):
+                                decision["gates"]["same_side_rearm"] = False
+                            else:
+                                od = FutDesiredOrder(
+                                    pair=pair,
+                                    side="sell",
+                                    depth=float(depth),
+                                    limit=float(limit),
+                                    size=float(size),
+                                    ref=ref_l,
+                                    risk_usd=float(dec.risk_usd),
+                                    sizing=dec.mode,
+                                    mid=float(mid),
+                                    placement=str(place_tag),
+                                )
+                                candidates.append((depth, od))
+                                decision["orders"].append(
+                                    {
+                                        "side": "sell",
+                                        "limit": limit,
+                                        "size": size,
+                                        "size_mult": mult,
+                                        "placement": place_tag,
+                                        "vs_mid_bps": vs_mid_bps,
+                                        **hurdle_meta,
+                                    }
+                                )
+                                decision["armed"] = True
                         elif mult <= 0.0:
                             decision["fee_hurdle"] = {"size_mult": mult, **hurdle_meta}
 
@@ -892,26 +1256,46 @@ class FuturesLiveEngine:
         candidates.sort(key=lambda x: (-x[0], 0 if x[1].side == "buy" else 1, x[1].pair))
         if candidates:
             winner = candidates[0][1]
-            if self.same_winner_rearm_blocked(winner.pair, now=now):
+            block = self.entry_rearm_block_reason(winner.pair, side=winner.side, now=now)
+            if block:
                 log.info(
-                    "skip arm pair=%s — same winner re-arm blocked (last_exit %.0fs ago)",
+                    "skip entry pair=%s reason=%s side=%s last_exit=%.0fs ago",
                     winner.pair,
+                    block,
+                    winner.side,
                     float(now) - float(self.state.last_exit_ts.get(winner.pair, now)),
                 )
             else:
+                vs_mid_bps = float("nan")
+                if np.isfinite(winner.mid) and winner.mid > 0 and np.isfinite(winner.limit):
+                    if winner.side == "buy":
+                        vs_mid_bps = (winner.mid - winner.limit) / winner.mid * 1e4
+                    else:
+                        vs_mid_bps = (winner.limit - winner.mid) / winner.mid * 1e4
+                log.info(
+                    "placement=%s side=%s pair=%s limit=%.6g mid=%.6g vs_mid_bps=%.1f depth=%.4f",
+                    winner.placement or self.params.placement_mode,
+                    winner.side,
+                    winner.pair,
+                    winner.limit,
+                    winner.mid if np.isfinite(winner.mid) else float("nan"),
+                    vs_mid_bps,
+                    winner.depth,
+                )
                 desired.append(winner)
         if desired:
             od = desired[0]
             hm = self._hurdle_by_key.get((od.pair, od.side), {})
             if hm.get("fee_action") is not None:
                 log.info(
-                    "ARM side=%s pair=%s limit=%.6g size=%.8g depth=%.4f "
+                    "ARM side=%s pair=%s limit=%.6g size=%.8g depth=%.4f placement=%s "
                     "fee_score=%s fee_action=%s size_mult=%s reason=%s",
                     od.side,
                     od.pair,
                     od.limit,
                     od.size,
                     od.depth,
+                    od.placement or self.params.placement_mode,
                     hm.get("fee_score"),
                     hm.get("fee_action"),
                     hm.get("fee_size_mult", hm.get("size_mult")),
@@ -919,12 +1303,13 @@ class FuturesLiveEngine:
                 )
             else:
                 log.info(
-                    "ARM side=%s pair=%s limit=%.6g size=%.8g depth=%.4f",
+                    "ARM side=%s pair=%s limit=%.6g size=%.8g depth=%.4f placement=%s",
                     od.side,
                     od.pair,
                     od.limit,
                     od.size,
                     od.depth,
+                    od.placement or self.params.placement_mode,
                 )
         return desired
 
@@ -953,4 +1338,5 @@ __all__ = [
     "approx_roundtrip_fees",
     "futures_live_params",
     "net_pnl_usd",
+    "resolve_maker_entry_limit",
 ]

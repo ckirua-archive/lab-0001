@@ -45,11 +45,13 @@ from stink_quoter.strategy.profile import compute_profile_limits
 from stink_quoter.data import load_trades
 
 from .data import FundingSeries, overlay_spot_flow
+from .exit_profit import ExitProfitPolicy
 from .exit_short import evaluate_short_exit, init_short_exit_book
 from .fees import FuturesCostModel, accrue_funding_over_hold, default_cost_model, liquidation_price
 from .inventory import InventoryPolicy
 from .markets import PF_TO_SPOT
 from .profile_short import compute_short_profile_limits, rolling_min_low
+from .stop_loss import TrailPolicy
 
 SideMode = Literal["long_only", "short_only", "both"]
 FillProfileName = Literal["optimistic", "live_like", "calibrated"]
@@ -358,6 +360,9 @@ class FutPosition:
     exit_is_maker: bool = False
     exit_delay_s: float = 0.0
     exit_fallback: bool = False
+    # Trail activate/trail bps frozen at fill (vol-scaled); None → params.
+    exit_trail_activate_bps: float | None = None
+    exit_trail_bps: float | None = None
 
 
 @dataclass(slots=True)
@@ -722,11 +727,20 @@ def run_futures_backtest(
     scale_in: ScaleInPolicy | None = None,
     inventory: InventoryPolicy | None = None,
     exit_execution: ExitExecutionPolicy | None = None,
+    trail_policy: TrailPolicy | None = None,
+    exit_profit_policy: ExitProfitPolicy | None = None,
 ) -> FuturesResult:
     """Shared-timeline multipair futures stink sim.
 
     ``fill_profile`` defaults to optimistic (same-bar arm+fill, maker entry).
     Pass ``fill_profile=\"live_like\"`` / ``\"calibrated\"`` or override knobs.
+
+    ``trail_policy`` (optional): freeze activate/trail bps per fill from
+    ``rv_ratio`` at entry (live parity). When None, exits use params trail.
+
+    ``exit_profit_policy`` replaces the gross-only hurdle with expected net bps
+    using the simulated maker/taker entry type and expected exit fee. Timeout
+    may defer only through ``timeout_max_defer_s``; SL always bypasses.
 
     Churn knobs (multipair slot steal / cancel-replace):
     - ``min_rest_bars``: bars a resting unfilled arm must sit before another
@@ -1124,6 +1138,11 @@ def run_futures_backtest(
             book = pos.exit_book
             assert book is not None
             pp_exit = _p_for(pos.pair)
+            pp_eval = (
+                pp_exit.with_updates(exit_min_gross_bps=0.0)
+                if exit_profit_policy is not None and exit_profit_policy.enabled
+                else pp_exit
+            )
             early_flat = False
             _em = str(pp_exit.exit_mode).lower().strip()
             if _em in ("trail", "trail_from_tp") and not book.trail_armed:
@@ -1147,7 +1166,7 @@ def run_futures_backtest(
                         early_flat = True
             if pos.side == "long":
                 slices = evaluate_exit_with_fill(
-                    pp_exit,
+                    pp_eval,
                     book,
                     fill_px=pos.fill_px,
                     high=hi,
@@ -1155,10 +1174,12 @@ def run_futures_backtest(
                     close=cl,
                     timed_out=(tsi >= pos.exit_ts),
                     early_flatten=early_flat,
+                    exit_trail_activate_bps=pos.exit_trail_activate_bps,
+                    exit_trail_bps=pos.exit_trail_bps,
                 )
             else:
                 slices = evaluate_short_exit(
-                    pp_exit,
+                    pp_eval,
                     book,
                     fill_px=pos.fill_px,
                     high=hi,
@@ -1166,8 +1187,36 @@ def run_futures_backtest(
                     close=cl,
                     timed_out=(tsi >= pos.exit_ts),
                     early_flatten=early_flat,
+                    exit_trail_activate_bps=pos.exit_trail_activate_bps,
+                    exit_trail_bps=pos.exit_trail_bps,
                 )
             pos.exit_book = book
+            if slices and exit_profit_policy is not None and exit_profit_policy.enabled:
+                entry_bps = (
+                    float(costs.taker_bps)
+                    if pos.entry_is_taker
+                    else float(costs.maker_bps)
+                )
+                hard_timeout_ts = (
+                    int(pos.exit_ts) + int(exit_profit_policy.timeout_max_defer_s)
+                )
+                gated = []
+                for slc in slices:
+                    if slc.reason == "sl":
+                        gated.append(slc)
+                        continue
+                    force_timeout = (
+                        slc.reason == "timeout" and tsi >= hard_timeout_ts
+                    )
+                    dec = exit_profit_policy.evaluate(
+                        side=pos.side,
+                        entry_px=pos.fill_px,
+                        exit_px=cl,
+                        entry_fee_bps=entry_bps,
+                    )
+                    if bool(dec["allowed"]) or force_timeout:
+                        gated.append(slc)
+                slices = gated
             remaining = float(pos.size)
             exit_reasons: list[str] = []
             for slc in slices:
@@ -1203,7 +1252,7 @@ def run_futures_backtest(
                 exit_reasons.append(str(slc.reason))
                 remaining -= qty
             if pos.pending_exit is None:
-                pos.size = remaining
+            pos.size = remaining
             if remaining > 1e-16:
                 still.append(pos)
             elif exit_reasons:
@@ -1298,7 +1347,7 @@ def run_futures_backtest(
                                 and limit_crosses_mid("long", limit, mid_d)
                             ):
                                 if not np.isfinite(depth):
-                                    depth = float((ref - limit) / ref)
+                                depth = float((ref - limit) / ref)
                                 sm = _size_mult_for(
                                     st,
                                     side="long",
@@ -1346,7 +1395,7 @@ def run_futures_backtest(
                                 and limit_crosses_mid("short", limit, mid_d)
                             ):
                                 if not np.isfinite(depth):
-                                    depth = float((limit - ref_l) / ref_l)
+                                depth = float((limit - ref_l) / ref_l)
                                 sm = _size_mult_for(
                                     st,
                                     side="short",
@@ -1398,7 +1447,7 @@ def run_futures_backtest(
             entry_is_taker: bool,
         ) -> bool:
             nonlocal next_entry_id
-            if len(open_pos) >= max_positions_global:
+                if len(open_pos) >= max_positions_global:
                 return False
             fill_px = _entry_px(side, float(limit))
             rv_i = (
@@ -1409,19 +1458,19 @@ def run_futures_backtest(
             open_risk = open_book_risk_usd(
                 [(pos.size, pos.fill_px) for pos in open_pos], p
             )
-            dec = compute_size(
-                p,
+                dec = compute_size(
+                    p,
                 limit_px=fill_px,
-                mid_px=mid,
-                depth=depth,
-                size_fraction=float(size_frac[0]),
-                hour=int(st.feat_long.hours[j]),
-                rv=rv_i,
-                rv_thr=float(st.feat_long.rv_thr),
-                n_open=len(open_pos),
-                open_risk_usd=open_risk,
-            )
-            if dec.size <= 0:
+                    mid_px=mid,
+                    depth=depth,
+                    size_fraction=float(size_frac[0]),
+                    hour=int(st.feat_long.hours[j]),
+                    rv=rv_i,
+                    rv_thr=float(st.feat_long.rv_thr),
+                    n_open=len(open_pos),
+                    open_risk_usd=open_risk,
+                )
+                if dec.size <= 0:
                 return False
             # EV / skip filter: size_mult from decide bar (j - arm_delay).
             decide_j = int(j) - delay
@@ -1472,20 +1521,20 @@ def run_futures_backtest(
                 arr = st.exit_tp_long if side == "long" else st.exit_tp_short
                 if arr is not None and 0 <= int(j) < len(arr) and np.isfinite(arr[j]):
                     tp_override = float(arr[j])
-            if side == "long":
+                if side == "long":
                 book = init_exit_book(
                     p, fill_px=fill_px, ref_high=float(ref), tp_px=tp_override
                 )
-            else:
+                else:
                 book = init_short_exit_book(
                     p, fill_px=fill_px, ref_low=float(ref), tp_px=tp_override
                 )
-            liq = liquidation_price(
-                side=side,
+                liq = liquidation_price(
+                    side=side,
                 entry_px=fill_px,
-                leverage=float(leverage),
-                maintenance_margin=maintenance_margin,
-            )
+                    leverage=float(leverage),
+                    maintenance_margin=maintenance_margin,
+                )
             # Optional longer timeout when entry was maker (research / Phase 5).
             # Per-pair exit_horizon overlays apply here; trail stays on shared ``p``.
             pp = _p_for(st.pair)
@@ -1498,27 +1547,38 @@ def run_futures_backtest(
             else:
                 pos_exit_secs = int(pp.exit_horizon_m) * 60
             already_full = sized + 1e-15 >= target
-            open_pos.append(
-                FutPosition(
-                    pair=st.pair,
-                    side=side,
-                    fill_i=j,
-                    fill_ts=tsi,
+            trail_act: float | None = None
+            trail_bps: float | None = None
+            if trail_policy is not None:
+                rv_thr = float(st.feat_long.rv_thr)
+                if np.isfinite(rv_i) and rv_thr > 0:
+                    rv_ratio = float(rv_i / rv_thr)
+                else:
+                    rv_ratio = 1.0
+                trail_act, trail_bps = trail_policy.resolve_at_fill(rv_ratio=rv_ratio)
+                open_pos.append(
+                    FutPosition(
+                        pair=st.pair,
+                        side=side,
+                        fill_i=j,
+                        fill_ts=tsi,
                     fill_px=fill_px,
                     size=sized,
-                    depth=depth,
+                        depth=depth,
                     exit_ts=tsi + pos_exit_secs,
-                    exit_book=book,
+                        exit_book=book,
                     orig_size=sized,
-                    entry_id=next_entry_id,
-                    liq_px=liq,
+                        entry_id=next_entry_id,
+                        liq_px=liq,
                     entry_is_taker=entry_is_taker,
                     target_size=target,
                     scaled_in=bool(already_full or scale_pol is None),
                     scale_adds=0,
+                    exit_trail_activate_bps=trail_act,
+                    exit_trail_bps=trail_bps,
+                    )
                 )
-            )
-            next_entry_id += 1
+                next_entry_id += 1
             return True
 
         def _flow_confirm(st: FutPairState, side: str, j: int, pp: StinkParams) -> bool:

@@ -1,0 +1,212 @@
+{
+  "source": "research/LAYER_STEP_SWEEP.md + research/AS_MULTILEVEL_SIM.md",
+  "run_utc": "2026-08-20 20:15 UTC",
+  "live_unchanged": true,
+  "freeze": {
+    "quote_model": "as",
+    "layers": 3,
+    "equity_btc": 0.05,
+    "gamma": 1.0,
+    "kappa": 5000.0,
+    "horizon": "7d",
+    "fill_slack_mode": "fee_floor",
+    "fill_slack_bps": 2.0,
+    "holdout_frac": 0.5
+  },
+  "data": {
+    "deribit_source": "ClickHouse deribit_btc (3 names, last 24h)",
+    "window_utc": "2026-08-10 09:00:18+00:00 → 2026-08-11 09:00:20.200000+00:00",
+    "books": 515271,
+    "trades": 41358,
+    "holdout_books": 224886,
+    "holdout_trades": 17110,
+    "binance": {
+      "status": "ok",
+      "symbol": "BTCUSDT",
+      "n": 412959,
+      "source": "ClickHouse binance.book_snapshots (BTCUSDT mid)"
+    }
+  },
+  "experiment_A_layer_step": [
+    {
+      "layer_step_bps": 1.0,
+      "markout_adj_pnl_usd": -2.5266,
+      "maker_pnl_usd": 2.0333,
+      "n_fills": 2840,
+      "fills_by_layer": {"0": 2570, "1": 210, "2": 60},
+      "markout_5s_by_layer": {
+        "0": 0.001626060989158123,
+        "1": 0.0013167550631940667,
+        "2": 0.0017390547310700928
+      },
+      "l_ge1_share": 0.095,
+      "inventory_tw_abs": 0.00456777,
+      "max_abs_net_delta": 0.0110208,
+      "hard_fuse_rate": 0.0
+    },
+    {
+      "layer_step_bps": 2.0,
+      "markout_adj_pnl_usd": -2.6546,
+      "maker_pnl_usd": 1.4895,
+      "n_fills": 2627,
+      "fills_by_layer": {"0": 2533, "1": 71, "2": 23},
+      "markout_5s_by_layer": {
+        "0": 0.0016118109144511515,
+        "1": 0.001148392054316288,
+        "2": -0.000878579620525585
+      },
+      "l_ge1_share": 0.036,
+      "inventory_tw_abs": 0.00474129,
+      "max_abs_net_delta": 0.0106376,
+      "hard_fuse_rate": 0.0
+    },
+    {
+      "layer_step_bps": 2.5,
+      "markout_adj_pnl_usd": -2.7030,
+      "maker_pnl_usd": 1.3949,
+      "n_fills": 2612,
+      "fills_by_layer": {"0": 2541, "1": 51, "2": 20},
+      "markout_5s_by_layer": {
+        "0": 0.001608700583466787,
+        "1": 0.0005624385760115736,
+        "2": -0.0009260456012492264
+      },
+      "l_ge1_share": 0.027,
+      "inventory_tw_abs": 0.00468898,
+      "max_abs_net_delta": 0.0106461,
+      "hard_fuse_rate": 0.0
+    }
+  ],
+  "gate_A": {
+    "decision": "FAIL",
+    "prefer_step": 1.0,
+    "reason": "adj_pnl 2.0 -2.6546 < 1.0 -2.5266; L≥1 markout improve=True share_drop=True fills_ok=True → depth_ok=True; inv_TW 2.0 0.00474129 ≤ 1.2× 1.0 0.00456777",
+    "note_2_5": "step 2.5 adj=-2.7030 fills=2612 inv_TW=0.00468898"
+  },
+  "experiment_B_binance_mid": [
+    {
+      "fair_mid_label": "deribit_mid",
+      "binance_alpha": 0.0,
+      "markout_adj_pnl_usd": -2.5266,
+      "maker_pnl_usd": 2.0333,
+      "n_fills": 2840,
+      "fills_by_layer": {"0": 2570, "1": 210, "2": 60},
+      "inventory_tw_abs": 0.00456777,
+      "max_abs_net_delta": 0.0110208,
+      "hard_fuse_rate": 0.0,
+      "n_bn_fair_lookups": 0
+    },
+    {
+      "fair_mid_label": "blend_0.5",
+      "binance_alpha": 0.5,
+      "markout_adj_pnl_usd": -1.8314,
+      "maker_pnl_usd": -1.4594,
+      "n_fills": 439,
+      "fills_by_layer": {"0": 284, "1": 105, "2": 50},
+      "inventory_tw_abs": 0.00890381,
+      "max_abs_net_delta": 0.010947,
+      "hard_fuse_rate": 0.0,
+      "n_bn_fair_lookups": 159740
+    },
+    {
+      "fair_mid_label": "binance_mid",
+      "binance_alpha": 1.0,
+      "markout_adj_pnl_usd": -1.9933,
+      "maker_pnl_usd": -1.8144,
+      "n_fills": 364,
+      "fills_by_layer": {"0": 195, "1": 115, "2": 54},
+      "inventory_tw_abs": 0.00895375,
+      "max_abs_net_delta": 0.0109525,
+      "hard_fuse_rate": 0.0,
+      "n_bn_fair_lookups": 159740
+    }
+  ],
+  "verdict_B": {
+    "decision": "better",
+    "best_label": "blend_0.5",
+    "best_adj": -1.8314,
+    "baseline_adj": -2.5266,
+    "caveat": "raw maker PnL turns negative; fills drop ~85%; inv_TW ≈2×. Better = less adverse / adj score, not clip volume. Fuse stays 0."
+  },
+  "as_multilevel_holdout_eq_0_05": [
+    {
+      "quote_model": "legacy",
+      "layers": 1,
+      "equity_btc": 0.05,
+      "maker_pnl_usd": 0.142,
+      "markout_adj_pnl_usd": -0.077,
+      "hard_fuse_rate": 0.0,
+      "max_abs_net_delta": 0.00107,
+      "inventory_tw_abs": 0.00045,
+      "n_fills": 126,
+      "fills_by_layer": {"0": 126}
+    },
+    {
+      "quote_model": "legacy",
+      "layers": 3,
+      "equity_btc": 0.05,
+      "maker_pnl_usd": 0.136,
+      "markout_adj_pnl_usd": -0.17,
+      "hard_fuse_rate": 0.0,
+      "max_abs_net_delta": 0.00172,
+      "inventory_tw_abs": 0.00078,
+      "n_fills": 214,
+      "fills_by_layer": {"0": 104, "1": 62, "2": 48}
+    },
+    {
+      "quote_model": "legacy",
+      "layers": 5,
+      "equity_btc": 0.05,
+      "maker_pnl_usd": 0.053,
+      "markout_adj_pnl_usd": -0.205,
+      "hard_fuse_rate": 0.0,
+      "max_abs_net_delta": 0.00234,
+      "inventory_tw_abs": 0.00098,
+      "n_fills": 292,
+      "fills_by_layer": {"0": 105}
+    },
+    {
+      "quote_model": "as",
+      "layers": 1,
+      "equity_btc": 0.05,
+      "maker_pnl_usd": 0.352,
+      "markout_adj_pnl_usd": 0.053,
+      "hard_fuse_rate": 0.0,
+      "max_abs_net_delta": 0.00593,
+      "inventory_tw_abs": 0.00268,
+      "n_fills": 177,
+      "fills_by_layer": {"0": 177}
+    },
+    {
+      "quote_model": "as",
+      "layers": 3,
+      "equity_btc": 0.05,
+      "maker_pnl_usd": 0.365,
+      "markout_adj_pnl_usd": 0.065,
+      "hard_fuse_rate": 0.0,
+      "max_abs_net_delta": 0.00624,
+      "inventory_tw_abs": 0.00274,
+      "n_fills": 183,
+      "fills_by_layer": {"0": 178, "1": 4, "2": 1}
+    },
+    {
+      "quote_model": "as",
+      "layers": 5,
+      "equity_btc": 0.05,
+      "maker_pnl_usd": 0.365,
+      "markout_adj_pnl_usd": 0.065,
+      "hard_fuse_rate": 0.0,
+      "max_abs_net_delta": 0.00624,
+      "inventory_tw_abs": 0.00274,
+      "n_fills": 183,
+      "fills_by_layer": {"0": 178, "1": 4, "2": 1}
+    }
+  ],
+  "gate_as_multilevel": {
+    "decision": "PASS",
+    "best_legacy": "legacy/L1 adj=-0.077",
+    "best_as": "as/L3 adj=+0.065",
+    "inventory_warn": "AS TW 0.00274 > 2× legacy 0.00045 (flag only; PnL gain present)",
+    "note": "Different tape window (2h) than layer-step/Binance sweep (24h)."
+  }
+}

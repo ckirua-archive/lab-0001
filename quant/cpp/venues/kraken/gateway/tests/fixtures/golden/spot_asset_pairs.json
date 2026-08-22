@@ -1,0 +1,42 @@
+{
+  "method": "spot.asset_pairs",
+  "params": {"pairs": ["XBTUSDC"]},
+  "expected_pair_meta_keys": [
+    "altname",
+    "pair_key",
+    "base",
+    "quote",
+    "ordermin",
+    "costmin",
+    "tick_size",
+    "pair_decimals",
+    "lot_decimals",
+    "status"
+  ],
+  "fixture_result": {
+    "XBTUSDC": {
+      "altname": "XBTUSDC",
+      "pair_key": "XXBTZUSD",
+      "base": "XXBT",
+      "quote": "USDC",
+      "ordermin": 0.0001,
+      "costmin": 0.5,
+      "tick_size": 0.1,
+      "pair_decimals": 1,
+      "lot_decimals": 8,
+      "status": "online"
+    },
+    "XXBTZUSD": {
+      "altname": "XBTUSDC",
+      "pair_key": "XXBTZUSD",
+      "base": "XXBT",
+      "quote": "USDC",
+      "ordermin": 0.0001,
+      "costmin": 0.5,
+      "tick_size": 0.1,
+      "pair_decimals": 1,
+      "lot_decimals": 8,
+      "status": "online"
+    }
+  }
+}

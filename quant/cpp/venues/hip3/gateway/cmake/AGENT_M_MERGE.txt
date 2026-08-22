@@ -1,0 +1,13 @@
+# Agent M leave-behind for Agent S (Wave 1 merge).
+# Include this in the root CMakeLists.txt after Threads::Threads is available:
+#
+#   include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Hip3Shm.cmake)
+#   target_link_libraries(<gateway_lib> PUBLIC hip3_gateway_shm_core)
+#
+# Deliverables:
+#   include/hip3_gateway/{spsc_ring,notify_ring,md_shm_ring}.hpp
+#   src/{spsc_ring,notify_ring,md_shm_ring,python_binder}.cpp
+#   tests/test_shm_rings.cpp
+#   ../hip3_mm/shm_binder.py  (ctypes → libhip3_gateway_shm.so)
+#   Magic 0x54474C48 ("HLGT"); rings hip3_gateway_notify / hip3_gateway_md
+#   Env: HL_GATEWAY_SHM=1 (default), HL_GATEWAY_SHM_NOTIFY follows SHM when unset

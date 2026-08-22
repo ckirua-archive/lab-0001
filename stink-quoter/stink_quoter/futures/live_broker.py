@@ -205,7 +205,7 @@ class FuturesLiveBroker:
             _env_int("STINK_FUTURES_MAX_RESTING_ORDERS", DEFAULT_MAX_RESTING_ORDERS),
         )
         self.exit_mkt_fallback_s = max(
-            1.0, _env_float("STINK_FUTURES_EXIT_MKT_FALLBACK_S", 45.0)
+            1.0, _env_float("STINK_FUTURES_EXIT_MKT_FALLBACK_S", 120.0)
         )
         self.exit_sl_mkt_s = max(0.0, _env_float("STINK_FUTURES_EXIT_SL_MKT_S", 3.0))
         self.exit_requote_bps = max(0.0, _env_float("STINK_FUTURES_EXIT_REQUOTE_BPS", 5.0))
@@ -250,6 +250,22 @@ class FuturesLiveBroker:
             except (TypeError, ValueError):
                 pass
         self.engine.state.last_exit_pair = str(raw.get("last_exit_pair") or "")
+        for pair, side in (raw.get("last_exit_side") or {}).items():
+            try:
+                self.engine.state.last_exit_side[str(pair)] = str(side)
+            except (TypeError, ValueError):
+                pass
+        for pair, reason in (raw.get("last_exit_reason") or {}).items():
+            try:
+                self.engine.state.last_exit_reason[str(pair)] = str(reason)
+            except (TypeError, ValueError):
+                pass
+        # Legacy: trail clock without reason → treat as trail for same-side gate.
+        for pair, ts in list(self.engine.state.last_trail_exit_ts.items()):
+            if pair not in self.engine.state.last_exit_reason:
+                self.engine.state.last_exit_reason[pair] = "trail"
+            if pair not in self.engine.state.last_exit_ts:
+                self.engine.state.last_exit_ts[pair] = float(ts)
         for pair, ts in (raw.get("awaiting_flat_confirm") or {}).items():
             try:
                 self._awaiting_flat_confirm[str(pair)] = float(ts)
@@ -281,6 +297,16 @@ class FuturesLiveBroker:
                     else None
                 ),
                 rv_ratio=float(row["rv_ratio"]) if row.get("rv_ratio") is not None else None,
+                entry_fee_bps_assumed=(
+                    float(row["entry_fee_bps_assumed"])
+                    if row.get("entry_fee_bps_assumed") is not None
+                    else None
+                ),
+                expected_exit_fee_bps=(
+                    float(row["expected_exit_fee_bps"])
+                    if row.get("expected_exit_fee_bps") is not None
+                    else None
+                ),
             )
             pos = self.engine.open_position_for(row["pair"])
             if pos and row.get("stop_loss_frac") is not None:
@@ -291,6 +317,16 @@ class FuturesLiveBroker:
                     pass
             elif pos and "stop_loss_frac" in row and row.get("stop_loss_frac") is None:
                 pos.stop_loss_frac = None
+            if pos and row.get("exit_trail_activate_bps") is not None:
+                try:
+                    pos.exit_trail_activate_bps = float(row["exit_trail_activate_bps"])
+                except (TypeError, ValueError):
+                    pass
+            if pos and row.get("exit_trail_bps") is not None:
+                try:
+                    pos.exit_trail_bps = float(row["exit_trail_bps"])
+                except (TypeError, ValueError):
+                    pass
             if pos and row.get("exit_ts"):
                 pos.exit_ts = float(row["exit_ts"])
             if pos and row.get("trail_arm_eligible_ts") is not None:
@@ -340,6 +376,8 @@ class FuturesLiveBroker:
             "last_exit_ts": dict(self.engine.state.last_exit_ts),
             "last_trail_exit_ts": dict(self.engine.state.last_trail_exit_ts),
             "last_exit_pair": self.engine.state.last_exit_pair,
+            "last_exit_side": dict(self.engine.state.last_exit_side),
+            "last_exit_reason": dict(self.engine.state.last_exit_reason),
             "awaiting_flat_confirm": dict(self._awaiting_flat_confirm),
             "open_positions": [
                 {
@@ -353,6 +391,8 @@ class FuturesLiveBroker:
                     "entry_order_id": p.entry_order_id,
                     "entry_fee": p.entry_fee,
                     "entry_fill_type": p.entry_fill_type,
+                    "entry_fee_bps_assumed": p.entry_fee_bps_assumed,
+                    "expected_exit_fee_bps": p.expected_exit_fee_bps,
                     "entry_cli_ord_id": p.entry_cli_ord_id,
                     "ref": (p.exit_book.ref_high_at_fill if p.exit_book else None),
                     "arm_ts": p.arm_ts if p.arm_ts > 0 else None,
@@ -366,6 +406,8 @@ class FuturesLiveBroker:
                         p.exit_mid_at_arm if math.isfinite(p.exit_mid_at_arm) else None
                     ),
                     "stop_loss_frac": p.stop_loss_frac,
+                    "exit_trail_activate_bps": p.exit_trail_activate_bps,
+                    "exit_trail_bps": p.exit_trail_bps,
                     "trail_arm_eligible_ts": p.trail_arm_eligible_ts,
                     "exit_maker_oid": p.exit_maker_oid or None,
                     "exit_maker_cli": p.exit_maker_cli or None,
@@ -868,7 +910,7 @@ class FuturesLiveBroker:
                 if fee is None:
                     # Keep pending until exchange fee arrives or resolve timeout.
                     log.info(
-                        "EXIT_FILL pending fee oid=%s pair=%s px=%.6g type=%s",
+                        "EXIT_FILL pending fee oid=%s pair=%s px=%.6g fill_type=%s",
                         oid or "-",
                         pending.pair,
                         px,
@@ -888,12 +930,12 @@ class FuturesLiveBroker:
                 )
                 applied += 1
                 log.info(
-                    "EXIT_FILL oid=%s pair=%s px=%.6g fee=%s type=%s",
+                    "EXIT_FILL oid=%s pair=%s px=%.6g fee=%s fill_type=%s",
                     oid or "-",
                     pending.pair,
                     px,
                     f"{fee:.8g}",
-                    fill_type or "-",
+                    fill_type or pending.exit_fill_type or "-",
                 )
                 continue
 
@@ -903,18 +945,22 @@ class FuturesLiveBroker:
             if self.engine.open_position_for(mo.pair):
                 self.state.open_entries.pop(mo.order_id, None)
                 continue
-            if self.engine.pair_rearm_blocked(mo.pair, now=time.time()):
-                log.info(
-                    "skip entry fill oid=%s pair=%s — rearm cooldown",
-                    mo.order_id,
-                    mo.pair,
-                )
-                self.state.open_entries.pop(mo.order_id, None)
-                continue
             meta = self._desired_meta.get(mo.pair)
             size = qty if qty > 0 else mo.size
             fill_px = px if px > 0 else mo.price
             pos_side = "long" if (side.startswith("b") or mo.side == "buy") else "short"
+            block = self.engine.entry_rearm_block_reason(
+                mo.pair, side=pos_side, now=time.time()
+            )
+            if block:
+                log.info(
+                    "skip entry fill oid=%s pair=%s reason=%s",
+                    mo.order_id,
+                    mo.pair,
+                    block,
+                )
+                self.state.open_entries.pop(mo.order_id, None)
+                continue
             depth = mo.depth if mo.depth > 0 else (meta.depth if meta else 0.02)
             self.engine.register_fill(
                 mo.pair,
@@ -1018,22 +1064,30 @@ class FuturesLiveBroker:
                         matched = p
                         break
                 if matched and not self.engine.open_position_for(mo.pair):
-                    if self.engine.pair_rearm_blocked(mo.pair, now=now_wall):
+                    side = str(matched.get("side") or "").lower()
+                    pos_side = (
+                        "long"
+                        if side.startswith("l") or mo.side == "buy"
+                        else "short"
+                    )
+                    block = self.engine.entry_rearm_block_reason(
+                        mo.pair, side=pos_side, now=now_wall
+                    )
+                    if block:
                         log.info(
-                            "skip entry reconcile oid=%s pair=%s — rearm cooldown",
+                            "skip entry reconcile oid=%s pair=%s reason=%s",
                             oid,
                             mo.pair,
+                            block,
                         )
                         continue
-                    side = str(matched.get("side") or "").lower()
-                    # Kraken: side long/short
                     size = abs(float(matched.get("size") or matched.get("balance") or mo.size))
                     px = float(matched.get("price") or matched.get("entryPrice") or mo.price)
                     meta = self._desired_meta.get(mo.pair)
                     depth = mo.depth if mo.depth > 0 else (meta.depth if meta else 0.02)
                     self.engine.register_fill(
                         mo.pair,
-                        side="long" if side.startswith("l") or mo.side == "buy" else "short",
+                        side=pos_side,
                         fill_px=px,
                         size=size,
                         depth=depth,
@@ -1074,12 +1128,16 @@ class FuturesLiveBroker:
                         age,
                     )
                     continue
-            if self.engine.pair_rearm_blocked(sym, now=now_sync):
-                log.info("skip exchange sync fill pair=%s — rearm cooldown", sym)
+            pos_side = "long" if side.startswith("l") else "short"
+            block = self.engine.entry_rearm_block_reason(
+                sym, side=pos_side, now=now_sync
+            )
+            if block:
+                log.info("skip exchange sync fill pair=%s reason=%s", sym, block)
                 continue
             self.engine.register_fill(
                 sym,
-                side="long" if side.startswith("l") else "short",
+                side=pos_side,
                 fill_px=px,
                 size=size,
                 depth=0.02,
@@ -1119,6 +1177,12 @@ class FuturesLiveBroker:
                 )
                 continue
             log.warning("clearing stale local pos %s (not on exchange)", pos.pair)
+            if pos.open and float(pos.size) > 0:
+                self.engine.close_position(pos, float(pos.fill_px), "stale_clear")
+            else:
+                self.engine.stamp_exit_rearm(
+                    pos.pair, side=pos.side, reason="stale_clear", now=now
+                )
             pos.open = False
             pos.size = 0.0
             self._missed_exchange_counts.pop(pos.pair, None)
@@ -1134,13 +1198,37 @@ class FuturesLiveBroker:
         pos.exit_force_market = False
 
     def _clear_ghost_position(self, pos: FutLivePosition, *, detail: str) -> None:
-        """Drop local book when exchange rejects reduce-only (no position to close)."""
+        """Drop local book when exchange rejects reduce-only (no position to close).
+
+        Critical: still stamp exit rearm clocks. The XRP trail→same-side reopen
+        bug was wouldNotReducePosition clearing the book without last_exit_ts.
+        """
         log.warning(
             "clearing ghost local pos %s — %s",
             pos.pair,
             detail,
         )
-        self._clear_pending_exit(pos)
+        reason = str(pos.pending_exit_reason or detail or "ghost")
+        px = (
+            float(pos.pending_exit_px)
+            if math.isfinite(pos.pending_exit_px) and pos.pending_exit_px > 0
+            else float(pos.fill_px)
+        )
+        if pos.open and float(pos.size) > 0:
+            self._close_pending_exit(
+                pos,
+                px=px if px > 0 else float(pos.fill_px),
+                reason=reason,
+                exit_order_id=pos.exit_order_id,
+                exit_cli_ord_id=pos.exit_cli_ord_id,
+                fee_source="ghost_flat",
+            )
+        else:
+            self.engine.stamp_exit_rearm(
+                pos.pair, side=pos.side, reason=reason, now=time.time()
+            )
+            self._clear_pending_exit(pos)
+            self._awaiting_flat_confirm[pos.pair] = time.time()
         self._clear_exit_maker_state(pos)
         pos.exit_order_id = ""
         pos.exit_cli_ord_id = ""
@@ -1255,8 +1343,9 @@ class FuturesLiveBroker:
         status = str(st.get("status") or "")
         otype = "lmt" if maker else "mkt"
         log.info(
-            "EXIT_ORDER type=%s side=%s pair=%s status=%s oid=%s reason=%s",
+            "EXIT_ORDER type=%s fill_type=%s side=%s pair=%s status=%s oid=%s reason=%s",
             otype,
+            "maker" if maker else "taker",
             "sell" if pos.side == "long" else "buy",
             pos.pair,
             status,
@@ -1394,9 +1483,43 @@ class FuturesLiveBroker:
     ) -> bool:
         if reason == "sl":
             return True
+        policy = self.engine.exit_profit_policy
+        if policy is not None and policy.enabled:
+            px = (
+                float(ticker.bid)
+                if pos.side == "long" and ticker.bid > 0
+                else float(ticker.ask)
+                if pos.side == "short" and ticker.ask > 0
+                else float(ticker.last)
+                if ticker.last > 0
+                else float(ticker.mid)
+            )
+            hard_timeout = (
+                reason == "timeout"
+                and time.time()
+                >= float(pos.fill_ts)
+                + float(self.engine.params.exit_horizon_m) * 60.0
+                + float(policy.timeout_max_defer_s)
+            )
+            decision = self.engine.exit_profit_decision(
+                pos,
+                exit_px=px,
+                reason=reason,
+                market_fallback=True,
+                force_timeout=hard_timeout,
+            )
+            return bool(decision["allowed"])
         from stink_quoter.strategy.exit_logic import exit_gross_meets_min
 
-        px = float(ticker.last) if ticker.last > 0 else float(ticker.mid)
+        px = (
+            float(ticker.bid)
+            if pos.side == "long" and ticker.bid > 0
+            else float(ticker.ask)
+            if pos.side == "short" and ticker.ask > 0
+            else float(ticker.last)
+            if ticker.last > 0
+            else float(ticker.mid)
+        )
         return exit_gross_meets_min(
             self.engine.params,
             pos.fill_px,
@@ -1695,8 +1818,9 @@ class FuturesLiveBroker:
             return
         d = desired[0]
         now = time.time()
-        if self.engine.pair_rearm_blocked(d.pair, now=now):
-            log.info("skip entry pair=%s — rearm cooldown", d.pair)
+        block = self.engine.entry_rearm_block_reason(d.pair, side=d.side, now=now)
+        if block:
+            log.info("skip entry pair=%s reason=%s", d.pair, block)
             return
         # Never stack onto a symbol still open on exchange / awaiting flat.
         if d.pair in self._inventory_slot_pairs():
@@ -1862,7 +1986,7 @@ class FuturesLiveBroker:
             oid = str(st.get("order_id") or "")
             log.info(
                 "ENTRY side=%s pair=%s limit=%.6g size=%.8g status=%s oid=%s "
-                "mid_at_arm=%.6g depth=%.4f",
+                "mid_at_arm=%.6g depth=%.4f placement=%s post_only=1",
                 d.side,
                 d.pair,
                 d.limit,
@@ -1871,6 +1995,7 @@ class FuturesLiveBroker:
                 oid,
                 d.mid if math.isfinite(d.mid) else float("nan"),
                 d.depth,
+                getattr(d, "placement", "") or "-",
             )
             if status == "placed" and oid:
                 self.state.open_entries[oid] = ManagedFutOrder(

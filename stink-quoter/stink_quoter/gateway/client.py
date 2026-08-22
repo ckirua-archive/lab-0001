@@ -34,8 +34,29 @@ _MAX_TRANSPORT_ATTEMPTS = 3
 _TRANSIENT_BACKOFF_S = 0.35
 
 
+def _try_shm_open() -> bool:
+    try:
+        from stink_quoter.gateway import shm_binder
+
+        return shm_binder.open_client()
+    except Exception:
+        log.debug("shm binder open failed", exc_info=True)
+        return False
+
+
 class GatewayClient:
-    """Synchronous JSON-RPC client (one connection, request lock)."""
+    """Synchronous JSON-RPC client (one connection, request lock).
+
+    Hot local reads (ping / OO / balance / fills_since) prefer shm+SBE when the
+    binder attaches — see ``shm_binder.shm_policy``:
+
+    * unset → auto-attach if ``libstink_gateway_shm.so`` + rings available
+    * ``STINK_GATEWAY_SHM=1`` → prefer shm
+    * ``STINK_GATEWAY_SHM=0`` → JSON-RPC only
+
+    JSON-RPC remains the cold path (orders, health, OHLC, instrument meta, …)
+    and the fallback when a shm call fails.
+    """
 
     def __init__(self, url: str | None = None, *, timeout: float = 60.0) -> None:
         self.url = url or default_gateway_url()
@@ -44,15 +65,28 @@ class GatewayClient:
         self._reader: LineReader | None = None
         self._lock = threading.Lock()
         self._next_id = 1
+        self._shm = _try_shm_open()
         self._connect()
 
     def _connect(self) -> None:
         self._sock = connect(self.url, timeout=min(10.0, self.timeout))
         self._reader = LineReader(self._sock)
-        log.info("connected to gateway %s", self.url)
+        log.info(
+            "connected to gateway %s shm=%s",
+            self.url,
+            "on" if self._shm else "off",
+        )
 
     def close(self) -> None:
         with self._lock:
+            if self._shm:
+                try:
+                    from stink_quoter.gateway import shm_binder
+
+                    shm_binder.close_client()
+                except Exception:
+                    pass
+                self._shm = False
             if self._sock is not None:
                 try:
                     self._sock.close()
@@ -117,11 +151,22 @@ class GatewayClient:
             raise RpcError(-32001, f"gateway unreachable: {last_err}")
 
     def ping(self) -> dict[str, Any]:
+        if self._shm:
+            try:
+                from stink_quoter.gateway import shm_binder
+
+                got = shm_binder.ping(int(time.time_ns()))
+                if got is not None:
+                    return {"ok": bool(got.get("ok")), "ts": time.time()}
+            except Exception:
+                log.debug("shm ping fallback to json", exc_info=True)
         return self.call("ping")
 
     def health(self) -> dict[str, Any]:
         return self.call("health")
 
+    def shm_enabled(self) -> bool:
+        return bool(self._shm)
 
 class _RemoteRateLimit:
     """Duck-types RateLimitState using gateway venue snapshot."""
@@ -181,6 +226,11 @@ class GatewaySpotPrivate:
     When the C++ gateway spot private WS is healthy, ``balance`` / ``open_orders``
     / ``fills_since`` are served from the gateway cache (WS-first). Kill-switch:
     ``STINK_SPOT_PRIVATE_WS=0`` on the gateway process.
+
+    Spot order entry stays REST unless ``STINK_SPOT_WS_TRADING=1`` (default off).
+    When enabled and ``ws_trading_ready``, add/cancel/cancel_after prefer WS with
+    REST fallback. Check ``private_ws_status()`` for ``ws_trading_enabled`` /
+    ``ws_trading_ready``.
     """
 
     def __init__(self, client: GatewayClient) -> None:
@@ -220,14 +270,41 @@ class GatewaySpotPrivate:
         return bool(st.get("healthy"))
 
     def balance(self) -> dict[str, float]:
+        if self._gw.shm_enabled():
+            try:
+                from stink_quoter.gateway import shm_binder
+
+                got = shm_binder.spot_balance()
+                if got is not None:
+                    return got
+            except Exception:
+                log.debug("shm spot.balance fallback", exc_info=True)
         raw = self._gw.call("spot.balance") or {}
         return {str(k): float(v) for k, v in raw.items()}
 
     def open_orders(self) -> dict[str, dict[str, Any]]:
+        if self._gw.shm_enabled():
+            try:
+                from stink_quoter.gateway import shm_binder
+
+                got = shm_binder.spot_open_orders()
+                if got is not None:
+                    return got
+            except Exception:
+                log.debug("shm spot.open_orders fallback", exc_info=True)
         return dict(self._gw.call("spot.open_orders") or {})
 
     def fills_since(self, cursor: int | None = None) -> dict[str, Any]:
         """Drain spot private WS fill ring (C++ gateway). REST-unavailable otherwise."""
+        if self._gw.shm_enabled():
+            try:
+                from stink_quoter.gateway import shm_binder
+
+                got = shm_binder.spot_fills_since(cursor)
+                if got is not None:
+                    return got
+            except Exception:
+                log.debug("shm spot.fills_since fallback", exc_info=True)
         return dict(self._gw.call("spot.fills_since", {"cursor": cursor}) or {})
 
     def query_orders(self, txids: list[str]) -> dict[str, dict[str, Any]]:
@@ -246,6 +323,16 @@ class GatewaySpotPrivate:
 
     def cancel_all(self) -> dict[str, Any]:
         return dict(self._gw.call("spot.cancel_all") or {})
+
+    def cancel_after(self, timeout_s: int) -> dict[str, Any]:
+        """Spot dead-man (WS ``cancel_all_orders_after`` when enabled, else REST).
+
+        Requires C++ gateway. Prefer WS when ``STINK_SPOT_WS_TRADING=1`` and
+        ``private_ws_status()['ws_trading_ready']``; otherwise REST fallback.
+        """
+        return dict(
+            self._gw.call("spot.cancel_after", {"timeout_s": int(timeout_s)}) or {}
+        )
 
 
 class GatewaySpotPublic:
@@ -318,6 +405,15 @@ class GatewayFuturesRest:
         return list(self._gw.call("futures.open_positions") or [])
 
     def open_orders(self) -> list[dict[str, Any]]:
+        if self._gw.shm_enabled():
+            try:
+                from stink_quoter.gateway import shm_binder
+
+                got = shm_binder.futures_open_orders()
+                if got is not None:
+                    return got
+            except Exception:
+                log.debug("shm futures.open_orders fallback", exc_info=True)
         return list(self._gw.call("futures.open_orders") or [])
 
     def send_order(self, **params: Any) -> dict[str, Any]:
@@ -326,16 +422,18 @@ class GatewayFuturesRest:
     def cancel_order(
         self, *, order_id: str | None = None, cli_ord_id: str | None = None
     ) -> dict[str, Any]:
-        return dict(
-            self._gw.call(
-                "futures.cancel_order",
-                {"order_id": order_id, "cli_ord_id": cli_ord_id},
-            )
-            or {}
-        )
+        params: dict[str, Any] = {}
+        if order_id:
+            params["order_id"] = order_id
+        if cli_ord_id:
+            params["cli_ord_id"] = cli_ord_id
+        return dict(self._gw.call("futures.cancel_order", params) or {})
 
     def cancel_all_orders(self, symbol: str | None = None) -> dict[str, Any]:
-        return dict(self._gw.call("futures.cancel_all_orders", {"symbol": symbol}) or {})
+        params: dict[str, Any] = {}
+        if symbol:
+            params["symbol"] = symbol
+        return dict(self._gw.call("futures.cancel_all_orders", params) or {})
 
     def cancel_all_orders_after(self, timeout_s: int) -> dict[str, Any]:
         if self._gateway_owns_deadman:
@@ -375,6 +473,15 @@ class GatewayFuturesRest:
         )
 
     def fills_since(self, cursor: int | None = None) -> dict[str, Any]:
+        if self._gw.shm_enabled():
+            try:
+                from stink_quoter.gateway import shm_binder
+
+                got = shm_binder.futures_fills_since(cursor)
+                if got is not None:
+                    return got
+            except Exception:
+                log.debug("shm futures.fills_since fallback", exc_info=True)
         return dict(
             self._gw.call("futures.fills_since", {"cursor": cursor})
             or {"cursor": int(cursor or 0), "fills": []}

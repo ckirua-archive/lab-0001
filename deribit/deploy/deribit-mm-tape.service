@@ -1,0 +1,28 @@
+[Unit]
+Description=Deribit MM tape / feature bus (prints + Binance USDM mid; Unix JSON-RPC)
+Documentation=file:///home/dev/dev/lab/deribit/research/DISTRIBUTED_STACK.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+EnvironmentFile=-/home/dev/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+Environment=DERIBIT_USE_PROD=1
+Environment=DERIBIT_MM_TAPE_URL=unix:///tmp/deribit-mm-tape.sock
+Environment=DERIBIT_MM_TAPE_WINDOW_S=30
+Environment=DERIBIT_MM_TAPE_MAX_PRINTS=2048
+Environment=DERIBIT_MM_TAPE_CHANNELS=trades.future.BTC.raw
+Environment=DERIBIT_MM_BINANCE_MID=1
+Environment=DERIBIT_MM_BINANCE_SYMBOLS=BTCUSDT
+Environment=DERIBIT_MM_BINANCE_STALE_S=5
+ExecStart=/home/dev/.venvs/dev/bin/python -m deribit_mm.tape
+Restart=always
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

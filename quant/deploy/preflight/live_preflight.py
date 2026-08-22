@@ -557,6 +557,11 @@ def check_bytecompile(c: Context) -> list[Finding]:
     files = _package_py_files(p)
     if not files:
         return [Finding(FAIL, "bytecompile", f"no .py files under {p.package_dir}")]
+    # workers must stay 1: workers=0 enables multiprocessing forkserver /
+    # resource_tracker children inside the unit cgroup. When ExecStartPre
+    # exits those helpers are left behind and systemd logs
+    # "Found left-over process (python) in control group while starting unit"
+    # on every LIVE start — and they can race the new MainPID.
     ok = compileall.compile_dir(
         p.package_dir,
         quiet=2,
@@ -565,7 +570,7 @@ def check_bytecompile(c: Context) -> list[Finding]:
         rx=re.compile("|".join(re.escape(d) for d in p.exclude_dirs))
         if p.exclude_dirs
         else None,
-        workers=0,
+        workers=1,
     )
     if not ok:
         errors: list[str] = []

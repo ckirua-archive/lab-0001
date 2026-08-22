@@ -1,0 +1,2 @@
+symbol,side,order_type,time_in_force,original_quantity,price,average_price,order_status,last_filled_quantity,accumulated_filled_quantity,order_trade_time
+BTCUSDT,SELL,LIMIT,IOC,0.750,42010.00,42005.50,FILLED,0.750,0.750,1704067200200

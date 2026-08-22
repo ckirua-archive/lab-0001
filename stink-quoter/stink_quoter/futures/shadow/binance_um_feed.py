@@ -19,17 +19,23 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+import numpy as np
+
 from picows import WSListener, WSMsgType, WSTransport, ws_connect
 
 from stink_quoter.data.binance_vision import PF_TO_BINANCE_UM
 from stink_quoter.futures.binance_toxicity import LiveTradeToxicity
-from stink_quoter.futures.shadow.l2_book import LocalL2Book
+from stink_quoter.futures.shadow.l2_book import LocalL2Book, SnapshotRateLimited
 
 log = logging.getLogger("stink_quoter.futures.shadow.binance_um")
 
 DEFAULT_WS = "wss://fstream.binance.com/stream"
 FAPI = "https://fapi.binance.com"
 UA = "stink-quoter-shadow/0.1"
+# Binance UM depth REST is weighty; keep snapshots serial + spaced.
+_SNAPSHOT_MIN_INTERVAL_S = 0.35
+_SNAPSHOT_GAP_BACKOFF_S = 5.0
+_SNAPSHOT_429_FLOOR_S = 8.0
 
 
 def pf_to_um(pair: str) -> str:
@@ -105,7 +111,9 @@ class BinanceUmFeed:
         self._transport: WSTransport | None = None
         self._resync_needed: set[str] = set(self.um_symbols)
         self._resync_backoff_until: dict[str, float] = {}
-
+        self._global_rest_cooldown_until: float = 0.0
+        self._last_snapshot_mono: float = 0.0
+        self._snapshot_lock: asyncio.Lock | None = None
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -182,6 +190,15 @@ class BinanceUmFeed:
                 return {"valid": False}
             return buf.snapshot(int(decision_time_ms))
 
+    def bar_aggressor_volumes(self, um_symbol: str, bar_ts_s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Per-bar taker buy/sell qty from the live UM trade tape."""
+        with self._lock:
+            buf = self._state.toxicity.get(um_symbol)
+            if buf is None:
+                n = int(np.asarray(bar_ts_s).shape[0])
+                return np.zeros(n, dtype=np.float64), np.zeros(n, dtype=np.float64)
+            return buf.bar_aggressor_volumes(bar_ts_s)
+
     def book_top(self, um_symbol: str, n: int = 20) -> dict[str, Any]:
         with self._lock:
             book = self._state.books.get(um_symbol)
@@ -195,6 +212,16 @@ class BinanceUmFeed:
             if book is None:
                 return {"valid": False}
             return book.band_depths_pct()
+
+    def drain_trades(
+        self, um_symbol: str, *, since_index: int = 0
+    ) -> tuple[list[tuple[int, float, float, bool]], int]:
+        """Return UM trades appended since ``since_index`` and the new cursor."""
+        with self._lock:
+            tox = self._state.toxicity.get(um_symbol)
+            if tox is None:
+                return [], int(since_index)
+            return tox.recent_trades(since_index=since_index)
 
     def latency_histogram(self, bins: tuple[float, ...] = (5, 10, 25, 50, 100, 250, 500, 1000)) -> dict[str, int]:
         with self._lock:
@@ -317,13 +344,26 @@ class BinanceUmFeed:
                 await asyncio.sleep(2.0)
                 with self._lock:
                     now_m = time.monotonic()
-                    need = []
-                    for s, b in self._state.books.items():
-                        if b.synced and (not b.resync_requested) and s not in self._resync_needed:
-                            continue
-                        if now_m < self._resync_backoff_until.get(s, 0.0):
-                            continue
-                        need.append(s)
+                    if now_m < self._global_rest_cooldown_until:
+                        need = []
+                    else:
+                        need = []
+                        for s, b in self._state.books.items():
+                            # Healthy book — leave alone.
+                            if b.synced and (not b.resync_requested) and s not in self._resync_needed:
+                                continue
+                            # Snapshot already taken; waiting for depth event to straddle.
+                            # Do NOT REST again until a gap sets resync_requested or sync fails.
+                            if (
+                                (not b.synced)
+                                and (not b.resync_requested)
+                                and b.last_update_id > 0
+                                and s not in self._resync_needed
+                            ):
+                                continue
+                            if now_m < self._resync_backoff_until.get(s, 0.0):
+                                continue
+                            need.append(s)
                 if need:
                     await self._sync_books(need)
                 if not self.is_healthy(max_age_s=max(self.stale_after_s * 2, 20.0)):
@@ -341,35 +381,95 @@ class BinanceUmFeed:
         await self._sync_books(list(self.um_symbols))
 
     async def _sync_books(self, symbols: list[str]) -> None:
-        loop = asyncio.get_running_loop()
+        """Fetch depth snapshots serially with spacing — never parallel REST.
 
-        async def one(sym: str) -> None:
-            try:
-                book = self._state.books[sym]
-                ok = await loop.run_in_executor(None, book.load_snapshot)
+        Parallel gather was stampeding Binance (HTTP 429) and then re-fetching
+        every 1.5s while books waited for the stream to straddle the snapshot.
+        An asyncio.Lock also serializes the connect-time create_task vs the
+        2s resync loop so the same symbol is not snapped twice concurrently.
+        """
+        if self._snapshot_lock is None:
+            self._snapshot_lock = asyncio.Lock()
+        async with self._snapshot_lock:
+            loop = asyncio.get_running_loop()
+            for sym in symbols:
+                if self._stop.is_set():
+                    return
                 with self._lock:
-                    if ok and book.synced:
+                    now_m = time.monotonic()
+                    if now_m < self._global_rest_cooldown_until:
+                        return
+                    book = self._state.books[sym]
+                    # Re-check — another sync may have finished while we waited.
+                    if book.synced and not book.resync_requested:
                         self._resync_needed.discard(sym)
-                        self._resync_backoff_until.pop(sym, None)
-                    else:
+                        continue
+                    if (
+                        (not book.synced)
+                        and (not book.resync_requested)
+                        and book.last_update_id > 0
+                        and sym not in self._resync_needed
+                    ):
+                        continue
+                    if now_m < self._resync_backoff_until.get(sym, 0.0):
+                        continue
+                    wait = _SNAPSHOT_MIN_INTERVAL_S - (now_m - self._last_snapshot_mono)
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                try:
+                    book = self._state.books[sym]
+                    ok = await loop.run_in_executor(None, book.load_snapshot)
+                    with self._lock:
+                        self._last_snapshot_mono = time.monotonic()
+                        if ok and book.synced:
+                            self._resync_needed.discard(sym)
+                            self._resync_backoff_until.pop(sym, None)
+                        elif not book.resync_requested and book.last_update_id > 0:
+                            # Snapshot is current; wait for the next depth event.
+                            self._resync_needed.discard(sym)
+                            self._resync_backoff_until.pop(sym, None)
+                        else:
+                            # Buffer already ahead — need a fresher snapshot, slowly.
+                            self._resync_needed.add(sym)
+                            self._resync_backoff_until[sym] = (
+                                time.monotonic() + _SNAPSHOT_GAP_BACKOFF_S
+                            )
+                    log.info(
+                        "L2 snapshot %s id=%s synced=%s gaps=%s buf=%s",
+                        sym,
+                        book.last_update_id,
+                        book.synced,
+                        book.gap_count,
+                        book.top().get("buf_len"),
+                    )
+                except SnapshotRateLimited as e:
+                    cool = max(_SNAPSHOT_429_FLOOR_S, float(e.retry_after_s))
+                    log.warning(
+                        "L2 snapshot rate-limited %s; global cooldown %.1fs",
+                        sym,
+                        cool,
+                    )
+                    with self._lock:
+                        self._last_snapshot_mono = time.monotonic()
+                        self._global_rest_cooldown_until = time.monotonic() + cool
                         self._resync_needed.add(sym)
-                        # Soft backoff so we do not stampede REST on hot symbols.
-                        self._resync_backoff_until[sym] = time.monotonic() + 1.5
-                log.info(
-                    "L2 snapshot %s id=%s synced=%s gaps=%s buf=%s",
-                    sym,
-                    book.last_update_id,
-                    book.synced,
-                    book.gap_count,
-                    book.top().get("buf_len"),
-                )
-            except Exception:
-                log.exception("L2 snapshot failed %s", sym)
-                with self._lock:
-                    self._resync_needed.add(sym)
-                    self._resync_backoff_until[sym] = time.monotonic() + 3.0
-
-        await asyncio.gather(*(one(s) for s in symbols))
+                        self._resync_backoff_until[sym] = self._global_rest_cooldown_until
+                        for other in self.um_symbols:
+                            if other == sym:
+                                continue
+                            prev = self._resync_backoff_until.get(other, 0.0)
+                            self._resync_backoff_until[other] = max(
+                                prev, self._global_rest_cooldown_until
+                            )
+                    return
+                except Exception:
+                    log.exception("L2 snapshot failed %s", sym)
+                    with self._lock:
+                        self._last_snapshot_mono = time.monotonic()
+                        self._resync_needed.add(sym)
+                        self._resync_backoff_until[sym] = (
+                            time.monotonic() + _SNAPSHOT_GAP_BACKOFF_S
+                        )
 
     def _on_message(self, msg: dict[str, Any]) -> None:
         recv_ms = int(time.time() * 1000)
@@ -451,8 +551,12 @@ class BinanceUmFeed:
             if book is None:
                 return
             book.on_depth_event(data)
-            if (not book.synced) or book.resync_requested:
+            if book.synced:
+                self._resync_needed.discard(symbol)
+            elif book.resync_requested:
+                # Gap / buffer ahead of snapshot — schedule a fresher REST snap.
                 self._resync_needed.add(symbol)
+            # else: unsynced but waiting for a straddling depth event — do not REST.
             if data.get("E"):
                 self._state.latencies_ms.append(float(recv_ms - int(data["E"])))
 

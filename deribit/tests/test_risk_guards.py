@@ -8,10 +8,12 @@ from deribit_mm.event_loop import MmEventLoopConfig
 from deribit_mm.strategy.engine import EngineConfig
 from deribit_mm.strategy.risk import (
     FlattenConfig,
+    MaxLossConfig,
     MdFreshnessConfig,
     MdQuote,
     ShmMdCache,
     kill_switch_active,
+    max_loss_breach,
     position_size_btc,
     reserve_hedge_side_clips,
 )
@@ -75,6 +77,52 @@ def test_auto_flatten_default_on(monkeypatch):
     assert FlattenConfig.from_env().enabled is True
     monkeypatch.setenv("DERIBIT_MM_AUTO_FLATTEN", "0")
     assert FlattenConfig.from_env().enabled is False
+
+
+def test_max_loss_default_off(monkeypatch):
+    monkeypatch.delenv("DERIBIT_MM_MAX_LOSS_USD", raising=False)
+    monkeypatch.delenv("DERIBIT_MM_MAX_LOSS_FLATTEN", raising=False)
+    cfg = MaxLossConfig.from_env()
+    assert cfg.max_loss_usd == 0.0
+    assert cfg.flatten is True
+    monkeypatch.setenv("DERIBIT_MM_MAX_LOSS_USD", "5")
+    monkeypatch.setenv("DERIBIT_MM_MAX_LOSS_FLATTEN", "0")
+    cfg = MaxLossConfig.from_env()
+    assert cfg.max_loss_usd == 5.0
+    assert cfg.flatten is False
+
+
+def test_max_loss_breach_session_and_daily():
+    # session −6 USD at spot 100k → trip vs $5
+    tripped, pnl, src = max_loss_breach(
+        session_pnl_btc=-6e-5,
+        daily_pnl_btc=-1e-5,
+        spot_usd=100_000.0,
+        max_loss_usd=5.0,
+    )
+    assert tripped is True
+    assert pnl is not None and pnl <= -5.0
+    assert "session" in src
+
+    # both flat → no trip
+    tripped, pnl, src = max_loss_breach(
+        session_pnl_btc=0.0,
+        daily_pnl_btc=0.0,
+        spot_usd=100_000.0,
+        max_loss_usd=5.0,
+    )
+    assert tripped is False
+    assert pnl == 0.0
+
+    # off when limit ≤ 0
+    tripped, _, src = max_loss_breach(
+        session_pnl_btc=-1.0,
+        daily_pnl_btc=-1.0,
+        spot_usd=100_000.0,
+        max_loss_usd=0.0,
+    )
+    assert tripped is False
+    assert src == "off"
 
 
 def test_reserve_hedge_side_clips_long_prefers_asks():

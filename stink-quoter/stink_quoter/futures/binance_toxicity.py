@@ -224,6 +224,35 @@ def cross_venue_features(
     }
 
 
+_TOX_SCORE_WEIGHTS: dict[str, float] = {
+    "signed_notional_60": 0.35,
+    "cvd_acceleration": 0.20,
+    "side_run": 0.15,
+    "impact_per_flow": 0.10,
+    "burstiness": 0.10,
+    "jump_score": 0.10,
+}
+
+
+def composite_toxicity_score(row: Mapping[str, Any]) -> float:
+    """Weighted tanh blend of trade toxicity features (shadow scorer parity).
+
+    Returns a score in roughly [-1, 1].  ``toxicity_skip`` gates compare against
+    this composite, not raw ``burstiness`` (which is typically >> 1).
+    """
+    total = 0.0
+    wsum = 0.0
+    for name, w in _TOX_SCORE_WEIGHTS.items():
+        raw = float(row.get(name, 0.0))
+        if not np.isfinite(raw):
+            continue
+        total += w * float(np.tanh(raw))
+        wsum += w
+    if wsum <= 0:
+        return 0.0
+    return float(total / wsum)
+
+
 def side_aligned_toxicity(row: Mapping[str, Any], side: str) -> dict[str, float]:
     """Orient directional features: positive means adverse continuation."""
     # Buy aggression / positive Binance lead is adverse to a short ask; sell
@@ -266,6 +295,14 @@ class LiveTradeToxicity:
         while self._rows and self._rows[0][0] < cutoff:
             self._rows.popleft()
 
+    def recent_trades(
+        self, *, since_index: int = 0
+    ) -> tuple[list[tuple[int, float, float, bool]], int]:
+        """Return trades appended since ``since_index`` and the new cursor."""
+        rows = list(self._rows)
+        idx = max(0, int(since_index))
+        return rows[idx:], len(rows)
+
     def snapshot(self, decision_time_ms: int) -> dict[str, Any]:
         if not self._rows:
             return {"valid": False}
@@ -278,4 +315,23 @@ class LiveTradeToxicity:
             decision_time_ms=np.asarray([int(decision_time_ms)], dtype=np.int64),
         )
         return series.asof(int(decision_time_ms), max_staleness_ms=5_000)
+
+    def bar_aggressor_volumes(self, bar_ts_s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Sum taker buy/sell qty into 1m bars keyed by bar-open unix seconds."""
+        bars = np.asarray(bar_ts_s, dtype=np.int64)
+        n = int(bars.shape[0])
+        buy = np.zeros(n, dtype=np.float64)
+        sell = np.zeros(n, dtype=np.float64)
+        if n <= 0 or not self._rows:
+            return buy, sell
+        for ts_ms, _px, qty, is_buyer_maker in self._rows:
+            trade_s = int(ts_ms // 1000)
+            idx = int(np.searchsorted(bars, trade_s, side="right") - 1)
+            if idx < 0 or trade_s >= int(bars[idx]) + 60:
+                continue
+            if is_buyer_maker:
+                sell[idx] += float(qty)
+            else:
+                buy[idx] += float(qty)
+        return buy, sell
 

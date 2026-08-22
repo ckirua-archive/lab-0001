@@ -239,6 +239,13 @@ class QuoteIntent:
     xs_reason: str = ""
     bid_reduce_only: bool = False
     ask_reduce_only: bool = False
+    # Trend / fair regulator diagnostics (DERIBIT_MM_TREND_FAIR=1).
+    trend_regime: str = ""
+    trend_z: float | None = None
+    trend_skew_bps: float | None = None
+    trend_q_target: float | None = None
+    trend_width_pad_bps: float | None = None
+    trend_fair: float | None = None
 
 
 @dataclass
@@ -344,6 +351,13 @@ class MarketMakerEngine:
         # Dedup keys (trade_id or ts|side|price) so full-window tape pulls do not
         # re-shock α every quote cycle.
         self._mo_alpha_seen: dict[str, set[str]] = {}
+        # Per-name VWAP/EMA/HMA trend regulator (noop unless TREND_FAIR=1).
+        self._trend_fair: dict[str, Any] = {}
+        self._last_trend_snap: dict[str, Any] = {}
+        # Per-name fair_full / fair_full_ema (noop unless DERIBIT_MM_FAIR_MID=1).
+        self._fair_mid: dict[str, Any] = {}
+        self._fair_mid_seen: dict[str, set[str]] = {}
+        self._last_fair_mid_snap: dict[str, Any] = {}
 
     def ensure_symbols(self, instrument_names: Sequence[str]) -> None:
         for name in instrument_names:
@@ -462,6 +476,7 @@ class MarketMakerEngine:
         except ImportError:
             carry_on = False
 
+        trend_tgt_prior = 0.0
         delta = build_delta_state(
             net=float(net_for_band),
             equity_btc=float(equity_btc),
@@ -471,6 +486,32 @@ class MarketMakerEngine:
         hard_btc = float(delta.hard_band)
         mode = delta.band
         hs = delta.hedge
+
+        # Re-center soft/hard bands on trend q* (additive with carry target).
+        try:
+            from deribit_mm.strategy.trend_fair import (
+                q_target_btc as _trend_q_btc,
+                trend_fair_enabled,
+            )
+
+            if trend_fair_enabled() and soft_btc > 0.0:
+                prev = self._last_trend_snap.get(name)
+                if prev is not None and str(getattr(prev, "regime", "")) == "reversion":
+                    trend_tgt_prior = float(_trend_q_btc(prev, soft_btc))
+                    if abs(trend_tgt_prior) > 1e-15:
+                        center = (carry_tgt if carry_on else 0.0) + trend_tgt_prior
+                        net_for_band = float(portfolio_net_delta_btc) - center
+                        delta = build_delta_state(
+                            net=float(net_for_band),
+                            equity_btc=float(equity_btc),
+                            hard_btc=cfg_hard if cfg_hard > 0 else 0.0,
+                        )
+                        soft_btc = float(delta.soft_band)
+                        hard_btc = float(delta.hard_band)
+                        mode = delta.band
+                        hs = delta.hedge
+        except Exception:
+            trend_tgt_prior = 0.0
 
         # Absolute |net| fuse when carrying a non-zero target.
         if carry_on and hard_btc > 0:
@@ -517,6 +558,20 @@ class MarketMakerEngine:
         # Real BTC exposure of min USD clip (limits use size_currency units).
         # Order amount stays USD stepped by contract_size (Deribit BTC futures).
         min_order_size_btc = cfg.min_order_size / spot
+        # |position| that cannot form even one contract-step closing clip. Such
+        # inventory must count as flat everywhere downstream, or the reduce-only
+        # close side becomes unsizable and takes the add side with it.
+        dust_btc = 0.0
+        try:
+            from deribit_mm.strategy.xs_delta_hedge import dust_threshold_btc
+
+            dust_btc = dust_threshold_btc(
+                spot=float(spot),
+                min_order_usd=float(cfg.min_order_size),
+                contract_size=float(meta.contract_size or cfg.contract_size),
+            )
+        except ImportError:
+            dust_btc = 0.0
         qtybtc = max(cfg.pct_qty_base * equity_btc, min_order_size_btc)
         nbids = min(math.trunc(pos_lim_long / qtybtc) if qtybtc > 0 else 0, cfg.max_layers)
         nasks = min(math.trunc(pos_lim_short / qtybtc) if qtybtc > 0 else 0, cfg.max_layers)
@@ -600,6 +655,7 @@ class MarketMakerEngine:
                     inv_withdraw=inv_dec,
                     nbids=nbids,
                     nasks=nasks,
+                    dust_btc=dust_btc,
                 )
                 nbids, nasks = apply_plan_to_clips(
                     plan=xs_plan,
@@ -607,6 +663,7 @@ class MarketMakerEngine:
                     nasks=nasks,
                     net_delta=xs_net,
                     reserve_hedge=xs_cfg.reserve_hedge_clips,
+                    dust_btc=dust_btc,
                 )
                 intent.xs_band = str(mode)
                 intent.xs_reason = xs_plan.reason
@@ -676,12 +733,12 @@ class MarketMakerEngine:
         # Optional Binance basis fair (OFF by default — runner passes tape bus mid).
         fair_mid = mid_mkt
         basis_reason = ""
+        bn_mid = binance_mid
+        if bn_mid is None and binance_bid is not None and binance_ask is not None:
+            bn_mid = 0.5 * (float(binance_bid) + float(binance_ask))
         if cfg.basis.enabled and (
-            binance_mid is not None or binance_bid is not None or binance_ask is not None
+            bn_mid is not None or binance_bid is not None or binance_ask is not None
         ):
-            bn_mid = binance_mid
-            if bn_mid is None and binance_bid is not None and binance_ask is not None:
-                bn_mid = 0.5 * (float(binance_bid) + float(binance_ask))
             basis_snap = compute_basis_snapshot(
                 mid_mkt,
                 binance_mid=bn_mid,
@@ -700,7 +757,25 @@ class MarketMakerEngine:
             else:
                 basis_reason = "basis_fair"
 
-        # Research override: fair_full / FairMidState composition from sim runner.
+        # fair_full / fair_full_ema (DERIBIT_MM_FAIR_MID=1). Explicit fair_mid_px
+        # (sim/research) wins; otherwise compose online from BBO + BN + prints.
+        if fair_mid_px is None:
+            fair_mid_px = self._fair_mid_compose(
+                name,
+                mid=mid_mkt,
+                bid=float(bid_mkt) if bid_mkt is not None else None,
+                ask=float(ask_mkt) if ask_mkt is not None else None,
+                bid_sz=bid_sz,
+                ask_sz=ask_sz,
+                bn_mid=float(bn_mid) if bn_mid is not None else None,
+                position_size=float(position_size),
+                portfolio_net_delta_btc=float(portfolio_net_delta_btc),
+                equity_btc=float(equity_btc),
+                soft_btc=float(soft_btc),
+                now=now,
+                recent_prints=recent_prints,
+                ts_ms=ts_ms,
+            )
         if fair_mid_px is not None and float(fair_mid_px) > 0.0:
             fair_mid = float(fair_mid_px)
             basis_reason = "fair_mid" if not basis_reason else (basis_reason + "+fair_mid")
@@ -755,6 +830,31 @@ class MarketMakerEngine:
             intent.no_trade = True
             return intent
 
+        trend_snap = self._trend_fair_adjust(
+            name,
+            mid=mid_mkt,
+            now=now,
+            recent_prints=recent_prints,
+            soft_btc=soft_btc,
+        )
+        trend_q_btc = 0.0
+        if trend_snap is not None:
+            try:
+                from deribit_mm.strategy.trend_fair import q_target_btc as _tq
+
+                if str(getattr(trend_snap, "regime", "")) == "reversion":
+                    trend_q_btc = float(_tq(trend_snap, soft_btc))
+            except Exception:
+                trend_q_btc = 0.0
+            intent.trend_regime = str(getattr(trend_snap, "regime", "") or "")
+            intent.trend_z = float(getattr(trend_snap, "z", 0.0) or 0.0)
+            intent.trend_skew_bps = float(getattr(trend_snap, "skew_bps", 0.0) or 0.0)
+            intent.trend_q_target = float(trend_q_btc)
+            intent.trend_width_pad_bps = float(
+                getattr(trend_snap, "width_pad_bps", 0.0) or 0.0
+            )
+            intent.trend_fair = float(getattr(trend_snap, "fair_bayes", 0.0) or 0.0)
+
         if cfg.quote_model in ("as", "join_as"):
             self._fill_quotes_as(
                 intent,
@@ -781,8 +881,11 @@ class MarketMakerEngine:
                 book_spread_bps=book_spread_bps,
                 best_bid=float(bid) if bid is not None else None,
                 best_ask=float(ask) if ask is not None else None,
+                dust_btc=dust_btc,
                 bid_sz=float(bid_sz) if bid_sz is not None else None,
                 ask_sz=float(ask_sz) if ask_sz is not None else None,
+                trend_snap=trend_snap,
+                trend_q_target_btc=trend_q_btc,
             )
         else:
             self._fill_quotes_legacy(
@@ -805,6 +908,7 @@ class MarketMakerEngine:
                 tox_widen_bps=tox_widen_bps,
                 hedge_mode=hedge_mode,
                 basis_reason=basis_reason,
+                trend_snap=trend_snap,
             )
 
         # Optional stink / absorption outer layer (default OFF). Keeps L0;
@@ -848,45 +952,235 @@ class MarketMakerEngine:
         except ImportError:
             pass
 
-        # Tag reduce-only on closing side when XS hedge is on (or local RO flags).
-        if xs_plan is not None or (xs_cfg is not None and xs_cfg.enabled):
-            try:
-                from deribit_mm.strategy.xs_delta_hedge import (
-                    local_reduce_only_flags,
-                    tag_layers_reduce_only,
-                )
+        # Inventory / XS reduce-only: closing-side maker clips get venue RO.
+        # Join/add clips stay post_only without RO (two-sided MM intact).
+        try:
+            from deribit_mm.strategy.xs_delta_hedge import (
+                inventory_reduce_only_enabled,
+                is_dust_position,
+                local_reduce_only_flags,
+                tag_layers_reduce_only,
+            )
 
+            inv_ro_on = inventory_reduce_only_enabled()
+            xs_ro_on = bool(
+                xs_cfg is not None
+                and xs_cfg.enabled
+                and xs_cfg.reduce_only_on_close
+            )
+            dust = is_dust_position(
+                float(position_size),
+                spot=float(spot),
+                min_order_usd=float(cfg.min_order_size),
+                contract_size=float(con_sz),
+            )
+            # Inventory RO is the master switch — at 0 nothing is tagged, so the
+            # documented disarm removes the path instead of being a no-op. Dust
+            # cannot be closed with one contract step, so it counts as flat and
+            # both sides quote normally.
+            if not inv_ro_on or dust:
+                intent.bid_reduce_only = False
+                intent.ask_reduce_only = False
+            else:
                 bid_ro = bool(getattr(intent, "bid_reduce_only", False))
                 ask_ro = bool(getattr(intent, "ask_reduce_only", False))
-                if xs_plan is None:
-                    bid_ro, ask_ro = local_reduce_only_flags(float(position_size))
+                # Prefer XS plan flags when the XS RO path armed them; otherwise
+                # Kraken-style local close-side flags (inventory RO / fallback).
+                if xs_plan is None or not (xs_ro_on and (bid_ro or ask_ro)):
+                    bid_ro, ask_ro = local_reduce_only_flags(
+                        float(position_size), dust_btc=dust_btc
+                    )
                     intent.bid_reduce_only = bid_ro
                     intent.ask_reduce_only = ask_ro
-                intent.bids = tag_layers_reduce_only(  # type: ignore[assignment]
-                    intent.bids,
-                    reduce_only=bid_ro,
-                    local_btc=float(position_size),
-                    spot=float(spot),
-                    min_order_usd=float(cfg.min_order_size),
-                    contract_size=float(con_sz),
-                )
-                intent.asks = tag_layers_reduce_only(  # type: ignore[assignment]
-                    intent.asks,
-                    reduce_only=ask_ro,
-                    local_btc=float(position_size),
-                    spot=float(spot),
-                    min_order_usd=float(cfg.min_order_size),
-                    contract_size=float(con_sz),
-                )
-                if not intent.bids and not intent.asks:
-                    intent.no_trade = True
-                    intent.reason = intent.reason or "xs_ro_empty"
-            except ImportError:
-                pass
+                if bid_ro or ask_ro:
+                    intent.bids = tag_layers_reduce_only(  # type: ignore[assignment]
+                        intent.bids,
+                        reduce_only=bid_ro,
+                        local_btc=float(position_size),
+                        spot=float(spot),
+                        min_order_usd=float(cfg.min_order_size),
+                        contract_size=float(con_sz),
+                    )
+                    intent.asks = tag_layers_reduce_only(  # type: ignore[assignment]
+                        intent.asks,
+                        reduce_only=ask_ro,
+                        local_btc=float(position_size),
+                        spot=float(spot),
+                        min_order_usd=float(cfg.min_order_size),
+                        contract_size=float(con_sz),
+                    )
+                    # Real inventory whose RO close clip still could not be
+                    # sized: withdraw the add side rather than quote it naked.
+                    if bid_ro and not intent.bids:
+                        intent.asks = []
+                    if ask_ro and not intent.asks:
+                        intent.bids = []
+                    if not intent.bids and not intent.asks:
+                        intent.no_trade = True
+                        intent.reason = intent.reason or "inv_ro_empty"
+        except ImportError:
+            pass
 
         # unused open counts reserved for runner edit/cancel logic
         _ = (open_bid_count, open_ask_count)
         return intent
+
+    def _fair_mid_compose(
+        self,
+        name: str,
+        *,
+        mid: float,
+        bid: float | None,
+        ask: float | None,
+        bid_sz: float | None,
+        ask_sz: float | None,
+        bn_mid: float | None,
+        position_size: float,
+        portfolio_net_delta_btc: float,
+        equity_btc: float,
+        soft_btc: float,
+        now: datetime,
+        recent_prints: Sequence[Any] | None,
+        ts_ms: int | None,
+    ) -> float | None:
+        """Online fair_full / fair_full_ema reservation mid.
+
+        No-op unless ``DERIBIT_MM_FAIR_MID=1``. Feeds aggressor prints into a
+        shadow Cartea μ̂ (deduped) then returns composed ``f``.
+        """
+        try:
+            from deribit_mm.strategy.fair_mid import FairMidState, fair_mid_enabled
+            from deribit_mm.strategy.inventory import combined_inventory_q
+        except ImportError:
+            return None
+        if not fair_mid_enabled():
+            return None
+        st = self._fair_mid.get(name)
+        if st is None:
+            st = FairMidState()
+            self._fair_mid[name] = st
+        seen = self._fair_mid_seen.setdefault(name, set())
+        for p in list(recent_prints or ()):
+            side = getattr(p, "side", None)
+            if side is None and isinstance(p, Mapping):
+                side = p.get("side") or p.get("direction") or p.get("aggressor")
+            ts = getattr(p, "ts", None)
+            if ts is None and isinstance(p, Mapping):
+                ts = p.get("ts") or p.get("timestamp") or p.get("time")
+            if side is None or ts is None:
+                continue
+            try:
+                ts_f = float(ts)
+            except (TypeError, ValueError):
+                continue
+            if ts_f > 1e12:
+                ts_f /= 1000.0
+            tid = getattr(p, "trade_id", None)
+            if tid is None and isinstance(p, Mapping):
+                tid = p.get("trade_id") or p.get("tradeId")
+            px = getattr(p, "price", None)
+            if px is None and isinstance(p, Mapping):
+                px = p.get("price")
+            key = str(tid).strip() if tid else f"{ts_f:.6f}|{side}|{px}"
+            if key in seen:
+                continue
+            seen.add(key)
+            if len(seen) > 4096:
+                self._fair_mid_seen[name] = set(list(seen)[-2048:])
+                seen = self._fair_mid_seen[name]
+            w = getattr(p, "weight", None)
+            if w is None:
+                w = getattr(p, "count", None)
+            if w is None and isinstance(p, Mapping):
+                w = p.get("weight", p.get("count"))
+            try:
+                weight = abs(float(w)) if w is not None else 1.0
+            except (TypeError, ValueError):
+                weight = 1.0
+            if weight <= 0.0 or not math.isfinite(weight):
+                weight = 1.0
+            try:
+                st.push_trade(ts_f, str(side), weight=weight)
+            except Exception:
+                continue
+        vol = max(
+            self.vols.get(BTC_SYMBOL, self.config.vol_prior),
+            self.vols.get(name, self.config.vol_prior),
+        )
+        try:
+            q_inv = combined_inventory_q(
+                local_btc=float(position_size),
+                net_delta_btc=float(portfolio_net_delta_btc),
+                equity_btc=float(equity_btc),
+                soft_btc=float(soft_btc),
+            )
+        except Exception:
+            q_inv = float(position_size)
+        try:
+            now_s = float(now.timestamp())
+        except Exception:
+            now_s = None
+        try:
+            fair = st.update(
+                mid=float(mid),
+                bid=bid,
+                ask=ask,
+                bid_sz=bid_sz,
+                ask_sz=ask_sz,
+                bn_mid=bn_mid,
+                inv_q=float(q_inv),
+                sigma=float(vol),
+                ts_ms=ts_ms,
+                now_s=now_s,
+            )
+        except Exception:
+            return None
+        self._last_fair_mid_snap[name] = st.last
+        if fair is None or not math.isfinite(float(fair)) or float(fair) <= 0.0:
+            return None
+        return float(fair)
+
+    def _trend_fair_adjust(
+        self,
+        name: str,
+        *,
+        mid: float,
+        now: datetime,
+        recent_prints: Sequence[Any] | None,
+        soft_btc: float,
+    ) -> Any | None:
+        """Ingest tape + mid into per-name trend tracker; return snapshot or None.
+
+        No-op unless ``DERIBIT_MM_TREND_FAIR=1``.
+        """
+        try:
+            from deribit_mm.strategy.trend_fair import (
+                TrendFairTracker,
+                trend_fair_enabled,
+            )
+        except ImportError:
+            return None
+        if not trend_fair_enabled():
+            return None
+        tr = self._trend_fair.get(name)
+        if tr is None:
+            tr = TrendFairTracker.from_env()
+            self._trend_fair[name] = tr
+        if recent_prints:
+            try:
+                tr.ingest_prints(recent_prints)
+            except Exception:
+                pass
+        try:
+            ts = float(now.timestamp())
+        except Exception:
+            ts = 0.0
+        try:
+            snap = tr.evaluate(float(mid), now=ts, soft_btc=float(soft_btc))
+        except Exception:
+            return None
+        self._last_trend_snap[name] = snap
+        return snap
 
     def _toxicity_adjust(
         self,
@@ -1036,6 +1330,7 @@ class MarketMakerEngine:
         tox_widen_bps: float,
         hedge_mode: bool,
         basis_reason: str = "",
+        trend_snap: Any | None = None,
     ) -> None:
         """Linear inv/port skew + geometric riskfac ladder (rollback path)."""
         cfg = self.config
@@ -1045,6 +1340,11 @@ class MarketMakerEngine:
             scale = soft_btc if soft_btc > 0 else equity_btc
             port_frac = max(-2.0, min(2.0, float(portfolio_net_delta_btc) / scale))
         skew = (cfg.inventory_skew_bps * inv_frac + cfg.portfolio_skew_bps * port_frac) * BP
+        if trend_snap is not None:
+            try:
+                skew = skew + float(getattr(trend_snap, "skew_bps", 0.0) or 0.0) * BP
+            except (TypeError, ValueError):
+                pass
         # Start from optional basis fair (defaults to local mid when features OFF).
         base = float(fair_mid) if fair_mid is not None and float(fair_mid) > 0.0 else float(mid)
         skewed_mid = base * math.exp(-skew)
@@ -1118,6 +1418,9 @@ class MarketMakerEngine:
         best_ask: float | None = None,
         bid_sz: float | None = None,
         ask_sz: float | None = None,
+        trend_snap: Any | None = None,
+        trend_q_target_btc: float = 0.0,
+        dust_btc: float = 0.0,
     ) -> None:
         """AS reservation + half-spread + multi-level ``build_ladder``.
 
@@ -1143,9 +1446,10 @@ class MarketMakerEngine:
             str(cfg.quote_model or "as"), "as"
         )
         as_params = ReservationParams.from_env()
+        net_for_q = float(portfolio_net_delta_btc) - float(trend_q_target_btc or 0.0)
         q = combined_inventory_q(
             local_btc=position_size,
-            net_delta_btc=portfolio_net_delta_btc,
+            net_delta_btc=net_for_q,
             equity_btc=equity_btc,
             soft_btc=soft_btc,
         )
@@ -1162,6 +1466,18 @@ class MarketMakerEngine:
                 )
             except Exception:
                 pass
+        if trend_snap is not None:
+            try:
+                from deribit_mm.strategy.trend_fair import (
+                    apply_trend_fair_half_spread,
+                    apply_trend_fair_reservation,
+                )
+
+                reservation = apply_trend_fair_reservation(
+                    reservation, float(mid), trend_snap
+                )
+            except Exception:
+                pass
         fee_floor_bps = max(float(cfg.fees.min_half_spread_bps), float(cfg.mkt_impact) / BP)
         intent.fee_floor_bps = fee_floor_bps
         if model == "join_as":
@@ -1173,6 +1489,13 @@ class MarketMakerEngine:
         else:
             half_bps = optimal_half_spread(vol, t_years, fee_floor_bps, as_params)
         half_bps = float(half_bps) + max(0.0, float(tox_widen_bps))
+        if trend_snap is not None:
+            try:
+                from deribit_mm.strategy.trend_fair import apply_trend_fair_half_spread
+
+                half_bps = apply_trend_fair_half_spread(half_bps, trend_snap)
+            except Exception:
+                pass
         intent.half_bps = half_bps
         skew_bps = 0.0
         if float(mid) > 0.0 and math.isfinite(reservation):
@@ -1282,12 +1605,30 @@ class MarketMakerEngine:
                         local_btc=float(position_size),
                         net_delta=float(portfolio_net_delta_btc),
                     )
+                    # Stamp closing-side RO before Cont-φ so soft-size cannot
+                    # drop the only inventory-reducing clip below one lot.
+                    bid_ro = bool(getattr(intent, "bid_reduce_only", False))
+                    ask_ro = bool(getattr(intent, "ask_reduce_only", False))
+                    try:
+                        from deribit_mm.strategy.xs_delta_hedge import (
+                            inventory_reduce_only_enabled,
+                            local_reduce_only_flags,
+                        )
+
+                        if not inventory_reduce_only_enabled():
+                            bid_ro = ask_ro = False
+                        elif not (bid_ro or ask_ro):
+                            bid_ro, ask_ro = local_reduce_only_flags(
+                                float(position_size), dust_btc=dust_btc
+                            )
+                    except ImportError:
+                        pass
                     qb = [
-                        (ly.layer, float(ly.price), float(ly.amount), bool(ly.reduce_only))
+                        (ly.layer, float(ly.price), float(ly.amount), bid_ro)
                         for ly in intent.bids
                     ]
                     qa = [
-                        (ly.layer, float(ly.price), float(ly.amount), bool(ly.reduce_only))
+                        (ly.layer, float(ly.price), float(ly.amount), ask_ro)
                         for ly in intent.asks
                     ]
                     qb, qa = apply_overlay_quotes(
@@ -1298,6 +1639,8 @@ class MarketMakerEngine:
                         tick=float(tick),
                         best_bid=float(best_bid or 0.0),
                         best_ask=float(best_ask or 0.0),
+                        contract_step=float(contract_size or cfg.contract_size or 10.0),
+                        min_order=float(cfg.min_order_size or 10.0),
                     )
                     intent.bids = [
                         QuoteLayer("buy", px, amt, int(li), ro) for li, px, amt, ro in qb

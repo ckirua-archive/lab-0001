@@ -9,6 +9,8 @@ volume), then labels:
 Placement modes (buy stinks below market):
 - ``lvn`` — rest near an LVN below spot (thin air → price can travel to you)
 - ``below_hvn`` — rest just below an HVN support (fill if acceptance breaks)
+- ``poc`` — rest at the point of control (max-volume bin) when inside the depth band
+- ``poc_or_lvn`` — prefer POC, else nearest LVN (OFIF-gap-like thin node)
 """
 
 from __future__ import annotations
@@ -187,6 +189,94 @@ def pick_hvn_above(
     return float(np.min(hvn_px[ok]))
 
 
+def _poc_bin_px(profile: VolumeProfile) -> float:
+    """Point of control = center of the max-volume bin."""
+    if profile.bin_centers.size == 0 or profile.volume.size == 0:
+        return float("nan")
+    return float(profile.bin_centers[int(np.argmax(profile.volume))])
+
+
+def _pick_lvn_below(
+    profile: VolumeProfile, *, close: float, lo: float, hi: float
+) -> float:
+    centers = profile.bin_centers
+    idx = profile.lvn_idx
+    if idx.size == 0:
+        mask = (centers < close) & (centers >= lo) & (centers <= hi)
+        if not mask.any():
+            return float("nan")
+        thin = np.flatnonzero(mask)
+        j = thin[int(np.argmin(profile.volume[thin]))]
+        return float(centers[j])
+    cands = centers[idx]
+    ok = (cands < close) & (cands >= lo) & (cands <= hi)
+    if not ok.any():
+        return float("nan")
+    # Prefer LVN nearest to market (highest price still below spot).
+    return float(np.max(cands[ok]))
+
+
+def _pick_poc_below(
+    profile: VolumeProfile, *, close: float, lo: float, hi: float
+) -> float:
+    poc = _poc_bin_px(profile)
+    if np.isfinite(poc) and poc < close and lo <= poc <= hi:
+        return float(poc)
+    return float("nan")
+
+
+def pick_stink_limit_tagged(
+    profile: VolumeProfile,
+    *,
+    close: float,
+    mode: str,
+    min_px: float,
+    max_px: float,
+    below_hvn_offset_bps: float = 5.0,
+) -> tuple[float, str]:
+    """Choose a buy limit; return ``(px, placement_tag)`` (tag empty when NaN)."""
+    if profile.bin_centers.size == 0 or not np.isfinite(close):
+        return float("nan"), ""
+    mode_l = mode.lower().strip()
+    lo = float(min_px)
+    hi = float(max_px)
+    if hi < lo:
+        return float("nan"), ""
+
+    centers = profile.bin_centers
+
+    if mode_l == "poc":
+        px = _pick_poc_below(profile, close=close, lo=lo, hi=hi)
+        return (px, "poc") if np.isfinite(px) else (float("nan"), "")
+
+    if mode_l in ("poc_or_lvn", "poc_lvn"):
+        px = _pick_poc_below(profile, close=close, lo=lo, hi=hi)
+        if np.isfinite(px):
+            return px, "poc"
+        px = _pick_lvn_below(profile, close=close, lo=lo, hi=hi)
+        return (px, "lvn") if np.isfinite(px) else (float("nan"), "")
+
+    if mode_l == "lvn":
+        px = _pick_lvn_below(profile, close=close, lo=lo, hi=hi)
+        return (px, "lvn") if np.isfinite(px) else (float("nan"), "")
+
+    if mode_l in ("below_hvn", "hvn", "below-hvn"):
+        idx = profile.hvn_idx
+        if idx.size == 0:
+            return float("nan"), ""
+        hvn_px = centers[idx]
+        off = float(below_hvn_offset_bps) * 1e-4
+        # Rest just below HVN support.
+        limits = hvn_px * (1.0 - off)
+        ok = (limits < close) & (limits >= lo) & (limits <= hi) & (hvn_px < close)
+        if not ok.any():
+            return float("nan"), ""
+        # Nearest support below market → highest qualifying limit.
+        return float(np.max(limits[ok])), "below_hvn"
+
+    raise ValueError(f"unknown placement mode: {mode!r}")
+
+
 def pick_stink_limit(
     profile: VolumeProfile,
     *,
@@ -196,53 +286,19 @@ def pick_stink_limit(
     max_px: float,
     below_hvn_offset_bps: float = 5.0,
 ) -> float:
-    """Choose a buy limit from HVN/LVN structure below ``close``.
+    """Choose a buy limit from HVN/LVN/POC structure below ``close``.
 
     Returns NaN if no candidate lies in ``[min_px, max_px]`` with price < close.
     """
-    if profile.bin_centers.size == 0 or not np.isfinite(close):
-        return float("nan")
-    mode_l = mode.lower().strip()
-    lo = float(min_px)
-    hi = float(max_px)
-    if hi < lo:
-        return float("nan")
-
-    centers = profile.bin_centers
-
-    if mode_l == "lvn":
-        idx = profile.lvn_idx
-        if idx.size == 0:
-            # Fallback: thinnest bins below market in band.
-            mask = (centers < close) & (centers >= lo) & (centers <= hi)
-            if not mask.any():
-                return float("nan")
-            thin = np.flatnonzero(mask)
-            j = thin[int(np.argmin(profile.volume[thin]))]
-            return float(centers[j])
-        cands = centers[idx]
-        ok = (cands < close) & (cands >= lo) & (cands <= hi)
-        if not ok.any():
-            return float("nan")
-        # Prefer LVN nearest to market (highest price still below spot).
-        cands = cands[ok]
-        return float(np.max(cands))
-
-    if mode_l in ("below_hvn", "hvn", "below-hvn"):
-        idx = profile.hvn_idx
-        if idx.size == 0:
-            return float("nan")
-        hvn_px = centers[idx]
-        off = float(below_hvn_offset_bps) * 1e-4
-        # Rest just below HVN support.
-        limits = hvn_px * (1.0 - off)
-        ok = (limits < close) & (limits >= lo) & (limits <= hi) & (hvn_px < close)
-        if not ok.any():
-            return float("nan")
-        # Nearest support below market → highest qualifying limit.
-        return float(np.max(limits[ok]))
-
-    raise ValueError(f"unknown placement mode: {mode!r}")
+    px, _tag = pick_stink_limit_tagged(
+        profile,
+        close=close,
+        mode=mode,
+        min_px=min_px,
+        max_px=max_px,
+        below_hvn_offset_bps=below_hvn_offset_bps,
+    )
+    return px
 
 
 def compute_hvn_levels(

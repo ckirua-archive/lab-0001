@@ -1,0 +1,11 @@
+# Agent A leave-behind for Agent S (Wave 1 merge).
+# Include this after find_package(OpenSSL) in the root CMakeLists.txt:
+#
+#   include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Hip3HlSign.cmake)
+#   target_link_libraries(<gateway_lib_or_exe> PRIVATE hip3_hl_sign)
+#
+# Deliverables:
+#   include/hip3/hl_sign.hpp
+#   src/hl_sign.cpp
+#   tests/test_hl_sign.cpp  (ctest: hip3_test_hl_sign)
+#   HL_AGENT_KEY env loader — never log key material

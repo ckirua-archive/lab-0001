@@ -1,0 +1,34 @@
+[Unit]
+Description=Deribit OE risk router (Unix proxy in front of deribit-gateway-cpp)
+Documentation=file:///home/dev/dev/lab/deribit/research/OE_ROUTER.md
+After=network-online.target deribit-gateway-cpp.service
+Wants=network-online.target
+Wants=deribit-gateway-cpp.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies
+EnvironmentFile=-/home/dev/.env
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies
+Environment=PYTHONUNBUFFERED=1
+Environment=DERIBIT_OE_ROUTER_URL=unix:///tmp/deribit-oe-router.sock
+Environment=DERIBIT_OE_UPSTREAM_URL=unix:///tmp/deribit-gateway.sock
+Environment=DERIBIT_GATEWAY_URL=unix:///tmp/deribit-gateway.sock
+Environment=DERIBIT_MM_LIVE_ORDERS=0
+Environment=DERIBIT_OE_FORCE_DRY_RUN=0
+Environment=DERIBIT_OE_KILL=0
+Environment=DERIBIT_OE_RATE_LIMIT_N=40
+Environment=DERIBIT_OE_RATE_WINDOW_S=1
+Environment=DERIBIT_OE_MAX_NET_DELTA_BTC=0
+Environment=DERIBIT_OE_CANCEL_ON_STOP=1
+Environment=DERIBIT_OE_SHM=1
+Environment=DERIBIT_OE_SHM_INTENT_NAME=deribit_oe_intent
+ExecStartPre=/home/dev/dev/lab/deribit/deploy/wait_gateway_healthy.sh
+ExecStart=/home/dev/.venvs/dev/bin/python -m deribit_mm.oe_router
+Restart=always
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target
