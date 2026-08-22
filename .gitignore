@@ -84,3 +84,6 @@ logs/
 *.duckdb
 *.db
 **/.backup-*/
+
+# Huge local study dumps (GitHub 100MB limit)
+*_pingpong_study.json
