@@ -1,0 +1,81 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+.cache/
+.hypothesis/
+
+# Virtualenvs
+.venv/
+venv/
+env/
+.envrc
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*credentials*
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE / OS (no shared vscode settings in this repo)
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+
+# C/C++ / CMake / Rust build trees
+*.o
+*.so
+*.dylib
+*.a
+build-*/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+compile_commands.json
+target/
+
+# Logs, local backups, mistaken drop-in copies
+logs/
+*.log
+*.bak
+**/backups/
+
+# Generated research dumps (keep scripts / notebooks / fixtures)
+**/research/out/
+**/research/cache/
+*.parquet
+!**/fixtures/*.parquet
+*.csv.gz
+*.jsonl
+
+# Model weights / large binaries
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.gguf
+*.ckpt
+
+# Local DB dumps
+*.sql.gz
+*.dump
