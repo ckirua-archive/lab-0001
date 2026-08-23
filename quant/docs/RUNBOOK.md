@@ -1,7 +1,9 @@
 # Runbook
 
-Commands below run from **`lab/quant`**. `lab/deribit/gateway-cpp` is a stub;
-leftover hip3/okx stubs are under `lab/archive/venues/`.
+Commands below run from **`lab/quant`**. The old `lab/deribit/gateway-cpp` stub is
+under `lab/archive/venues/deribit/`; leftover hip3/okx stubs are under
+`lab/archive/venues/`. Top-level `lab/deribit` is a compatibility symlink for
+live systemd units.
 
 ## Policy reminder
 
@@ -21,7 +23,7 @@ cmake --build build -j
 
 ### Install / edit user units
 
-Templates: `lab/deribit/deploy/` and `quant/cpp/venues/deribit/gateway/deploy/`.
+Templates: `python/strategies/deribit_mm/deploy/` and `quant/cpp/venues/deribit/gateway/deploy/`.
 Active user copies:
 
 - `~/.config/systemd/user/deribit-gateway-cpp.service`
@@ -47,9 +49,9 @@ python -m deribit_mm.runner
 ```
 
 Health wait helper (used by systemd `ExecStartPre`):
-`lab/deribit/deploy/wait_gateway_healthy.sh` (needs `PYTHONPATH` as above).
+`python/strategies/deribit_mm/deploy/wait_gateway_healthy.sh` (needs `PYTHONPATH` as above).
 
-Env details: [`lab/deribit/docs/ENV.md`](../../deribit/docs/ENV.md).
+Env details: [`deribit_mm/docs/ENV.md`](../python/strategies/deribit_mm/docs/ENV.md).
 
 ## Shared libull
 

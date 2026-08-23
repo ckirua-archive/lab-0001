@@ -43,7 +43,7 @@ Every LIVE unit runs `deploy/preflight/live_preflight.sh %n` as its last
 | Unit | Gate wired via | Post-stop verification |
 |------|----------------|------------------------|
 | `kraken-mm.service` | `kraken-mm.service.d/zzz-preflight-gate.conf` | `ExecStopPost=live_poststop.sh kraken` |
-| `deribit-mm.service` | `zzz-live-profile.conf` -> `deribit/deploy/validate_live_profile.sh` (delegates) | `ExecStopPost=live_poststop.sh deribit` (Step 1 live-cartea) |
+| `deribit-mm.service` | `zzz-live-profile.conf` -> `deribit_mm/deploy/validate_live_profile.sh` (delegates) | `ExecStopPost=live_poststop.sh deribit` (Step 1 live-cartea) |
 
 **Approved LIVE symbols live in the profile, not the environment.** Adding a
 traded symbol requires editing `[instruments].allow`; a `*_INSTRUMENTS` env tweak

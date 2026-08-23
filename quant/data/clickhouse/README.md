@@ -55,9 +55,8 @@ rather than dropped.
 
 Regression coverage lives in
 `python/strategies/kraken_mm/tests/test_clickhouse_dedupe.py` and
-`lab/deribit/tests/test_clickhouse.py` (the latter needs
-`PYTHONPATH=python/strategies`, since `lab/deribit` shadows the `deribit_mm`
-package name).
+`python/strategies/deribit_mm/tests/test_clickhouse.py` (needs
+`PYTHONPATH=python/strategies`).
 
 ## `kraken_mm.fills_markouts` wiring
 

@@ -2,8 +2,8 @@
 
 Hybrid **C++ / Python** monorepo for ultra-low-latency venue gateways and strategies.
 **Code lives here** — gateways under `cpp/venues/*/gateway`, live MM under
-`python/strategies/deribit_mm`. `lab/deribit/gateway-cpp` is a thin stub pointing
-here. Leftover hip3/okx stubs are under `lab/archive/venues/`.
+`python/strategies/deribit_mm`. Old gateway-cpp stub is under
+`lab/archive/venues/deribit/`. Leftover hip3/okx stubs are under `lab/archive/venues/`.
 
 ## Status
 

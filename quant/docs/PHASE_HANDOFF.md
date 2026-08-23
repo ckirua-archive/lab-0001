@@ -13,4 +13,4 @@
 - Thin wrappers: `deribit_mm` / `hip3_mm` / `okx_mm` `shm_binder.py`
 - C ABI + env prefixes + ring names preserved
 - Obsolete Agent-M `*Shm.cmake` / okx `shm/` standalone replaced with fatal stubs
-- See also venue `docs/PHASE_HANDOFF.md` appendices under `lab/deribit` and `lab/archive/venues/{hip3,okx}`
+- See also venue `docs/PHASE_HANDOFF.md` appendices under `python/strategies/deribit_mm/docs` and `lab/archive/venues/{hip3,okx}`

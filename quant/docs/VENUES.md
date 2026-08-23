@@ -1,7 +1,7 @@
 # Venues
 
-Canonical trees live under `lab/quant`. `lab/deribit/gateway-cpp` is a stub.
-Leftover hip3/okx stubs are under `lab/archive/venues/`.
+Canonical trees live under `lab/quant`. Old Deribit/hip3/okx stubs are under
+`lab/archive/venues/`.
 
 | Venue | MD | OE | Strategy (today) | Path |
 |-------|----|----|------------------|------|

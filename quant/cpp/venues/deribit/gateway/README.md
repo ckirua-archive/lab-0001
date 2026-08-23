@@ -7,7 +7,7 @@ owner; **does not** fork the Kraken `stink-quoter/gateway-cpp` venue wire.
 ## Build
 
 ```bash
-cd /home/dev/dev/lab/deribit/gateway-cpp
+cd /home/dev/dev/lab/quant/cpp/venues/deribit/gateway
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ctest --test-dir build --output-on-failure
@@ -76,7 +76,7 @@ export DERIBIT_GATEWAY_URL=unix:///tmp/deribit-gateway.sock
 systemd:
 
 ```bash
-systemctl --user link /home/dev/dev/lab/deribit/deploy/deribit-gateway-cpp.service
+systemctl --user link /home/dev/dev/lab/quant/python/strategies/deribit_mm/deploy/deribit-gateway-cpp.service
 systemctl --user daemon-reload
 systemctl --user start deribit-gateway-cpp.service
 ```

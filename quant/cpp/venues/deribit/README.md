@@ -7,4 +7,4 @@
 - Socket: `unix:///tmp/deribit-gateway.sock`
 - Build: `gateway/build/deribit-gateway-cpp` + `libderibit_gateway_shm.so`
 - Python binder: `deribit_mm.shm_binder` → [`python/core/ull_shm.py`](../../../python/core/ull_shm.py)
-- Legacy stub: [`lab/deribit/gateway-cpp`](../../../../deribit/gateway-cpp)
+- Legacy stub: [`archive/venues/deribit/gateway-cpp`](../../../../../archive/venues/deribit/gateway-cpp)
