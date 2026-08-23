@@ -22,7 +22,7 @@ venv/
 env/
 .envrc
 
-# Secrets — never commit
+# Secrets -- never commit
 .env
 .env.*
 !.env.example
@@ -87,3 +87,27 @@ logs/
 
 # Huge local study dumps (GitHub 100MB limit)
 *_pingpong_study.json
+
+# Generated study / sim dumps sitting next to runners (keep .py / .md / notebooks)
+basis/out/
+basis/data/
+pair/*.json
+momentum_portfolio/*.json
+momentum_portfolio/.frozen_external_replay_bundles/
+momentum_portfolio/frozen_external_replay_current
+mm_prof/legacy/volume-mm/results/
+
+# Downloaded vendor archives
+*.zip
+
+# Research chart / dump artifacts next to notes (keep scripts, notes, fixtures)
+**/research/*_summary.json
+**/research/*_summary.png
+**/research/*_equity.png
+**/research/*_quotes.png
+**/research/*_quotes_fills.png
+**/research/*_event*.png
+**/research/*_events.csv
+**/research/*_holdout.json
+**/research/*_blockers.json
+**/research/as_strategy_features_equity.json
