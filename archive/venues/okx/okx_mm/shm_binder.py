@@ -1,12 +1,12 @@
-"""Thin ctypes binder to gateway-cpp ``libhip3_gateway_shm.so`` (notify + MD rings).
+"""Thin ctypes binder to gateway-cpp ``libokx_gateway_shm.so`` (notify + MD rings).
 
 Policy
 ------
-* ``HL_GATEWAY_SHM`` unset → **on** (default): attach when ``.so`` + rings exist.
-* ``HL_GATEWAY_SHM=0`` → force RPC-only (no SHM wakes).
-* ``HL_GATEWAY_SHM_NOTIFY=0`` → skip notify attach (MD may still attach).
+* ``OKX_GATEWAY_SHM`` unset → **on** (default): attach when ``.so`` + rings exist.
+* ``OKX_GATEWAY_SHM=0`` → force RPC-only (no SHM wakes).
+* ``OKX_GATEWAY_SHM_NOTIFY=0`` → skip notify attach (MD may still attach).
 
-Shared logic: ``quant/python/core/ull_shm.py``. C ABI symbols remain ``hip3_shm_*``.
+Shared logic: ``quant/python/core/ull_shm.py``. C ABI symbols remain ``okx_shm_*``.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 _HERE = Path(__file__).resolve()
-_LAB = _HERE.parents[2]  # …/lab/hip3/hip3_mm
+_LAB = _HERE.parents[4]  # …/lab/archive/venues/okx/okx_mm
 _CORE = str((_LAB / "quant" / "python" / "core").resolve())
 if _CORE not in sys.path:
     sys.path.insert(0, _CORE)
@@ -24,22 +24,23 @@ from ull_shm import ShmBinder, ShmVenueConfig  # noqa: E402
 
 _binder = ShmBinder(
     ShmVenueConfig(
-        log_name="hip3_mm.shm_binder",
-        env_prefix="HL_GATEWAY",
-        sym_prefix="hip3_shm",
-        so_name="libhip3_gateway_shm.so",
-        default_notify_ring="hip3_gateway_notify",
-        default_md_ring="hip3_gateway_md",
+        log_name="okx_mm.shm_binder",
+        env_prefix="OKX_GATEWAY",
+        sym_prefix="okx_shm",
+        so_name="libokx_gateway_shm.so",
+        default_notify_ring="okx_gateway_notify",
+        default_md_ring="okx_gateway_md",
         extra_lib_candidates=(
             _LAB
             / "quant"
             / "cpp"
             / "venues"
-            / "hip3"
+            / "okx"
             / "gateway"
             / "build"
-            / "libhip3_gateway_shm.so",
-            _HERE.parents[1] / "gateway-cpp" / "build" / "libhip3_gateway_shm.so",
+            / "libokx_gateway_shm.so",
+            _HERE.parents[1] / "gateway-cpp" / "build" / "libokx_gateway_shm.so",
+            _HERE.parents[1] / "gateway-cpp" / "build-shm" / "libokx_gateway_shm.so",
         ),
     )
 )

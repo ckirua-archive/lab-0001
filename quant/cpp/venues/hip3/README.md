@@ -6,8 +6,8 @@
 - Unit reference: `gateway/deploy/hip3-gateway-cpp.service` (**not** enabled)
 - Socket: `unix:///tmp/hip3-gateway.sock`
 - Build: `gateway/build/hip3-gateway-cpp` + `libhip3_gateway_shm.so`
-- Python binder sketch: `lab/hip3/hip3_mm/shm_binder.py` → `quant/python/core/ull_shm.py`
-- Legacy stub: [`lab/hip3/gateway-cpp`](../../../../hip3/gateway-cpp)
+- Python binder sketch: `lab/archive/venues/hip3/hip3_mm/shm_binder.py` → `quant/python/core/ull_shm.py`
+- Legacy stub: [`lab/archive/venues/hip3/gateway-cpp`](../../../../archive/venues/hip3/gateway-cpp)
 
 ## Native HYPE (production path)
 

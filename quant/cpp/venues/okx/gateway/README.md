@@ -1,6 +1,6 @@
 # OKX C++26 ULL gateway
 
-Greenfield scaffold (Agent S). Patterns from `lab/hip3` / `lab/deribit` — not a Kraken fork.
+Greenfield scaffold (Agent S). Patterns from hip3 / deribit — not a Kraken fork.
 
 ## Defaults
 

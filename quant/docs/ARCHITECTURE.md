@@ -54,8 +54,8 @@ loader. Venue wrappers stay thin and preserve public APIs + C ABI symbols:
 | `hip3_mm.shm_binder` | `libhip3_gateway_shm.so` / `hip3_shm_*` | `HL_GATEWAY` |
 | `okx_mm.shm_binder` | `libokx_gateway_shm.so` / `okx_shm_*` | `OKX_GATEWAY` |
 
-Live strategy package: `python/strategies/deribit_mm`. Sketches: `lab/hip3/hip3_mm`,
-`lab/okx/okx_mm`.
+Live strategy package: `python/strategies/deribit_mm`. Archived sketches:
+`lab/archive/venues/hip3/hip3_mm`, `lab/archive/venues/okx/okx_mm`.
 
 ## Packaging
 

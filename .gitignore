@@ -89,13 +89,13 @@ logs/
 *_pingpong_study.json
 
 # Generated study / sim dumps sitting next to runners (keep .py / .md / notebooks)
-basis/out/
-basis/data/
-pair/*.json
-momentum_portfolio/*.json
-momentum_portfolio/.frozen_external_replay_bundles/
-momentum_portfolio/frozen_external_replay_current
-mm_prof/legacy/volume-mm/results/
+archive/studies/basis/out/
+archive/studies/basis/data/
+archive/studies/pair/*.json
+archive/studies/momentum_portfolio/*.json
+archive/studies/momentum_portfolio/.frozen_external_replay_bundles/
+archive/studies/momentum_portfolio/frozen_external_replay_current
+archive/mm_prof/legacy/volume-mm/results/
 
 # Downloaded vendor archives
 *.zip

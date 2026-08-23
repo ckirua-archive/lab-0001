@@ -1,7 +1,7 @@
 # Runbook
 
-Commands below run from **`lab/quant`**. Old `lab/{deribit,hip3,okx}/gateway-cpp`
-paths are stubs only.
+Commands below run from **`lab/quant`**. `lab/deribit/gateway-cpp` is a stub;
+leftover hip3/okx stubs are under `lab/archive/venues/`.
 
 ## Policy reminder
 

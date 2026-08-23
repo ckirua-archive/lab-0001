@@ -1,7 +1,7 @@
 # Venues
 
-Canonical trees live under `lab/quant`. Legacy `lab/{deribit,hip3,okx}/gateway-cpp`
-directories are stubs.
+Canonical trees live under `lab/quant`. `lab/deribit/gateway-cpp` is a stub.
+Leftover hip3/okx stubs are under `lab/archive/venues/`.
 
 | Venue | MD | OE | Strategy (today) | Path |
 |-------|----|----|------------------|------|
@@ -23,7 +23,7 @@ directories are stubs.
 ## HIP-3
 
 - Gateway: `quant/cpp/venues/hip3/gateway`
-- Strategy sketch remains at `lab/hip3/hip3_mm` — **not** in deploy allowlist.
+- Strategy sketch remains at `lab/archive/venues/hip3/hip3_mm` — **not** in deploy allowlist.
 - Cross-venue research/sim vs Kraken TradFi: `python/strategies/hip3_kraken_arb` (**LIVE off**).
 - Socket (lab unit): `unix:///tmp/hip3-gateway.sock`.
 
@@ -41,7 +41,7 @@ directories are stubs.
 ## OKX
 
 - Gateway: `quant/cpp/venues/okx/gateway`
-- Strategy sketch remains at `lab/okx/okx_mm` — **not** in deploy allowlist.
+- Strategy sketch remains at `lab/archive/venues/okx/okx_mm` — **not** in deploy allowlist.
 - Socket (lab unit): `unix:///tmp/okx-gateway.sock`.
 
 ## Binance (MD-only)
