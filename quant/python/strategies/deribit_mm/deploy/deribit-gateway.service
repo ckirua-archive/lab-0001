@@ -5,9 +5,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/home/dev/dev/lab/deribit
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies/deribit_mm
 EnvironmentFile=-/home/dev/.env
-Environment=PYTHONPATH=/home/dev/dev/lab/deribit
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies/deribit_mm
 Environment=PYTHONUNBUFFERED=1
 Environment=DERIBIT_USE_PROD=0
 Environment=DERIBIT_MM_LIVE_ORDERS=0

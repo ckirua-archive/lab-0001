@@ -7,9 +7,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/home/dev/dev/lab/deribit/research
+WorkingDirectory=/home/dev/dev/lab/quant/python/strategies/deribit_mm/research
 EnvironmentFile=-/home/dev/.env
-Environment=PYTHONPATH=/home/dev/dev/lab/deribit/research
+Environment=PYTHONPATH=/home/dev/dev/lab/quant/python/strategies/deribit_mm/research
 Environment=PYTHONUNBUFFERED=1
 Environment=ETH_MD_BOOK_INTERVAL=100ms
 Environment=ETH_MD_DATABASE=deribit_eth

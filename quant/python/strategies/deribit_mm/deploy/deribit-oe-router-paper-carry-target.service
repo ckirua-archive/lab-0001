@@ -1,6 +1,6 @@
 [Unit]
 Description=Deribit OE router - isolated paper carry-target dry-run
-Documentation=file:///home/dev/dev/lab/deribit/research/CARRY_TARGET_MM.md
+Documentation=file:///home/dev/dev/lab/quant/python/strategies/deribit_mm/research/CARRY_TARGET_MM.md
 After=network-online.target deribit-gateway-cpp.service
 Wants=network-online.target
 Wants=deribit-gateway-cpp.service
@@ -24,7 +24,7 @@ Environment=DERIBIT_OE_RATE_WINDOW_S=1
 Environment=DERIBIT_OE_MAX_NET_DELTA_BTC=0.0008
 Environment=DERIBIT_OE_CANCEL_ON_STOP=0
 Environment=DERIBIT_OE_SHM=0
-ExecStartPre=/home/dev/dev/lab/deribit/deploy/wait_gateway_healthy.sh
+ExecStartPre=/home/dev/dev/lab/quant/python/strategies/deribit_mm/deploy/wait_gateway_healthy.sh
 ExecStart=/home/dev/.venvs/dev/bin/python -m deribit_mm.oe_router
 ExecStop=/bin/true
 Restart=always

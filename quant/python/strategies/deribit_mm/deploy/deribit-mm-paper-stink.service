@@ -1,6 +1,6 @@
 [Unit]
 Description=Deribit BTC futures MM — paper stink/absorption outer layer (LIVE_ORDERS=0)
-Documentation=file:///home/dev/dev/lab/deribit/research/STINK_ABSORPTION_LAYER.md
+Documentation=file:///home/dev/dev/lab/quant/python/strategies/deribit_mm/research/STINK_ABSORPTION_LAYER.md
 After=network-online.target deribit-gateway-cpp.service deribit-oe-router.service deribit-mm-tape.service
 Wants=network-online.target
 Wants=deribit-gateway-cpp.service
@@ -45,9 +45,9 @@ Environment=DERIBIT_MM_MAKER_FEE_BPS=1.5
 Environment=DERIBIT_MM_TAKER_FEE_BPS=3.5
 Environment=DERIBIT_MM_FEE_BUFFER_BPS=0.5
 Environment=DERIBIT_MM_KILL=0
-ExecStartPre=/bin/bash -c 'DERIBIT_GATEWAY_URL=unix:///tmp/deribit-gateway.sock /home/dev/dev/lab/deribit/deploy/wait_gateway_healthy.sh'
-ExecStartPre=/home/dev/dev/lab/deribit/deploy/wait_oe_router_healthy.sh
-ExecStartPre=/home/dev/dev/lab/deribit/deploy/wait_tape_healthy.sh
+ExecStartPre=/bin/bash -c 'DERIBIT_GATEWAY_URL=unix:///tmp/deribit-gateway.sock /home/dev/dev/lab/quant/python/strategies/deribit_mm/deploy/wait_gateway_healthy.sh'
+ExecStartPre=/home/dev/dev/lab/quant/python/strategies/deribit_mm/deploy/wait_oe_router_healthy.sh
+ExecStartPre=/home/dev/dev/lab/quant/python/strategies/deribit_mm/deploy/wait_tape_healthy.sh
 ExecStart=/home/dev/.venvs/dev/bin/python -m deribit_mm.runner
 ExecStop=/bin/true
 Restart=always

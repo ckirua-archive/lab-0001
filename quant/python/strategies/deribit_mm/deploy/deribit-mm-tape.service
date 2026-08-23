@@ -1,6 +1,6 @@
 [Unit]
 Description=Deribit MM tape / feature bus (prints + Binance USDM mid; Unix JSON-RPC)
-Documentation=file:///home/dev/dev/lab/deribit/research/DISTRIBUTED_STACK.md
+Documentation=file:///home/dev/dev/lab/quant/python/strategies/deribit_mm/research/DISTRIBUTED_STACK.md
 After=network-online.target
 Wants=network-online.target
 
