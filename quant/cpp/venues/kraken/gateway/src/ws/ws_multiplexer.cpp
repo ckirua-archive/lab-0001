@@ -1,8 +1,11 @@
 #include "stink_gateway/ws_multiplexer.hpp"
 
 #include "stink_gateway/env.hpp"
+#include "stink_gateway/log.hpp"
 #include "stink_gateway/metrics.hpp"
+#ifndef ULL_HAS_MERCAT_WS
 #include "stink_gateway/ws_frame.hpp"
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -15,6 +18,14 @@ namespace stink::gateway {
 
 
 bool ws_multiplexer_unified() { return getenv_gw_bool("WS_UNIFIED", false); }
+
+const char* ws_backend_name() noexcept {
+#ifdef ULL_HAS_MERCAT_WS
+    return ull::mercat_ws_backend_name();
+#else
+    return "ull";
+#endif
+}
 
 namespace ws_multiplexer_detail {
 
@@ -47,6 +58,7 @@ WsSessionLoop::WsSessionLoop(Config cfg) : cfg_(std::move(cfg)) {
     last_health_ = now;
 }
 
+#ifndef ULL_HAS_MERCAT_WS
 void WsSessionLoop::write_all(const std::uint8_t* data, std::size_t len) {
     if (!connected_) return;
     sock_.write_all(data, len);
@@ -55,18 +67,56 @@ void WsSessionLoop::write_all(const std::uint8_t* data, std::size_t len) {
 void WsSessionLoop::write_all(const std::vector<std::uint8_t>& data) {
     write_all(data.data(), data.size());
 }
+#endif
 
 void WsSessionLoop::write_text(const std::string& text) {
+#ifdef ULL_HAS_MERCAT_WS
+    // Mercat frames the payload. Do not wrap with ws_build_text (double-frame
+    // was a previous cutover bug: venue never parsed challenge, on_text idle).
+    if (!connected_ || !sess_) return;
+    sess_->send_text(text);
+#else
     const auto frame = ws_build_text(text);
     write_all(frame.data(), frame.size());
+#endif
 }
 
 void WsSessionLoop::mark_disconnected() {
     connected_ = false;
+#ifdef ULL_HAS_MERCAT_WS
+    if (sess_) {
+        try {
+            sess_->disconnect();
+        } catch (...) {
+        }
+        sess_.reset();
+    }
+#else
     sock_.close();
+#endif
 }
 
 bool WsSessionLoop::connect_and_handshake() {
+#ifdef ULL_HAS_MERCAT_WS
+    // Fresh session each connect: adapter is one live client at a time.
+    sess_ = std::make_unique<ull::MercatWsSession>();
+    // on_text BEFORE connect — leftover frames after 101 are dispatched
+    // inside mercat connect() and would be dropped otherwise.
+    sess_->set_on_text([this](std::string_view text) {
+        if (cfg_.on_text) cfg_.on_text(std::string(text));
+        if (cfg_.on_activity) cfg_.on_activity();
+    });
+    sess_->connect(cfg_.url);
+    connected_ = true;
+    const auto now = std::chrono::steady_clock::now();
+    last_ping_ = now;
+    last_health_ = now;
+    log_info(std::string("WS backend=") + ws_backend_name() + " url=" + cfg_.url);
+    // Auth / subscribe AFTER the socket is open. Sending from on_ws_connected
+    // before state=open (or before set_on_text) was the auth-before-open spin.
+    if (cfg_.on_connected) cfg_.on_connected(*this);
+    return true;
+#else
     std::string host, path;
     int port = 443;
     ws_multiplexer_detail::parse_wss_url(cfg_.url, host, path, port);
@@ -79,11 +129,22 @@ bool WsSessionLoop::connect_and_handshake() {
     const auto now = std::chrono::steady_clock::now();
     last_ping_ = now;
     last_health_ = now;
+    log_info(std::string("WS backend=") + ws_backend_name() + " url=" + cfg_.url);
     if (cfg_.on_connected) cfg_.on_connected(*this);
     return true;
+#endif
 }
 
 void WsSessionLoop::process_rx() {
+#ifdef ULL_HAS_MERCAT_WS
+    if (!sess_) throw std::runtime_error("WS not connected");
+    // Short slice only. A 1s TlsSocket-style timeout + level-triggered
+    // EPOLLIN/SSL leftover busy-spins the whole second (0 voluntary csw).
+    sess_->pump(std::chrono::milliseconds(2));
+    if (!sess_->is_connected()) {
+        throw std::runtime_error("WS disconnected");
+    }
+#else
     auto chunk = sock_.read_some(8192, cfg_.read_timeout_s);
     if (chunk.empty()) return;
     rx_buf_.insert(rx_buf_.end(), chunk.begin(), chunk.end());
@@ -112,13 +173,18 @@ void WsSessionLoop::process_rx() {
         if (cfg_.on_text) cfg_.on_text(text);
         if (cfg_.on_activity) cfg_.on_activity();
     }
+#endif
 }
 
 void WsSessionLoop::maybe_ping() {
     const auto now = std::chrono::steady_clock::now();
     if (now - last_ping_ < cfg_.ping_interval) return;
+#ifdef ULL_HAS_MERCAT_WS
+    if (sess_) sess_->send_ping();
+#else
     const auto ping = ws_build_ping();
     write_all(ping.data(), ping.size());
+#endif
     last_ping_ = now;
 }
 
@@ -137,7 +203,9 @@ void WsSessionLoop::maybe_health_check() {
 
 void WsSessionLoop::end_session(const std::exception* err) {
     mark_disconnected();
+#ifndef ULL_HAS_MERCAT_WS
     rx_buf_.clear();
+#endif
     if (cfg_.on_session_end) cfg_.on_session_end(err);
 }
 
@@ -184,6 +252,8 @@ bool WsSessionLoop::tick() {
 
 void WsSessionLoop::run_until_stopped() {
     while (tick()) {
+        std::this_thread::sleep_for(
+            std::chrono::milliseconds(in_backoff_ ? 20 : 1));
     }
 }
 

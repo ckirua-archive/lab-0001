@@ -522,6 +522,7 @@ nlohmann::json FuturesPrivateWs::status() const {
         {"last_error", last_error_},
         {"feeds", feeds_json},
         {"tls_io_backend", tls_io_backend_},
+        {"backend", tls_io_backend_},
         {"ws_iouring", IoUringReactor::prefer_uring()},
         {"ws_unified", ws_multiplexer_unified()},
     };
@@ -577,7 +578,7 @@ std::unique_ptr<WsSessionLoop> FuturesPrivateWs::build_session_loop() {
         challenge_start_ts_ = now_s();
         {
             std::lock_guard lock(mutex_);
-            tls_io_backend_ = TlsSocket::io_backend();
+            tls_io_backend_ = ws_backend_name();
             connected_ = true;
             ++connect_count_;
             subscribed_.clear();

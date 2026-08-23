@@ -89,6 +89,9 @@ class DeribitWsClient {
   void handle_subscription(const nlohmann::json& msg);
   void send_raw(const std::string& text);
   void send_ping_if_due();
+  void drain_incoming();
+  nlohmann::json wait_pending(int id, std::future<nlohmann::json>& fut, double timeout_s,
+                              const char* what);
   void refresh_token_if_due();
   void apply_auth_tokens(const AuthTokens& tokens, const char* via);
   void handle_heartbeat(const nlohmann::json& msg);
@@ -108,7 +111,8 @@ class DeribitWsClient {
   std::optional<std::string> last_error_;
 
   std::mutex send_mu_;
-  TlsSocket* sock_{nullptr};  // owned only on ws thread; all TLS I/O under send_mu_
+  /** WS-thread `ull::MercatWsSession*`. */
+  void* ws_io_{nullptr};
 
   std::mutex pending_mu_;
   std::unordered_map<int, std::promise<nlohmann::json>> pending_;

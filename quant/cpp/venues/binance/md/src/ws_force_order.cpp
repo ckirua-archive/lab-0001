@@ -6,6 +6,8 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "ull/mercat_ws.hpp"
+
 namespace binance::md {
 namespace {
 
@@ -113,61 +115,31 @@ void ForceOrderWsClient::thread_main() {
 }
 
 void ForceOrderWsClient::run_session() {
-  TlsSocket sock;
-  log_info(std::string("connecting wss://") + cfg_.host + cfg_.path +
-           " tls_backend=" + TlsSocket::io_backend());
-  sock.connect(cfg_.host, cfg_.port, 20.0);
-  auto [req, key] = ws_client_handshake(cfg_.host, cfg_.path);
-  sock.write_all(req);
-  const std::string headers = sock.read_until_headers(20.0);
-  ws_validate_handshake_response(headers, key);
-
-  { std::lock_guard lock(send_mu_); sock_ = &sock; }
+  const std::string url = ull::mercat_ws_url(cfg_.host, cfg_.path, cfg_.port);
+  ull::MercatWsSession sess;
+  sess.set_on_text([this](std::string_view text) { handle_text(std::string(text)); });
+  log_info(std::string("connecting ") + url + " backend=" + ull::mercat_ws_backend_name());
+  sess.connect(url);
+  { std::lock_guard lock(send_mu_); ws_io_ = &sess; }
   try {
     ready_ = true;
     ready_cv_.notify_all();
     last_ping_mono_ = mono_now();
-    rx_buf_.clear();
     log_info(std::string("subscribed ") + std::string(liquidation_all()) +
              " source=" + force_source_name(cfg_.source));
-
     while (!stop_) {
       send_ping_if_due();
-      std::vector<std::uint8_t> chunk;
-      {
-        std::lock_guard lock(send_mu_);
-        if (!sock_) break;
-        chunk = sock_->read_some(65536, 0.25);
-      }
-      if (chunk.empty()) continue;
-      rx_buf_.insert(rx_buf_.end(), chunk.begin(), chunk.end());
-      std::vector<WsFrame> frames;
-      std::string err;
-      const std::size_t consumed =
-          ws_parse_frames(rx_buf_.data(), rx_buf_.size(), frames, err);
-      if (!err.empty()) throw std::runtime_error(err);
-      if (consumed > 0) {
-        rx_buf_.erase(rx_buf_.begin(),
-                      rx_buf_.begin() + static_cast<std::ptrdiff_t>(consumed));
-      }
-      for (const auto& frame : frames) {
-        if (frame.opcode == WsOpcode::Ping) {
-          auto pong = ws_build_pong(frame.payload.data(), frame.payload.size());
-          std::lock_guard lock(send_mu_);
-          if (sock_) sock_->write_all(pong.data(), pong.size());
-        } else if (frame.opcode == WsOpcode::Close) {
-          throw std::runtime_error("WS close frame");
-        } else if (frame.opcode == WsOpcode::Text || frame.opcode == WsOpcode::Binary) {
-          handle_text(std::string(frame.payload.begin(), frame.payload.end()));
-        }
+      sess.pump(std::chrono::milliseconds(1));
+      if (!sess.is_connected()) {
+        throw std::runtime_error("WS disconnected");
       }
     }
   } catch (...) {
-    { std::lock_guard lock(send_mu_); sock_ = nullptr; }
+    { std::lock_guard lock(send_mu_); ws_io_ = nullptr; }
     ready_ = false;
     throw;
   }
-  { std::lock_guard lock(send_mu_); sock_ = nullptr; }
+  { std::lock_guard lock(send_mu_); ws_io_ = nullptr; }
   ready_ = false;
 }
 
@@ -193,9 +165,10 @@ void ForceOrderWsClient::handle_text(const std::string& text) {
 void ForceOrderWsClient::send_ping_if_due() {
   if (mono_now() - last_ping_mono_ < 20.0) return;
   last_ping_mono_ = mono_now();
-  auto frame = ws_build_frame(WsOpcode::Ping, nullptr, 0);
   std::lock_guard lock(send_mu_);
-  if (sock_) sock_->write_all(frame.data(), frame.size());
+  if (auto* sess = static_cast<ull::MercatWsSession*>(ws_io_)) {
+    sess->send_ping();
+  }
 }
 
 }  // namespace binance::md

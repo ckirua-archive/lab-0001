@@ -92,7 +92,8 @@ class HlWsClient {
   std::optional<std::string> last_error_;
 
   std::mutex send_mu_;
-  TlsSocket* sock_{nullptr};
+  /** WS-thread `ull::MercatWsSession*`. */
+  void* ws_io_{nullptr};
 
   std::mutex ready_mu_;
   std::condition_variable ready_cv_;

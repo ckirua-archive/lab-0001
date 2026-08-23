@@ -90,6 +90,8 @@ def drain_gateway_md(*, max_n: int = 128) -> int:
     try:
         from kraken_mm import shm_binder
 
+        if not shm_binder.ensure_md_client():
+            return 0
         ticks = shm_binder.poll_md_ticks(max_n=max_n)
     except Exception:
         log.debug("md poll unavailable", exc_info=True)

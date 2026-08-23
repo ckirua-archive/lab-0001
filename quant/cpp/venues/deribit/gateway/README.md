@@ -9,6 +9,8 @@ owner; **does not** fork the Kraken `stink-quoter/gateway-cpp` venue wire.
 ```bash
 cd /home/dev/dev/lab/quant/cpp/venues/deribit/gateway
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+# WSS is ull::MercatWsSession (add_subdirectory ../../../../mercat).
+# HTTP/RPC stays on ull. -DMERCAT_ROOT=/path/to/mercat to override.
 cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
@@ -17,9 +19,9 @@ Binary: `gateway-cpp/build/deribit-gateway-cpp`
 
 Dependencies: C++20, OpenSSL, nlohmann_json, liburing, pthread, librt (POSIX shm for optional notify).
 
-TLS readiness waits use **io_uring POLL_ADD** by default (`DERIBIT_GATEWAY_IO_URING=1`);
-set `=0` to fall back to `poll(2)`. Pattern adapted from stink `IoUringReactor` / `TlsSocket`
-(Deribit host only — no Kraken handlers).
+Venue WSS uses **mercat `WsClient`** (epoll + `TCP_NODELAY`) on the existing
+dedicated WS thread. HTTP / Unix RPC stay on libull (io_uring keep-alive).
+`DERIBIT_GATEWAY_IO_URING` still applies to ull TLS/HTTP, not to mercat WSS.
 
 Packed SPSC rings (stink `spsc_ring` pattern, Deribit names): notify
 (`deribit_gateway_notify`) and MD BBO (`deribit_gateway_md`). Python:

@@ -1,6 +1,8 @@
 #pragma once
 
+#ifndef ULL_HAS_MERCAT_WS
 #include "stink_gateway/tls_socket.hpp"
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -12,10 +14,17 @@
 #include <thread>
 #include <vector>
 
+#ifdef ULL_HAS_MERCAT_WS
+#include "ull/mercat_ws.hpp"
+#endif
+
 namespace stink::gateway {
 
 /** True when STINK_GATEWAY_WS_UNIFIED=1 (default off until soak). */
 bool ws_multiplexer_unified();
+
+/** "mercat" (epoll + TCP_NODELAY) or "ull" (TlsSocket leftover). */
+const char* ws_backend_name() noexcept;
 
 /**
  * One private WSS session: TLS connect, RFC6455 read/write, ping, health probe.
@@ -46,9 +55,11 @@ public:
     /** Blocking session until should_stop or fatal disconnect. */
     void run_until_stopped();
 
+#ifndef ULL_HAS_MERCAT_WS
     TlsSocket& socket() { return sock_; }
     void write_all(const std::uint8_t* data, std::size_t len);
     void write_all(const std::vector<std::uint8_t>& data);
+#endif
     void write_text(const std::string& text);
 
     bool connected() const { return connected_; }
@@ -62,8 +73,12 @@ private:
     void end_session(const std::exception* err);
 
     Config cfg_;
+#ifdef ULL_HAS_MERCAT_WS
+    std::unique_ptr<ull::MercatWsSession> sess_;
+#else
     TlsSocket sock_;
     std::vector<std::uint8_t> rx_buf_;
+#endif
     bool connected_{false};
     std::chrono::steady_clock::time_point last_ping_{};
     std::chrono::steady_clock::time_point last_health_{};

@@ -7,6 +7,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Shared gateway infrastructure (io_uring TLS, WS framing, SHM rings, Unix RPC, HTTP).
+# WSS uses ull::MercatWsSession (QUANT_WS_BACKEND=mercat). HTTP /info stays on ull.
+# Do not restart a running hype-gateway-cpp unit from this tree.
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../core ull-core)
 
 add_library(hip3_gateway
@@ -27,6 +29,7 @@ target_compile_options(hip3_gateway PRIVATE
   -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations -O2)
 
 target_link_libraries(hip3_gateway PUBLIC ull)
+message(STATUS "hip3-gateway-cpp: WSS backend=mercat (ull::MercatWsSession); HTTP /info stays on ull")
 
 # Python/ctypes SHM binder (libhip3_gateway_shm.so) — ABI unchanged.
 add_library(hip3_gateway_shm SHARED src/python_binder.cpp)

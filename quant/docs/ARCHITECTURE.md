@@ -37,9 +37,12 @@ Hybrid stack under `lab/quant`: C++ venue gateways + Python strategies.
 ## cpp/core (libull)
 
 Shared ULL gateway infra under [`cpp/core`](../cpp/core) (`namespace ull`, static
-`libull`): io_uring TLS waits, WS framing, SPSC notify/MD rings, Unix JSON-RPC,
-HTTPS keep-alive pool, C-ABI SHM binder template. **No venue `#ifdef`** — each
-gateway installs a runtime `ull::CoreConfig` (env prefix, ring names, SHM magic).
+`libull`): io_uring TLS waits, WS framing, optional mercat WSS adapter
+(`ull::MercatWsSession` — all venue WSS), SPSC notify/MD rings,
+Unix JSON-RPC, HTTPS keep-alive pool, C-ABI SHM binder template. **No venue
+`#ifdef` in the HTTP/SHM/RPC path** — each gateway installs a runtime
+`ull::CoreConfig` (env prefix, ring names, SHM magic). WSS may use mercat on a
+dedicated thread; HTTP stays on ull.
 
 Consumers: `cpp/venues/{deribit,hip3,okx}/gateway` (all link `ull`).
 

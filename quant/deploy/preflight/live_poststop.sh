@@ -27,6 +27,16 @@ fi
 
 export PYTHONPATH="${PYTHONPATH:-/home/dev/dev/lab/quant/python/strategies}"
 
+# Dual-live safety: venue-wide cancel_all would wipe ETH quotes if BTC
+# (or this hook) runs while kraken-mm-eth is still quoting. Skip cancel_all
+# for the duration of a gateway cutover / dual-live window.
+if [[ "${1:-}" == "kraken" ]]; then
+  if systemctl --user is-active --quiet kraken-mm-eth.service 2>/dev/null; then
+    echo "live_poststop: WARN venue=kraken skip cancel_all because kraken-mm-eth is active" >&2
+    exit 0
+  fi
+fi
+
 args=()
 if [[ $# -gt 0 && "$1" != -* ]]; then
   args+=(--venue "$1")

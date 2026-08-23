@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <stdexcept>
 
+#include "ull/mercat_ws.hpp"
+
 namespace okx::gateway {
 namespace {
 
@@ -174,63 +176,30 @@ void OkxWsPrivate::resolve_host_path(std::string& host, std::string& path, int& 
 }
 
 void OkxWsPrivate::run_session() {
-  std::string host;
-  std::string path;
-  int port = 443;
-  resolve_host_path(host, path, port);
-
-  TlsSocket sock;
-  log_info(std::string("private WSS TLS backend=") + TlsSocket::io_backend());
-  sock.connect(host, port, 20.0);
-  auto [req, key] = ws_client_handshake(host, path);
-  sock.write_all(req);
-  const std::string headers = sock.read_until_headers(20.0);
-  ws_validate_handshake_response(headers, key);
-
+  ull::MercatWsSession sess;
+  sess.set_on_text([this](std::string_view text) { handle_text(std::string(text)); });
+  log_info(std::string("private WSS backend=") + ull::mercat_ws_backend_name());
+  sess.connect(cfg_.url);
   {
     std::lock_guard lock(send_mu_);
-    sock_ = &sock;
+    ws_io_ = &sess;
   }
   connected_ = true;
 
   try {
     on_connected();
     last_ping_mono_ = mono_now();
-    rx_buf_.clear();
-
     while (!stop_) {
       send_ping_if_due();
-      std::vector<std::uint8_t> chunk;
-      {
-        std::lock_guard lock(send_mu_);
-        if (!sock_) break;
-        chunk = sock_->read_some(65536, 0.25);
-      }
-      if (chunk.empty()) continue;
-      rx_buf_.insert(rx_buf_.end(), chunk.begin(), chunk.end());
-      std::vector<WsFrame> frames;
-      std::string err;
-      const std::size_t consumed = ws_parse_frames(rx_buf_.data(), rx_buf_.size(), frames, err);
-      if (!err.empty()) throw std::runtime_error(err);
-      if (consumed > 0) {
-        rx_buf_.erase(rx_buf_.begin(), rx_buf_.begin() + static_cast<std::ptrdiff_t>(consumed));
-      }
-      for (const auto& frame : frames) {
-        if (frame.opcode == WsOpcode::Ping) {
-          auto pong = ws_build_pong(frame.payload.data(), frame.payload.size());
-          std::lock_guard lock(send_mu_);
-          if (sock_) sock_->write_all(pong.data(), pong.size());
-        } else if (frame.opcode == WsOpcode::Close) {
-          throw std::runtime_error("private WS close frame");
-        } else if (frame.opcode == WsOpcode::Text || frame.opcode == WsOpcode::Binary) {
-          handle_text(std::string(frame.payload.begin(), frame.payload.end()));
-        }
+      sess.pump(std::chrono::milliseconds(1));
+      if (!sess.is_connected()) {
+        throw std::runtime_error("private WS disconnected");
       }
     }
   } catch (...) {
     {
       std::lock_guard lock(send_mu_);
-      sock_ = nullptr;
+      ws_io_ = nullptr;
     }
     connected_ = false;
     logged_in_ = false;
@@ -238,7 +207,7 @@ void OkxWsPrivate::run_session() {
   }
   {
     std::lock_guard lock(send_mu_);
-    sock_ = nullptr;
+    ws_io_ = nullptr;
   }
   connected_ = false;
   logged_in_ = false;
@@ -305,10 +274,10 @@ void OkxWsPrivate::handle_text(const std::string& text) {
 }
 
 void OkxWsPrivate::send_raw(const std::string& text) {
-  auto frame = ws_build_text(text);
   std::lock_guard lock(send_mu_);
-  if (!sock_) throw std::runtime_error("private WS not connected");
-  sock_->write_all(frame.data(), frame.size());
+  auto* sess = static_cast<ull::MercatWsSession*>(ws_io_);
+  if (!sess) throw std::runtime_error("private WS not connected");
+  sess->send_text(text);
 }
 
 void OkxWsPrivate::send_ping_if_due() {

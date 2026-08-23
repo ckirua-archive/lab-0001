@@ -25,6 +25,25 @@ _notify_open = False
 _md_open = False
 
 
+def _ring_name(env_key: str, default: str, explicit: str | None = None) -> str:
+    if explicit:
+        return explicit
+    return os.environ.get(env_key, default)
+
+
+def _shm_map_deleted(ring_name: str) -> bool:
+    """True when this process still maps an unlinked gateway SHM segment."""
+    needle = f"/dev/shm/{ring_name}"
+    try:
+        with open("/proc/self/maps", encoding="ascii", errors="ignore") as maps:
+            for line in maps:
+                if needle in line and "(deleted)" in line:
+                    return True
+    except OSError:
+        pass
+    return False
+
+
 def _env_bool(name: str, default: bool = False) -> bool:
     raw = os.environ.get(name, "").strip().lower()
     if not raw:
@@ -154,11 +173,24 @@ def close_notify_client() -> None:
     _notify_open = False
 
 
-def notify_ring_available() -> bool:
+def ensure_notify_client(name: str | None = None) -> bool:
+    if not notify_enabled():
+        return False
+    ring = _ring_name("KRAKEN_GATEWAY_SHM_NOTIFY_NAME", _DEFAULT_NOTIFY, name)
+    if _notify_open and _shm_map_deleted(ring):
+        log.warning(
+            "notify ring mmap stale (gateway recreated); re-attaching name=%s",
+            ring,
+        )
+        close_notify_client()
     if not _notify_open:
-        return open_notify_client()
+        return open_notify_client(name)
     lib = _lib
     return bool(lib and lib.kraken_shm_notify_attached() == 1)
+
+
+def notify_ring_available() -> bool:
+    return ensure_notify_client()
 
 
 def drain_notifications(max_n: int = 64, max_burst: int | None = None) -> list[dict[str, Any]]:
@@ -248,11 +280,30 @@ def close_md_client() -> None:
     _md_open = False
 
 
-def md_ring_available() -> bool:
+def ensure_md_client(name: str | None = None) -> bool:
+    if not md_attach_allowed():
+        return False
+    ring = _ring_name("KRAKEN_GATEWAY_MD_RING_NAME", _DEFAULT_MD, name)
+    if _md_open and _shm_map_deleted(ring):
+        log.warning(
+            "md ring mmap stale (gateway recreated); re-attaching name=%s",
+            ring,
+        )
+        close_md_client()
+        try:
+            from kraken_mm import mid_source
+
+            mid_source.clear_md_cache()
+        except Exception:
+            log.debug("md cache clear after reattach failed", exc_info=True)
     if not _md_open:
-        return open_md_client()
+        return open_md_client(name)
     lib = _lib
     return bool(lib and lib.kraken_shm_md_attached() == 1)
+
+
+def md_ring_available() -> bool:
+    return ensure_md_client()
 
 
 def poll_md_ticks(max_n: int = 64) -> list[dict[str, Any]]:

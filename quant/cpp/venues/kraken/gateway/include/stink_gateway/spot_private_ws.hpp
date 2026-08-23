@@ -95,7 +95,7 @@ private:
                                    nlohmann::json params,
                                    double timeout_s);
     void fail_pending(const std::string& err);
-    void drain_outbound(class TlsSocket& sock);
+    void drain_outbound(class WsSessionLoop& loop);
 
     WsTokenFn token_fn_;
     std::string url_;

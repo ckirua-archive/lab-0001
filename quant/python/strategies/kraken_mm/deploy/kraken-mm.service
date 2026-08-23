@@ -3,7 +3,8 @@ Description=Kraken MM runner (gateway dry default; LIVE_ORDERS=0)
 After=network-online.target kraken-gateway-cpp.service
 Wants=network-online.target
 Wants=kraken-gateway-cpp.service
-PartOf=kraken-gateway-cpp.service
+# Do not PartOf the gateway: a gateway restart must not stop BTC (and must
+# not run venue-wide cancel_all that wipes ETH). Keep Wants/After only.
 # Independent of deribit-* and masked stink-quoter-* units.
 
 [Service]

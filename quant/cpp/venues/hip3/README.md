@@ -15,3 +15,6 @@ Use **`hype-gateway-cpp.service`** (`HL_DEX=native`, `HL_COINS=HYPE`, rings `hyp
 Keep **`hip3-gateway-cpp.service` disabled** (xyz lab reference only).
 Paper MM: `python/strategies/hype_mm` / `hype-mm-paper.service`.
 See `gateway/deploy/README_HYPE.md`.
+
+WSS uses shared `ull::MercatWsSession` (mercat epoll). HTTP `/info` stays on
+ull. Do not restart the live `hype-gateway-cpp` unit to pick up a new binary.

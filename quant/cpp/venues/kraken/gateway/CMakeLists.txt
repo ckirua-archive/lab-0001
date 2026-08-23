@@ -23,6 +23,34 @@ find_package(nlohmann_json 3.2.0 REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBURING REQUIRED liburing)
 
+# Venue WSS: mercat epoll WsClient (bakeoff winner). HTTP stays on local
+# http_iouring — compile only the adapter TU, do not pull the rest of libull.
+set(QUANT_WS_BACKEND "mercat" CACHE STRING "WS client backend: mercat|ull")
+set_property(CACHE QUANT_WS_BACKEND PROPERTY STRINGS mercat ull)
+set(MERCAT_ROOT "" CACHE PATH "Path to mercat repo root (contains cpp/CMakeLists.txt)")
+set(_kraken_mercat_ws OFF)
+if(QUANT_WS_BACKEND STREQUAL "mercat")
+  set(_kraken_mercat_ws ON)
+  if(NOT MERCAT_ROOT)
+    get_filename_component(_kraken_mercat_default
+      "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../mercat" ABSOLUTE)
+    set(MERCAT_ROOT "${_kraken_mercat_default}" CACHE PATH
+      "Path to mercat repo root (contains cpp/CMakeLists.txt)" FORCE)
+  endif()
+  if(NOT EXISTS "${MERCAT_ROOT}/cpp/CMakeLists.txt")
+    message(FATAL_ERROR
+      "QUANT_WS_BACKEND=mercat but mercat was not found at '${MERCAT_ROOT}'. "
+      "Pass -DMERCAT_ROOT=/path/to/mercat or -DQUANT_WS_BACKEND=ull.")
+  endif()
+  set(MERCAT_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(MERCAT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  if(NOT TARGET mercat::adapters)
+    add_subdirectory("${MERCAT_ROOT}/cpp" "${CMAKE_BINARY_DIR}/mercat")
+  endif()
+elseif(NOT QUANT_WS_BACKEND STREQUAL "ull")
+  message(FATAL_ERROR "QUANT_WS_BACKEND must be mercat or ull (got '${QUANT_WS_BACKEND}')")
+endif()
+
 add_library(stink_gateway
   src/util/log.cpp
   src/rpc/rpc.cpp
@@ -55,6 +83,7 @@ target_include_directories(stink_gateway
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${LIBURING_INCLUDE_DIRS}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/include
 )
 
 target_compile_options(stink_gateway PRIVATE
@@ -74,9 +103,31 @@ target_link_libraries(stink_gateway
     rt
 )
 
+if(_kraken_mercat_ws)
+  add_library(ull_mercat_ws STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/src/mercat_ws.cpp)
+  set_target_properties(ull_mercat_ws PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  target_include_directories(ull_mercat_ws PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/include)
+  target_link_libraries(ull_mercat_ws PUBLIC mercat::adapters)
+  target_compile_definitions(ull_mercat_ws PUBLIC ULL_HAS_MERCAT_WS=1)
+  target_compile_options(ull_mercat_ws PRIVATE -Wall -Wextra -O2)
+  target_link_libraries(stink_gateway PUBLIC ull_mercat_ws)
+  target_compile_definitions(stink_gateway PUBLIC ULL_HAS_MERCAT_WS=1)
+  message(STATUS "kraken-gateway-cpp: WSS backend=mercat (MERCAT_ROOT=${MERCAT_ROOT}); HTTP stays on ull")
+else()
+  message(STATUS "kraken-gateway-cpp: WSS backend=ull TlsSocket (QUANT_WS_BACKEND=ull)")
+endif()
+
 add_executable(kraken-gateway-cpp src/main.cpp)
 target_link_libraries(kraken-gateway-cpp PRIVATE stink_gateway)
 target_compile_options(kraken-gateway-cpp PRIVATE -freflection -Wall -Wextra)
+
+if(_kraken_mercat_ws)
+  add_executable(prove_mercat_ws tools/prove_mercat_ws.cpp)
+  target_link_libraries(prove_mercat_ws PRIVATE stink_gateway)
+  target_compile_options(prove_mercat_ws PRIVATE -Wall -Wextra)
+endif()
 
 # --- unit / smoke tests ---
 enable_testing()

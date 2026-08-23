@@ -7,6 +7,8 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "ull/mercat_ws.hpp"
+
 namespace hip3::gateway {
 namespace {
 
@@ -301,82 +303,38 @@ void HlWsClient::resolve_host_path(std::string& host, std::string& path, int& po
 }
 
 void HlWsClient::run_session() {
-  std::string host;
-  std::string path;
-  int port = 443;
-  resolve_host_path(host, path, port);
-
-  TlsSocket sock;
-  log_info(std::string("HL WSS TLS backend=") + TlsSocket::io_backend() +
-           " (HL_GATEWAY_IO_URING default on; =0 → poll)");
-  sock.connect(host, port, 20.0);
-  auto [req, key] = ws_client_handshake(host, path);
-  sock.write_all(req);
-  const std::string headers = sock.read_until_headers(20.0);
-  ws_validate_handshake_response(headers, key);
-
+  ull::MercatWsSession sess;
+  sess.set_on_text([this](std::string_view text) { handle_text(std::string(text)); });
+  log_info(std::string("HL WSS backend=") + ull::mercat_ws_backend_name() +
+           " (epoll WsClient on dedicated thread; HTTP /info stays on ull)");
+  sess.connect(cfg_.ws_url);
   {
     std::lock_guard lock(send_mu_);
-    sock_ = &sock;
+    ws_io_ = &sess;
   }
-
   try {
     on_connected();
     ready_ = true;
     ready_cv_.notify_all();
     last_ping_mono_ = mono_now();
-    rx_buf_.clear();
-
     while (!stop_) {
       send_ping_if_due();
-      std::vector<std::uint8_t> chunk;
-      {
-        std::lock_guard lock(send_mu_);
-        if (!sock_) {
-          break;
-        }
-        chunk = sock_->read_some(65536, 0.25);
-      }
-      if (chunk.empty()) {
-        continue;
-      }
-      rx_buf_.insert(rx_buf_.end(), chunk.begin(), chunk.end());
-      std::vector<WsFrame> frames;
-      std::string err;
-      const std::size_t consumed =
-          ws_parse_frames(rx_buf_.data(), rx_buf_.size(), frames, err);
-      if (!err.empty()) {
-        throw std::runtime_error(err);
-      }
-      if (consumed > 0) {
-        rx_buf_.erase(rx_buf_.begin(),
-                      rx_buf_.begin() + static_cast<std::ptrdiff_t>(consumed));
-      }
-      for (const auto& frame : frames) {
-        if (frame.opcode == WsOpcode::Ping) {
-          auto pong = ws_build_pong(frame.payload.data(), frame.payload.size());
-          std::lock_guard lock(send_mu_);
-          if (sock_) {
-            sock_->write_all(pong.data(), pong.size());
-          }
-        } else if (frame.opcode == WsOpcode::Close) {
-          throw std::runtime_error("WS close frame");
-        } else if (frame.opcode == WsOpcode::Text || frame.opcode == WsOpcode::Binary) {
-          handle_text(std::string(frame.payload.begin(), frame.payload.end()));
-        }
+      sess.pump(std::chrono::milliseconds(1));
+      if (!sess.is_connected()) {
+        throw std::runtime_error("WS disconnected");
       }
     }
   } catch (...) {
     {
       std::lock_guard lock(send_mu_);
-      sock_ = nullptr;
+      ws_io_ = nullptr;
     }
     ready_ = false;
     throw;
   }
   {
     std::lock_guard lock(send_mu_);
-    sock_ = nullptr;
+    ws_io_ = nullptr;
   }
   ready_ = false;
 }
@@ -407,11 +365,11 @@ void HlWsClient::handle_text(const std::string& text) {
 
 void HlWsClient::send_raw(const std::string& text) {
   std::lock_guard lock(send_mu_);
-  if (!sock_) {
+  auto* sess = static_cast<ull::MercatWsSession*>(ws_io_);
+  if (!sess) {
     throw std::runtime_error("HL WS not connected");
   }
-  auto frame = ws_build_text(text);
-  sock_->write_all(frame.data(), frame.size());
+  sess->send_text(text);
 }
 
 void HlWsClient::send_ping_if_due() {
@@ -419,10 +377,9 @@ void HlWsClient::send_ping_if_due() {
     return;
   }
   last_ping_mono_ = mono_now();
-  auto frame = ws_build_frame(WsOpcode::Ping, nullptr, 0);
   std::lock_guard lock(send_mu_);
-  if (sock_) {
-    sock_->write_all(frame.data(), frame.size());
+  if (auto* sess = static_cast<ull::MercatWsSession*>(ws_io_)) {
+    sess->send_ping();
   }
 }
 

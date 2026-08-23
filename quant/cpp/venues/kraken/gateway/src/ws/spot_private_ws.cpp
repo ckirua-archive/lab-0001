@@ -319,6 +319,7 @@ nlohmann::json SpotPrivateWs::status() const {
         {"trading_fail", trading_fail_},
         {"trading_timeout", trading_timeout_},
         {"tls_io_backend", tls_io_backend_},
+        {"backend", tls_io_backend_},
         {"ws_iouring", IoUringReactor::prefer_uring()},
         {"ws_unified", ws_multiplexer_unified()},
     };
@@ -343,15 +344,14 @@ void SpotPrivateWs::fail_pending(const std::string& err) {
     }
 }
 
-void SpotPrivateWs::drain_outbound(TlsSocket& sock) {
+void SpotPrivateWs::drain_outbound(WsSessionLoop& loop) {
     std::deque<std::string> batch;
     {
         std::lock_guard lock(trade_mu_);
         batch.swap(outbound_);
     }
     for (const auto& text : batch) {
-        const auto frame = ws_build_text(text);
-        sock.write_all(frame.data(), frame.size());
+        loop.write_text(text);
     }
 }
 
@@ -615,13 +615,13 @@ std::unique_ptr<WsSessionLoop> SpotPrivateWs::build_session_loop() {
         std::lock_guard lock(mutex_);
         last_msg_ts_ = now_s();
     };
-    cfg.before_read = [this](WsSessionLoop& loop) { drain_outbound(loop.socket()); };
+    cfg.before_read = [this](WsSessionLoop& loop) { drain_outbound(loop); };
     cfg.on_connected = [this](WsSessionLoop& loop) {
         const std::string token = token_fn_();
         if (token.empty()) throw std::runtime_error("spot private WS empty token");
         {
             std::lock_guard lock(mutex_);
-            tls_io_backend_ = TlsSocket::io_backend();
+            tls_io_backend_ = ws_backend_name();
             connected_ = true;
             ++connect_count_;
             subscribed_.clear();

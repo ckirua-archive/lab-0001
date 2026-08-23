@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cmath>
 #include <cctype>
+#include <cstdlib>
 #include <ctime>
 #include <mutex>
 #include <sstream>
@@ -182,7 +183,11 @@ std::optional<MdTick> md_parse_futures_ticker_json(std::string_view json_text,
 MdPublisher::MdPublisher(std::vector<std::string> spot_pairs,
                            std::vector<std::string> futures_symbols)
     : spot_pairs_(std::move(spot_pairs)), futures_symbols_(std::move(futures_symbols)) {
-    if (spot_pairs_.empty()) {
+    // Empty KRAKEN_MD_SPOT_PAIRS= must mean "no spot MD" (drop-in). getenv_feat
+    // treats empty as unset and would otherwise fall back to XBT/USD.
+    if (const char* raw = std::getenv("KRAKEN_MD_SPOT_PAIRS")) {
+        spot_pairs_ = split_csv(raw);
+    } else if (spot_pairs_.empty()) {
         spot_pairs_ = split_csv(getenv_feat("MD_SPOT_PAIRS", "XBT/USD"));
     }
     if (futures_symbols_.empty()) {
@@ -251,6 +256,7 @@ void MdPublisher::thread_main() {
 
         WsSessionLoop::Config cfg;
         cfg.url = getenv_feat("MD_SPOT_WS_URL", "wss://ws.kraken.com/v2");
+        cfg.read_timeout_s = 0.005;
         cfg.on_connected = [ws_symbols](WsSessionLoop& loop) {
             nlohmann::json params = {{"channel", "ticker"},
                                      {"symbol", ws_symbols},
@@ -280,6 +286,7 @@ void MdPublisher::thread_main() {
     if (!futures_symbols_.empty()) {
         WsSessionLoop::Config cfg;
         cfg.url = getenv_feat("MD_FUTURES_WS_URL", "wss://futures.kraken.com/ws/v1");
+        cfg.read_timeout_s = 0.005;
         cfg.on_connected = [symbols = futures_symbols_](WsSessionLoop& loop) {
             nlohmann::json sub = {{"event", "subscribe"},
                                   {"feed", "ticker"},
@@ -318,7 +325,12 @@ void MdPublisher::thread_main() {
         }
         if (!spot_loop && !fut_loop) {
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
+            continue;
         }
+        // Ticker sockets stay readable; without a yield this thread pins a core
+        // (mercat and TlsSocket both did). 5ms caps loop rate; mercat pump has a
+        // 2ms epoll floor (see mercat_ws.cpp).
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
 }
 

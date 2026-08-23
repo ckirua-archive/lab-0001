@@ -123,9 +123,9 @@ class MmEventLoop:
 
             notify_ok = False
             md_ok = False
-            if self.config.prefer_shm_notify and shm_binder.notify_ring_available():
+            if self.config.prefer_shm_notify and shm_binder.ensure_notify_client():
                 notify_ok = True
-            if self.config.prefer_shm_md and shm_binder.md_ring_available():
+            if self.config.prefer_shm_md and shm_binder.ensure_md_client():
                 md_ok = True
             self.shm_healthy = notify_ok or md_ok
 
